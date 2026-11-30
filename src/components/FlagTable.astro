@@ -1,0 +1,148 @@
+---
+/**
+ * Clickable decoder for the compiler, linker and library options in a
+ * Visual Workbench makefile (taken from the HELLO sample of MFC 2.0).
+ */
+const groups: { title: string; items: [string, string][] }[] = [
+	{
+		title: 'Compiler (CFLAGS)',
+		items: [
+			['/nologo', 'Do not print the copyright banner.'],
+			['/G2', 'Generate code for the 80286, which has a few more instructions than the 8086. Note that only the Debug line has it. Without /G2 the compiler targets the 8086, so the Release build runs on any PC.'],
+			['/W3', 'Warning level 3 of 4. A sensible default for Windows code.'],
+			['/Zi', 'Write full debugging information, for the integrated debugger and CodeView.'],
+			['/AM', 'The <strong>medium memory model</strong>: several code segments, but only one data segment. Function pointers are far, data pointers are near by default. Lesson 2 explains memory models.'],
+			['/Od', 'Turn optimization off, so the debugger can follow the source line by line.'],
+			['/O1', 'Optimize for small code. Release builds use it, because memory was scarce.'],
+			['/D "_DEBUG"', 'Define the macro <code>_DEBUG</code>. MFC uses it to switch on its diagnostics, such as <code>ASSERT</code> and <code>TRACE</code>. Release builds define <code>NDEBUG</code> instead.'],
+			['/FR', 'Write browse information (.SBR files). After the build, BSCMAKE combines them into a .BSC file, which the <strong>Browse</strong> menu uses to find definitions and references.'],
+			['/GA', 'Generate the entry and exit code that a Windows <strong>application</strong> needs in exported functions, such as window procedures. It loads the program\'s data segment. DLLs use /GD instead.'],
+			['/Fd"HELLO.PDB"', 'The name of the program database that receives the debugging information.'],
+			['/Yc, /Yu', 'Precompiled headers. <code>/YcSTDAFX.H</code> compiles <code>STDAFX.H</code> once, while compiling <code>STDAFX.CPP</code>, and saves the result. <code>/YuSTDAFX.H</code> lets the other files reuse it. The MFC headers are large, and on a 486 this saves minutes. HELLOW does not use MFC and has no STDAFX files.'],
+		],
+	},
+	{
+		title: 'Linker (LFLAGS)',
+		items: [
+			['/NOLOGO', 'Do not print the copyright banner.'],
+			['/NOD', '"No default libraries". The linker ignores the library names that the compiler puts into each object file. Instead, the makefile names every library itself.'],
+			['/PACKC:61440', 'Pack small code segments together into segments of up to 61440 bytes (60 KB). Fewer segments means less overhead when Windows loads the program.'],
+			['/STACK:10240', 'A stack of 10 KB. It lives in the data segment, together with the global variables and the local heap.'],
+			['/ALIGN:16', 'Align segments in the .EXE file on 16-byte boundaries. Smaller values make the file smaller.'],
+			['/ONERROR:NOEXE', 'Do not write an .EXE file if linking fails.'],
+			['/CO', 'Include CodeView debugging information in the .EXE. Debug builds only.'],
+		],
+	},
+	{
+		title: 'Libraries (LIBS)',
+		items: [
+			['mafxcwd', 'MFC 2.0, built for the <strong>m</strong>edium model and Windows, with <strong>d</strong>ebugging support. <code>AFX</code> was MFC\'s internal project name, and the prefix survives in names such as <code>afxwin.h</code> and <code>AfxMessageBox</code>. The Release build links <code>mafxcw</code>. HELLOW does not need MFC.'],
+			['oldnames', 'Maps old names of C runtime functions, such as <code>open</code>, to the ANSI-conforming names with an underscore, such as <code>_open</code>.'],
+			['libw', 'The <strong>import library</strong> for Windows itself. It tells the linker that functions such as <code>CreateWindow</code> live in the modules KERNEL, USER and GDI. The calls are bound when the program is loaded.'],
+			['mlibcew', 'The C runtime library, for the <strong>m</strong>edium model, with floating point <strong>e</strong>mulation (it uses a math coprocessor if present), for <strong>W</strong>indows.'],
+			['commdlg.lib', 'Import library for COMMDLG.DLL, the common dialogs of Windows 3.1, such as File Open and Print.'],
+			['olecli.lib, olesvr.lib', 'Import libraries for OLE 1.0, as a client and as a server.'],
+			['shell.lib', 'Import library for SHELL.DLL, which offers drag and drop from File Manager and the registration database.'],
+		],
+	},
+];
+---
+
+<div class="ft not-content" data-flagtable>
+	{
+		groups.map((g, gi) => (
+			<div class="ft-group">
+				<h4>{g.title}</h4>
+				<div class="ft-flags">
+					{g.items.map(([flag], fi) => (
+						<button type="button" class="ft-flag" data-id={`${gi}-${fi}`}>
+							{flag}
+						</button>
+					))}
+				</div>
+			</div>
+		))
+	}
+	<div class="ft-detail" aria-live="polite">
+		<p class="ft-hint">Click an option to see what it does.</p>
+		{
+			groups.flatMap((g, gi) =>
+				g.items.map(([flag, text], fi) => (
+					<p class="ft-text" data-for={`${gi}-${fi}`} hidden>
+						<code>{flag}</code> <span set:html={text} />
+					</p>
+				)),
+			)
+		}
+	</div>
+</div>
+
+<script>
+	for (const root of document.querySelectorAll<HTMLElement>('[data-flagtable]')) {
+		const hint = root.querySelector<HTMLElement>('.ft-hint')!;
+		const texts = [...root.querySelectorAll<HTMLElement>('.ft-text')];
+		const buttons = [...root.querySelectorAll<HTMLButtonElement>('.ft-flag')];
+		for (const b of buttons) {
+			b.addEventListener('click', () => {
+				hint.hidden = true;
+				for (const t of texts) t.hidden = t.dataset.for !== b.dataset.id;
+				for (const o of buttons) o.classList.toggle('active', o === b);
+			});
+		}
+	}
+</script>
+
+<style>
+	.ft {
+		margin-block: 1.5rem;
+		border: 1px solid var(--sl-color-gray-5);
+		border-radius: 0.5rem;
+		padding: 1rem;
+	}
+	.ft-group + .ft-group {
+		margin-top: 0.75rem;
+	}
+	.ft h4 {
+		margin: 0 0 0.4rem 0;
+		font-size: var(--sl-text-xs);
+		text-transform: uppercase;
+		letter-spacing: 0.05em;
+		color: var(--sl-color-gray-3);
+	}
+	.ft-flags {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.35rem;
+	}
+	.ft-flag {
+		font-family: var(--sl-font-mono);
+		font-size: var(--sl-text-xs);
+		color: var(--sl-color-white);
+		background: var(--sl-color-gray-6);
+		border: 1px solid var(--sl-color-gray-4);
+		border-radius: 0.25rem;
+		padding: 0.2rem 0.5rem;
+		cursor: pointer;
+	}
+	.ft-flag:hover {
+		border-color: var(--sl-color-accent);
+	}
+	.ft-flag.active {
+		background: color-mix(in srgb, var(--sl-color-accent) 35%, transparent);
+		border-color: var(--sl-color-accent);
+	}
+	.ft-detail {
+		margin-top: 1rem;
+		padding-top: 0.75rem;
+		border-top: 1px solid var(--sl-color-hairline);
+		min-height: 3.5rem;
+		font-size: var(--sl-text-sm);
+	}
+	.ft-hint,
+	.ft-text {
+		margin: 0;
+	}
+	.ft-hint {
+		color: var(--sl-color-gray-3);
+	}
+</style>

@@ -35,6 +35,10 @@ export default defineConfig({
 					items: [{ label: '0. Welcome to 1993', slug: 'lessons/00-welcome-to-1993' }],
 				},
 				{
+					label: 'Part I: Windows without MFC',
+					items: [{ label: '1. Hello, Windows', slug: 'lessons/01-hello-windows' }],
+				},
+				{
 					label: 'Reference',
 					items: [
 						{ label: 'Glossary', slug: 'reference/glossary' },

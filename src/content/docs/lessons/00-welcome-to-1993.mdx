@@ -12,6 +12,7 @@ import Timeline from '../../../components/Timeline.astro';
 import BuildPipeline from '../../../components/BuildPipeline.astro';
 import { Image } from 'astro:assets';
 import programGroup from '../../../assets/lesson00/program-group.png';
+import workbench from '../../../assets/lesson00/workbench.png';
 
 <div class="lesson-meta">
 	<span><strong>Part 0</strong> Setting the stage</span>
@@ -222,6 +223,13 @@ Most of the tools come from the Windows 3.1 SDK. You will meet them as the cours
 
 Start Visual Workbench with the **Visual C++** icon. The first thing to notice is that it is itself an MDI application, the classic Windows 3.1 layout with one main window and many child windows inside it. Source files, the build output and the debugger windows, such as the watch window and the registers, are all child windows of the same frame. Lesson 11 shows how MFC builds such applications.
 
+<figure>
+	<Image src={workbench} alt="Visual Workbench with the project HELLO.MAK open. The menu bar reads File, Edit, View, Project, Browse, Debug, Tools, Options, Window and Help. Below the toolbar are two child windows: the source file HELLO.CPP and the Output window, which ends with HELLO.EXE - 0 error(s), 0 warning(s)." width={720} />
+	<figcaption>Visual Workbench after building the HELLO sample. The source file and the Output window are child windows of the main window.</figcaption>
+</figure>
+
+The menu bar has ten menus: **File**, **Edit**, **View**, **Project**, **Browse**, **Debug**, **Tools**, **Options**, **Window** and **Help**. The title bar names the open project. The status bar at the bottom shows the result of the last build and the cursor position.
+
 These are the menus and commands you need in this lesson.
 
 | Menu | Command | What it does |
@@ -258,7 +266,7 @@ MFC comes with sample programs. The smallest one, HELLO, is the one the User's G
 
 2. Choose **Options > Project**. Under **Build Mode**, select **Debug** and choose **OK**. Debug builds are faster to compile and carry the information the debugger needs.
 
-3. Choose **Project > Build HELLO.EXE**, or click the **Build** button on the toolbar. Watch the Output window. The status bar reports the number of errors and warnings at the end.
+3. Choose **Project > Build HELLO.EXE**, or click the **Build** button on the toolbar. Watch the Output window. It reports each step: compiling the resources, compiling each source file, linking, binding the resources, and creating the browser database. It ends with `HELLO.EXE - 0 error(s), 0 warning(s)`.
 
 	This takes a while on a 486. Enjoy the sound of the emulated hard disk.
 
@@ -347,12 +355,12 @@ You do not need to understand the code yet. The goal is to find your way around.
 Please send me the following, in any form. Short notes are fine.
 
 1. Your install directory, and anything in the checklist that did not match.
-2. The menu names in the menu bar of Visual Workbench, from left to right.
+2. Which other sample you built, and what it shows off.
 3. The compiler options in `HELLO.MAK`, and the keywords in `HELLO.DEF`.
-4. Which other sample you built, and anything that surprised you.
+4. Anything that surprised you.
 5. Anything in this lesson that was wrong, unclear, too slow or too fast.
 
-The answers to 2 and 3 help me check the details of the next lessons against your actual installation.
+The answers help me check the details of the next lessons against your actual installation.
 </Win31Window>
 
 ## Next

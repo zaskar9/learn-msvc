@@ -1,0 +1,362 @@
+---
+title: '1. Hello, Windows'
+description: A complete Windows 3.1 program without MFC. WinMain, the window class, the message loop, the window procedure, the .DEF file and the project makefile.
+---
+
+import { Steps, Code } from '@astrojs/starlight/components';
+import ModernCpp from '../../../components/ModernCpp.astro';
+import Quiz from '../../../components/Quiz.astro';
+import MessageLoop from '../../../components/MessageLoop.astro';
+import Win31Window from '../../../components/Win31Window.astro';
+import FlagTable from '../../../components/FlagTable.astro';
+import helloCpp from '../../../../code/lesson01/HELLOW.CPP?raw';
+import helloDef from '../../../../code/lesson01/HELLOW.DEF?raw';
+
+<div class="lesson-meta">
+	<span><strong>Part I</strong> Windows without MFC</span>
+	<span><strong>Time</strong> about 2 hours</span>
+	<span><strong>Disk</strong> <a href="/learn-msvc/disks/lesson01.img" download>lesson01.img</a></span>
+</div>
+
+## Goals
+
+After this lesson you will be able to:
+
+- explain how an event-driven Windows program differs from a program with a `main` function,
+- write a complete Windows program with `WinMain`, a window class, a message loop and a window procedure,
+- tell posted messages from sent messages,
+- read every line of a module definition (.DEF) file,
+- read the compiler and linker options of a Visual Workbench project.
+
+The program is about a hundred lines long. Nearly every one of them is still part of every Windows program today. MFC hides them, but it does not remove them. That is why we write them once by hand.
+
+## Who calls whom
+
+A console program is in charge. It runs from the top of `main` to the bottom and asks for input when it wants some.
+
+A Windows program is not in charge. Windows owns the screen, the keyboard and the mouse. When something happens that concerns your window, Windows tells your program by sending it a **message**: a small record with a message number and two parameters. Your program reacts and then gives control back.
+
+Four pieces make this work.
+
+| Piece | What it is |
+| --- | --- |
+| `WinMain` | The entry point. It sets things up and then runs the message loop. |
+| **Window class** | A template for windows. Among other things it names the function that handles the messages for all windows of the class. |
+| **Message loop** | A loop in `WinMain` that fetches messages from the program's queue and hands them on. |
+| **Window procedure** | The function that handles messages. Windows calls it, not you. |
+
+### The message loop in action
+
+Step through the scenarios below. They follow the program you are about to write, message by message.
+
+<MessageLoop />
+
+### Posted and sent messages
+
+The simulation shows two ways a message can reach the window procedure.
+
+| | Posted messages | Sent messages |
+| --- | --- | --- |
+| **Path** | Into the queue. Your message loop picks them up and dispatches them. | Directly into the window procedure, like a function call. |
+| **Examples** | Mouse and keyboard input, `WM_CHAR`, `WM_QUIT`, and `WM_PAINT` (which is made up when the queue is empty). | `WM_SIZE`, `WM_CREATE`, `WM_CLOSE`, `WM_DESTROY`, and most messages that one window sends to another. |
+| **API** | `PostMessage`, `PostQuitMessage` | `SendMessage`, and many API functions internally |
+
+<ModernCpp>
+The message loop is an **event loop**, just like `QApplication::exec()` in Qt or `io_context::run()` in Asio. The window procedure is a hand-written dispatcher: one `switch` statement over message numbers, where today you might register handlers in a `std::unordered_map<UINT, std::function<...>>` or let virtual functions do the dispatch. In Lesson 4 you will see how MFC turns this `switch` into a table of member function pointers, the **message map**.
+</ModernCpp>
+
+## Build it
+
+### Get the files
+
+The lesson comes with a disk image, [lesson01.img](/learn-msvc/disks/lesson01.img). It holds the program, its .DEF file, the solutions to the exercises and a short README.
+
+<Steps>
+
+1. Download the image. In 86Box, use the **Media** menu to insert it into the floppy drive.
+
+2. In Windows, open File Manager, create the directory `C:\LEARN\HELLOW` and copy all files from drive `A:` into it. If you prefer the MS-DOS Prompt:
+
+	```bat
+	md c:\learn
+	md c:\learn\hellow
+	copy a:\*.* c:\learn\hellow
+	```
+
+3. Eject the disk again from the **Media** menu.
+
+</Steps>
+
+You can of course also type the program yourself. That is the 1993 way, and the best way to remember it.
+
+### Create the project
+
+<Steps>
+
+1. In Visual Workbench, choose **Project > New**. The **New Project** dialog appears.
+
+2. In the **Project Name** box, type the full path `C:\LEARN\HELLOW\HELLOW.MAK`.
+
+3. In the **Project Type** list, select **Windows application (.EXE)**.
+
+4. Clear the **Use Microsoft Foundation Classes** check box. This program uses the Windows API only.
+
+5. Choose **OK**. The **Edit** dialog for the new project appears. It manages the list of files that belong to the project.
+
+6. Add `HELLOW.CPP` and `HELLOW.DEF` to the project. Do not add `EXERCISE.CPP`. Then close the dialog.
+
+</Steps>
+
+You can open the same dialog later with **Project > Edit**, to add or remove files.
+
+### Build and run
+
+<Steps>
+
+1. Make sure **Options > Project** has the **Build Mode** set to **Debug**.
+
+2. Choose **Project > Build HELLOW.EXE**. The Output window should end with `HELLOW.EXE - 0 error(s), 0 warning(s)`.
+
+3. Choose **Project > Execute HELLOW.EXE**.
+
+</Steps>
+
+This is what you should see:
+
+<Win31Window title="Hello, Windows" width="min(24rem, 100%)">
+<p style="text-align:center; padding: 2.5rem 0; margin: 0;">Hello, Windows 3.1!</p>
+</Win31Window>
+
+Resize the window and watch the text stay centred. Minimize it, restore it and maximize it. Open the system menu with <kbd>Alt</kbd>+<kbd>Space</kbd>. All of this works, and you did not write a single line of code for it. It is the work of `DefWindowProc`.
+
+## The program, piece by piece
+
+Here is the whole program. Below, we go through it piece by piece.
+
+<Code code={helloCpp} lang="cpp" title="HELLOW.CPP" />
+
+### Names and types
+
+Open `windows.h` in the editor some time. It defines the whole Windows API: several thousand functions, types, messages and constants. The code uses its conventions everywhere.
+
+**Types.** Handle types such as `HWND` are as old as Windows. The `windows.h` of Windows 3.1 added more types, such as `HINSTANCE`, `WPARAM`, `LPARAM` and `LRESULT`, to make code clearer and easier to port. Most of them are plain integers underneath. Watch the sizes: on Win16 an `int` is 16 bits.
+
+| Type | Meaning | Size |
+| --- | --- | --- |
+| `HWND`, `HDC`, `HINSTANCE`, ... | **Handles**: numbers that identify an object owned by Windows | 16 bits |
+| `UINT`, `WORD` | Unsigned integers | 16 bits |
+| `WPARAM` | First message parameter. The W stands for *word*. | 16 bits |
+| `LPARAM`, `LRESULT`, `DWORD` | Long integers | 32 bits |
+| `LPSTR`, `LPCSTR` | **Far** pointers to strings: segment and offset | 32 bits |
+
+**Hungarian notation.** Variable names start with a short prefix that tells their type: `sz` for a zero-terminated string, `h` for a handle, `lp` for a long (far) pointer, `n` for a count, `w` and `l` for word and long. The style comes from Charles Simonyi at Microsoft and is used throughout the Windows and MFC sources. We follow it to blend in.
+
+### WinMain
+
+```cpp
+int PASCAL WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance,
+                   LPSTR lpszCmdLine, int nCmdShow)
+```
+
+`PASCAL` selects the Pascal calling convention, which Windows 3.1 uses for nearly all its functions. The arguments are pushed from left to right, and the called function removes them from the stack. That makes each call a little shorter than with C's convention, which mattered in 1990.
+
+- `hInstance` identifies this running copy of the program, the **instance**.
+- `hPrevInstance` identifies an instance of the same program that is already running, or is `NULL`. Several instances of one program share their code segments and their window classes. Each has its own data segment. That is why only the first instance registers the window class.
+- `lpszCmdLine` is the command line, without the program name.
+- `nCmdShow` says how the window should first appear: normal, minimized or maximized. Program Manager sets it, for example when you tick **Run Minimized** in an icon's properties.
+
+### The window class
+
+`RegisterClass` takes a `WNDCLASS` structure. The important fields are:
+
+- `lpfnWndProc`, the window procedure for all windows of this class,
+- `style`, here `CS_HREDRAW | CS_VREDRAW`, which repaints the whole window whenever its width or height changes,
+- `hIcon`, `hCursor` and `hbrBackground`, here all taken from Windows' predefined objects. `LoadIcon(NULL, IDI_APPLICATION)` is the plain default icon,
+- `lpszClassName`, the name under which the class is registered. `CreateWindow` refers to it.
+
+### The window
+
+`CreateWindow` creates the window but does not show it. `WS_OVERLAPPEDWINDOW` combines the styles for a normal top-level window: caption, system menu, sizing border, and minimize and maximize buttons. `CW_USEDEFAULT` lets Windows choose position and size.
+
+`ShowWindow` makes the window visible as `nCmdShow` asks. `UpdateWindow` sends a `WM_PAINT` message straight to the window procedure, so the window is painted before the message loop starts.
+
+### The message loop
+
+```cpp
+MSG msg;
+while (GetMessage(&msg, NULL, 0, 0))
+{
+    TranslateMessage(&msg);
+    DispatchMessage(&msg);
+}
+return msg.wParam;
+```
+
+This is the loop you stepped through above. `GetMessage` returns FALSE only for `WM_QUIT`. The program then returns the exit code that `PostQuitMessage` stored in `wParam`.
+
+The important part is what happens when the queue is empty. `GetMessage` then does not return, and Windows switches to another program. Every Windows program gives up the processor here, and **only** here, or in a few similar functions. There is no other way for the other programs to run.
+
+### The window procedure
+
+```cpp
+LRESULT CALLBACK _export MainWndProc(HWND hwnd, UINT msg,
+                                     WPARAM wParam, LPARAM lParam)
+```
+
+`CALLBACK` is defined as `_far _pascal`. Windows calls this function from its own code segment, so it must be a far function, and it uses the Pascal convention like the rest of Windows.
+
+`_export` is a Microsoft keyword. It does two things. It puts the function into the executable's table of exported functions, and it gives the function special entry code that loads the program's own data segment. Without it, the function would run with Windows' data segment and read garbage for every global variable. Lesson 2 explains segments in detail.
+
+The procedure itself is a `switch` over the message number. Each case returns 0 to say "handled". Everything else goes to `DefWindowProc`, which implements the standard behaviour of a window: moving, sizing, the system menu, closing, and much more.
+
+The two messages we handle:
+
+- **`WM_PAINT`** draws the window's contents. `BeginPaint` returns a **device context**, a handle for drawing. `EndPaint` releases it. Lesson 3 is all about painting.
+- **`WM_DESTROY`** arrives when the window is being destroyed. `PostQuitMessage` ends the message loop. Without this case, the window would vanish but the program would keep running, invisible, until you restart Windows.
+
+<ModernCpp>
+There are no exceptions to propagate, no destructors that run when the program ends, and no RAII wrappers around handles. Every `BeginPaint` needs its `EndPaint`, every `GetDC` its `ReleaseDC`, and every pen or brush you create must be deleted, or Windows' memory fills up until it restarts. MFC adds small classes such as `CPaintDC` that do this in their destructors. That is RAII in 1993, even if nobody called it that yet.
+</ModernCpp>
+
+## The module definition file
+
+Every Windows program needs a few facts that C++ cannot express. They go into the module definition file, which the linker reads.
+
+<Code code={helloDef} lang="ini" title="HELLOW.DEF" />
+
+| Line | Meaning |
+| --- | --- |
+| `NAME HELLOW` | The **module name**. Windows uses it to recognise a running program, for example to find `hPrevInstance`. |
+| `DESCRIPTION '...'` | A text stored in the executable. Programs used it for a copyright notice. |
+| `EXETYPE WINDOWS` | Build a Windows program, not an OS/2 one. The same linker served both. |
+| `CODE PRELOAD MOVEABLE DISCARDABLE` | Code segments are loaded when the program starts (**preload**), Windows may move them in memory to make room (**moveable**), and may even throw them away when memory gets low (**discardable**). They are simply reloaded from the .EXE file when needed again. |
+| `DATA PRELOAD MOVEABLE MULTIPLE` | The data segment is loaded at start and moveable. **Multiple** gives every instance its own copy. That is how two instances of one program can share code but keep separate variables. |
+| `HEAPSIZE 1024` | The initial size of the **local heap** in the data segment, in bytes. It grows when needed, up to the 64 KB limit of the segment. |
+
+Three keywords that the file does **not** use are worth knowing:
+
+- `STACKSIZE` sets the size of the stack. Visual Workbench passes the stack size to the linker instead, with the option `/STACK:10240`.
+- `STUB` names the MS-DOS program at the start of the executable. Without it the linker uses its standard stub, which prints *This program requires Microsoft Windows*.
+- `EXPORTS` lists exported functions. Instead of `_export`, older programs listed every window procedure here, for example `EXPORTS MainWndProc`.
+
+## Reading the project makefile
+
+When you created the project, Visual Workbench wrote `HELLOW.MAK`. Your `HELLO.MAK` from Lesson 0 looks like this at the top. The options shown are those of the HELLO sample, an MFC program, so `HELLOW.MAK` differs a little. Compare the two.
+
+```makefile
+CFLAGS_D_WEXE = /nologo /G2 /W3 /Zi /AM /Od /D "_DEBUG" /FR /GA /Fd"HELLO.PDB"
+CFLAGS_R_WEXE = /nologo /W3 /AM /O1 /D "NDEBUG" /FR /GA
+LFLAGS_D_WEXE = /NOLOGO /NOD /PACKC:61440 /STACK:10240 /ALIGN:16 /ONERROR:NOEXE /CO
+LIBS_D_WEXE = mafxcwd oldnames libw mlibcew commdlg.lib olecli.lib olesvr.lib shell.lib
+```
+
+`_D_` marks the Debug settings and `_R_` the Release settings. `WEXE` stands for Windows executable. Click an option to see what it does.
+
+<FlagTable />
+
+Further down, the makefile has the rules that run the tools. They show the two passes of the resource compiler from Lesson 0: `rc -r` compiles the .RC file, and after `link`, `rc` runs again to bind the resources into the .EXE.
+
+<ModernCpp>
+This makefile is roughly what CMake generates for you today, minus the generator. One habit to notice: the library list starts with `/NOD`, "no default libraries", and then names every library explicitly. The C runtime comes in a separate build for each memory model and each target, so the choice cannot be left to the compiler.
+</ModernCpp>
+
+## Watching messages with Spy
+
+The **Spy** tool in the Visual C++ program group shows the messages a window receives, as they arrive. It is the best way to make the message loop visible.
+
+<Steps>
+
+1. Start HELLOW, then start Spy from the program group.
+
+2. Use Spy's menus to select the **Hello, Windows** window as the window to watch, and turn spying on.
+
+3. Move the mouse over the window, click, type, and resize the window. Watch the messages scroll by.
+
+</Steps>
+
+You will see far more messages than our program handles, for example `WM_MOUSEMOVE` for every movement of the mouse and `WM_SETCURSOR` to choose the mouse pointer. They all go to `DefWindowProc`.
+
+## Check your understanding
+
+<Quiz
+	questions={[
+		{
+			q: 'Why does only the first instance of the program call RegisterClass?',
+			options: [
+				'Because hPrevInstance is always NULL.',
+				'Because all instances of a program share its window classes, and registering the class twice would fail.',
+				'Because the second instance has no hInstance.',
+			],
+			answer: 1,
+			explain: 'Window classes belong to the module, which all instances share. In 32-bit Windows each process is separate, and hPrevInstance is always NULL.',
+		},
+		{
+			q: 'The window procedure has no case for WM_DESTROY. What happens when the user closes the window?',
+			options: [
+				'Windows ends the program, as always.',
+				'The window disappears, but the message loop keeps waiting. The program keeps running without a window.',
+				'The window cannot be closed.',
+			],
+			answer: 1,
+			explain: 'Only PostQuitMessage ends the message loop. Without it, the program stays in memory with no window, and you cannot even see it in the Task List.',
+		},
+		{
+			q: 'Which message reaches the window procedure without going through the queue?',
+			options: ['WM_KEYDOWN', 'WM_LBUTTONDOWN', 'WM_SIZE', 'WM_QUIT'],
+			answer: 2,
+			explain: 'WM_SIZE is sent directly to the window procedure. Input messages and WM_QUIT are posted to the queue.',
+		},
+		{
+			q: 'When does a window get its WM_PAINT message?',
+			options: [
+				'Immediately when part of it becomes invalid.',
+				'When GetMessage finds the queue empty and the window has an invalid area, or when UpdateWindow is called.',
+				'Every 55 milliseconds, at each timer tick.',
+			],
+			answer: 1,
+			explain: 'Windows only remembers the invalid area. GetMessage turns it into WM_PAINT when there is nothing else to do. UpdateWindow forces it immediately.',
+		},
+		{
+			q: 'What does the line DATA PRELOAD MOVEABLE MULTIPLE in the .DEF file mean for global variables?',
+			options: [
+				'All instances share them.',
+				'Each instance has its own copy.',
+				'They are stored in the code segment.',
+			],
+			answer: 1,
+			explain: 'MULTIPLE gives each instance its own data segment, so each has its own globals and statics.',
+		},
+	]}
+/>
+
+## Exercises
+
+The file `EXERCISE.CPP` on the disk contains solutions to all three exercises. To try it, use **Project > Edit** to replace `HELLOW.CPP` with it.
+
+1. **React to a click.** Handle `WM_LBUTTONDOWN`. Show a message box with the number of clicks so far and the mouse position. For mouse messages, `LOWORD(lParam)` is the x coordinate and `HIWORD(lParam)` the y coordinate, in pixels from the top left corner of the client area. Use `wsprintf` to format the text and `MessageBox` to show it. *Hint:* the C runtime's `sprintf` works too, but `wsprintf` is built into Windows and keeps the program smaller.
+
+2. **Freeze the desktop.** Handle `WM_RBUTTONDOWN` with a loop that waits for five seconds without returning:
+
+	```cpp
+	DWORD dwStart = GetTickCount();
+	while (GetTickCount() - dwStart < 5000)
+	    ;
+	```
+
+	Right-click in the window, then try to use other programs for those five seconds. Try Program Manager, the Clock and an MS-DOS Prompt window. What still works, and what does not?
+
+3. **Count instances.** Start HELLOW twice. Give the window the caption *first instance* when `hPrevInstance` is `NULL`, and *another instance* otherwise. Then click in both windows. Does the click counter from exercise 1 count clicks of both windows together, or separately? Why?
+
+## Report back
+
+<Win31Window title="Feedback for Lesson 1" gray buttons={false} width="min(36rem, 100%)">
+1. The labels in the **New Project** and **Edit** dialogs, if they differ from the lesson.
+2. The `CFLAGS_D_WEXE`, `LFLAGS_D_WEXE` and `LIBS_D_WEXE` lines of your `HELLOW.MAK`.
+3. What still worked during the five seconds of exercise 2, and what did not.
+4. The menu commands in Spy that you used to watch the window.
+5. Anything that was wrong, unclear, too slow or too fast.
+</Win31Window>
+
+## Next
+
+In **Lesson 2** we look at what `_far`, `_export`, the memory model `/AM` and the local heap really mean. You will meet segments, near and far pointers, and the 64 KB limit, and you will use HeapWalker to look at memory the way Windows sees it.

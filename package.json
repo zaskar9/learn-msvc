@@ -3,7 +3,10 @@
   "version": "0.1.0",
   "description": "An interactive course on writing Windows 3.1 applications with Microsoft Visual C++ 1.0 and MFC 2.0",
   "scripts": {
+    "disks": "node scripts/make-disks.mjs",
+    "predev": "node scripts/make-disks.mjs",
     "dev": "astro dev",
+    "prebuild": "node scripts/make-disks.mjs",
     "build": "astro build",
     "preview": "astro preview",
     "astro": "astro"

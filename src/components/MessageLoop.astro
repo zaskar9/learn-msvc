@@ -1,0 +1,329 @@
+---
+/**
+ * Step-by-step simulation of the Windows 3.1 message loop of the
+ * Lesson 1 program. Each scenario is a list of snapshots.
+ *
+ * Snapshot fields:
+ *   queue  messages waiting in the application's queue
+ *   msg    the message being processed, if any
+ *   sent   true if the message bypassed the queue (SendMessage)
+ *   loop   highlighted line in WinMain: get | translate | dispatch | exit
+ *   proc   highlighted line in MainWndProc: paint | destroy | default
+ *   note   explanation (HTML)
+ */
+type Step = {
+	queue: string[];
+	msg?: string;
+	sent?: boolean;
+	loop?: 'get' | 'translate' | 'dispatch' | 'exit';
+	proc?: 'paint' | 'destroy' | 'default';
+	note: string;
+};
+
+const wait: Step = {
+	queue: [],
+	loop: 'get',
+	note: 'The queue is empty, so <code>GetMessage</code> does not return. It waits, and while it waits Windows lets the other programs run. This is where cooperative multitasking happens.',
+};
+
+const scenarios: Record<string, { label: string; steps: Step[] }> = {
+	click: {
+		label: 'Click in the window',
+		steps: [
+			{ queue: ['WM_LBUTTONDOWN'], note: 'You press the left mouse button over the window. Windows puts <code>WM_LBUTTONDOWN</code> into the program\'s message queue. <code>lParam</code> holds the mouse position.' },
+			{ queue: [], msg: 'WM_LBUTTONDOWN', loop: 'get', note: '<code>GetMessage</code> takes the message out of the queue and fills in the <code>MSG</code> structure. It returns TRUE, so the loop continues.' },
+			{ queue: [], msg: 'WM_LBUTTONDOWN', loop: 'translate', note: '<code>TranslateMessage</code> only looks at keyboard messages. It does nothing here.' },
+			{ queue: [], msg: 'WM_LBUTTONDOWN', loop: 'dispatch', proc: 'default', note: '<code>DispatchMessage</code> calls the window procedure of the window the message belongs to. <code>MainWndProc</code> has no case for <code>WM_LBUTTONDOWN</code>, so the message goes to <code>DefWindowProc</code>, which ignores it.' },
+			{ queue: ['WM_LBUTTONUP'], note: 'You release the button. <code>WM_LBUTTONUP</code> arrives in the queue and takes the same path.' },
+			{ queue: [], msg: 'WM_LBUTTONUP', loop: 'dispatch', proc: 'default', note: 'Again nobody is interested, and <code>DefWindowProc</code> does nothing.' },
+			wait,
+		],
+	},
+	key: {
+		label: 'Press the A key',
+		steps: [
+			{ queue: ['WM_KEYDOWN'], note: 'You press <kbd>A</kbd> while the window has the focus. Windows queues <code>WM_KEYDOWN</code>. It carries the <em>virtual key code</em> of the key, not a character.' },
+			{ queue: [], msg: 'WM_KEYDOWN', loop: 'get', note: '<code>GetMessage</code> takes it out of the queue.' },
+			{ queue: ['WM_CHAR'], msg: 'WM_KEYDOWN', loop: 'translate', note: 'Now <code>TranslateMessage</code> has work to do. It looks at the key and the keyboard state and <strong>posts</strong> a <code>WM_CHAR</code> message with the character <code>\'a\'</code> to the queue.' },
+			{ queue: ['WM_CHAR'], msg: 'WM_KEYDOWN', loop: 'dispatch', proc: 'default', note: '<code>WM_KEYDOWN</code> is dispatched first. We do not handle it.' },
+			{ queue: [], msg: 'WM_CHAR', loop: 'get', note: 'The next round of the loop picks up <code>WM_CHAR</code>.' },
+			{ queue: [], msg: 'WM_CHAR', loop: 'dispatch', proc: 'default', note: 'A text editor would handle <code>WM_CHAR</code> to insert the character. We pass it on to <code>DefWindowProc</code>.' },
+			{ queue: ['WM_KEYUP'], note: 'Releasing the key queues <code>WM_KEYUP</code>, which goes the same way.' },
+			wait,
+		],
+	},
+	resize: {
+		label: 'Make the window larger',
+		steps: [
+			{ queue: [], msg: 'WM_SIZE', sent: true, proc: 'default', note: 'You drag the border. Windows <strong>sends</strong> <code>WM_SIZE</code> (along with a few other messages) straight to <code>MainWndProc</code>. Sent messages do not go through the queue. They are function calls into your window procedure.' },
+			{ queue: [], note: 'The window class has the styles <code>CS_HREDRAW | CS_VREDRAW</code>. So Windows marks the whole client area as invalid. Note that no message is queued for this. Windows only remembers that the window needs painting.' },
+			{ queue: [], msg: 'WM_PAINT', loop: 'get', note: 'When the queue is empty and a window has an invalid area, <code>GetMessage</code> makes up a <code>WM_PAINT</code> message. Painting therefore always comes after all other queued work.' },
+			{ queue: [], msg: 'WM_PAINT', loop: 'dispatch', proc: 'paint', note: 'Our <code>WM_PAINT</code> handler runs. <code>BeginPaint</code> marks the area as valid again, and <code>DrawText</code> centres the text in the new client rectangle.' },
+			wait,
+		],
+	},
+	close: {
+		label: 'Close with Alt+F4',
+		steps: [
+			{ queue: ['WM_SYSKEYDOWN'], note: 'You press <kbd>Alt</kbd>+<kbd>F4</kbd>. Keys pressed together with <kbd>Alt</kbd> arrive as <code>WM_SYSKEYDOWN</code>.' },
+			{ queue: [], msg: 'WM_SYSKEYDOWN', loop: 'translate', note: '<code>GetMessage</code> takes it out of the queue. <code>F4</code> is not a character, so <code>TranslateMessage</code> adds nothing.' },
+			{ queue: [], msg: 'WM_SYSKEYDOWN', loop: 'dispatch', proc: 'default', note: '<code>DefWindowProc</code> recognises <kbd>Alt</kbd>+<kbd>F4</kbd> and sends <code>WM_SYSCOMMAND</code> with the command <code>SC_CLOSE</code>. This is the same message that <strong>Close</strong> in the system menu produces.' },
+			{ queue: [], msg: 'WM_SYSCOMMAND', sent: true, proc: 'default', note: 'We do not handle <code>WM_SYSCOMMAND</code>. <code>DefWindowProc</code> reacts to <code>SC_CLOSE</code> by sending <code>WM_CLOSE</code>.' },
+			{ queue: [], msg: 'WM_CLOSE', sent: true, proc: 'default', note: 'A program could handle <code>WM_CLOSE</code> to ask "Save changes?". We do not, so <code>DefWindowProc</code> calls <code>DestroyWindow</code>.' },
+			{ queue: ['WM_QUIT'], msg: 'WM_DESTROY', sent: true, proc: 'destroy', note: '<code>DestroyWindow</code> sends <code>WM_DESTROY</code>. Our handler calls <code>PostQuitMessage(0)</code>, which puts <code>WM_QUIT</code> into the queue. The window is now gone, but the program is still running.' },
+			{ queue: [], msg: 'WM_QUIT', loop: 'get', note: '<code>GetMessage</code> takes <code>WM_QUIT</code> out of the queue and, for this one message, returns FALSE.' },
+			{ queue: [], loop: 'exit', note: 'The loop ends. <code>WinMain</code> returns <code>msg.wParam</code>, the 0 we passed to <code>PostQuitMessage</code>, and the program terminates.' },
+		],
+	},
+};
+---
+
+<div class="ml not-content" data-msgloop={JSON.stringify(scenarios)}>
+	<div class="ml-controls">
+		<label>
+			<span>Scenario</span>
+			<select class="ml-scenario">
+				{Object.entries(scenarios).map(([k, s]) => <option value={k}>{s.label}</option>)}
+			</select>
+		</label>
+		<button type="button" class="w31-button ml-prev">&lt; Back</button>
+		<button type="button" class="w31-button ml-next">Next &gt;</button>
+		<span class="ml-pos" aria-live="polite"></span>
+	</div>
+
+	<div class="ml-grid">
+		<section class="ml-queue">
+			<h4>Message queue</h4>
+			<ol class="ml-queue-list"></ol>
+			<p class="ml-empty">empty</p>
+		</section>
+
+		<section class="ml-code">
+			<h4>WinMain</h4>
+			<pre><span data-line="get">while (GetMessage(&amp;msg, NULL, 0, 0))</span>
+&#123;
+<span data-line="translate">    TranslateMessage(&amp;msg);</span>
+<span data-line="dispatch">    DispatchMessage(&amp;msg);</span>
+&#125;
+<span data-line="exit">return msg.wParam;</span></pre>
+		</section>
+
+		<section class="ml-code">
+			<h4>MainWndProc</h4>
+			<pre>switch (msg)
+&#123;
+<span data-line="paint">case WM_PAINT:   <span class="ml-c">// draw</span></span>
+    ...
+<span data-line="destroy">case WM_DESTROY: <span class="ml-c">// quit</span></span>
+    ...
+&#125;
+<span data-line="default">return DefWindowProc(...);</span></pre>
+		</section>
+	</div>
+
+	<div class="ml-current">
+		<span>Current message:</span>
+		<code class="ml-msg">none</code>
+		<span class="ml-sent" hidden>sent directly, not queued</span>
+	</div>
+	<p class="ml-note"></p>
+</div>
+
+<script>
+	type Step = {
+		queue: string[];
+		msg?: string;
+		sent?: boolean;
+		loop?: string;
+		proc?: string;
+		note: string;
+	};
+	for (const root of document.querySelectorAll<HTMLElement>('[data-msgloop]')) {
+		const scenarios: Record<string, { label: string; steps: Step[] }> = JSON.parse(
+			root.dataset.msgloop!,
+		);
+		const select = root.querySelector<HTMLSelectElement>('.ml-scenario')!;
+		const prev = root.querySelector<HTMLButtonElement>('.ml-prev')!;
+		const next = root.querySelector<HTMLButtonElement>('.ml-next')!;
+		const pos = root.querySelector<HTMLElement>('.ml-pos')!;
+		const list = root.querySelector<HTMLElement>('.ml-queue-list')!;
+		const empty = root.querySelector<HTMLElement>('.ml-empty')!;
+		const msgEl = root.querySelector<HTMLElement>('.ml-msg')!;
+		const sentEl = root.querySelector<HTMLElement>('.ml-sent')!;
+		const note = root.querySelector<HTMLElement>('.ml-note')!;
+		const lines = [...root.querySelectorAll<HTMLElement>('[data-line]')];
+		let i = 0;
+
+		const render = () => {
+			const steps = scenarios[select.value].steps;
+			const s = steps[i];
+			list.replaceChildren(
+				...s.queue.map((m) => {
+					const li = document.createElement('li');
+					li.textContent = m;
+					return li;
+				}),
+			);
+			empty.hidden = s.queue.length > 0;
+			msgEl.textContent = s.msg ?? 'none';
+			sentEl.hidden = !s.sent;
+			for (const l of lines) {
+				const id = l.dataset.line;
+				l.classList.toggle('on', id === s.loop || id === s.proc);
+			}
+			note.innerHTML = s.note;
+			pos.textContent = `Step ${i + 1} of ${steps.length}`;
+			prev.disabled = i === 0;
+			next.disabled = i === steps.length - 1;
+		};
+
+		select.addEventListener('change', () => {
+			i = 0;
+			render();
+		});
+		prev.addEventListener('click', () => {
+			if (i > 0) i--;
+			render();
+		});
+		next.addEventListener('click', () => {
+			if (i < scenarios[select.value].steps.length - 1) i++;
+			render();
+		});
+		render();
+	}
+</script>
+
+<style>
+	.ml {
+		margin-block: 1.75rem;
+		border: 1px solid var(--sl-color-gray-5);
+		border-radius: 0.5rem;
+		padding: 1rem;
+	}
+	.ml-controls {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0.6rem;
+		margin-bottom: 1rem;
+	}
+	.ml-controls label {
+		display: flex;
+		align-items: center;
+		gap: 0.5rem;
+		font-size: var(--sl-text-sm);
+		margin-inline-end: auto;
+	}
+	.ml-controls select {
+		font: inherit;
+		padding: 0.25rem 0.4rem;
+		color: var(--sl-color-white);
+		background: var(--sl-color-gray-6);
+		border: 1px solid var(--sl-color-gray-4);
+		border-radius: 0.25rem;
+	}
+	.ml-pos {
+		font-size: var(--sl-text-sm);
+		color: var(--sl-color-gray-3);
+		min-width: 6.5rem;
+		text-align: end;
+	}
+	.ml-grid {
+		display: grid;
+		grid-template-columns: 1fr 1fr;
+		gap: 0.75rem;
+	}
+	.ml-queue {
+		grid-column: 1 / -1;
+		display: flex;
+		align-items: center;
+		gap: 0.75rem;
+		min-height: 2.6rem;
+	}
+	.ml-queue h4 {
+		margin: 0 !important;
+	}
+	@media (max-width: 50rem) {
+		.ml-grid {
+			grid-template-columns: 1fr;
+		}
+	}
+	.ml-grid section {
+		border: 1px solid var(--sl-color-gray-5);
+		border-radius: 0.3rem;
+		padding: 0.5rem 0.6rem;
+		min-width: 0;
+	}
+	.ml-grid h4 {
+		margin: 0 0 0.4rem 0;
+		font-size: var(--sl-text-xs);
+		text-transform: uppercase;
+		letter-spacing: 0.05em;
+		color: var(--sl-color-gray-3);
+	}
+	.ml-queue-list {
+		list-style: none;
+		margin: 0;
+		padding: 0;
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.3rem;
+	}
+	.ml-queue-list :global(li) {
+		font-family: var(--sl-font-mono);
+		font-size: var(--sl-text-xs);
+		padding: 0.25rem 0.4rem;
+		border-radius: 0.2rem;
+		background: color-mix(in srgb, #4c8bf5 18%, transparent);
+		border: 1px solid #4c8bf5;
+		color: var(--sl-color-white);
+	}
+	.ml-empty {
+		margin: 0;
+		font-size: var(--sl-text-xs);
+		color: var(--sl-color-gray-3);
+		font-style: italic;
+	}
+	.ml-code pre {
+		margin: 0;
+		font-size: var(--sl-text-xs);
+		line-height: 1.6;
+		overflow-x: auto;
+		color: var(--sl-color-gray-2);
+	}
+	.ml-code [data-line] {
+		display: inline-block;
+		min-width: 100%;
+		border-radius: 0.2rem;
+	}
+	.ml-code [data-line].on {
+		background: color-mix(in srgb, var(--sl-color-accent) 35%, transparent);
+		color: var(--sl-color-white);
+		outline: 1px solid var(--sl-color-accent);
+	}
+	.ml-c {
+		color: var(--sl-color-gray-3);
+	}
+	.ml-current {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: baseline;
+		gap: 0.5rem;
+		margin-top: 0.9rem;
+		font-size: var(--sl-text-sm);
+	}
+	.ml-msg {
+		font-weight: 700;
+	}
+	.ml-sent {
+		font-size: var(--sl-text-xs);
+		padding: 0.05rem 0.45rem;
+		border-radius: 999px;
+		border: 1px solid #e8a33d;
+		background: color-mix(in srgb, #e8a33d 18%, transparent);
+	}
+	.ml-note {
+		margin: 0.5rem 0 0 0;
+		min-height: 4.5rem;
+	}
+</style>

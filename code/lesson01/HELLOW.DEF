@@ -1,0 +1,11 @@
+; hellow.def : Module definition file for Lesson 1.
+
+NAME         HELLOW
+DESCRIPTION  'Learn Visual C++ 1.0, Lesson 1: Hello, Windows'
+
+EXETYPE      WINDOWS
+
+CODE         PRELOAD MOVEABLE DISCARDABLE
+DATA         PRELOAD MOVEABLE MULTIPLE
+
+HEAPSIZE     1024
