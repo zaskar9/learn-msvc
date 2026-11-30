@@ -1,0 +1,15 @@
+# build output
+dist/
+.astro/
+
+# dependencies
+node_modules/
+
+# logs
+npm-debug.log*
+
+# macOS
+.DS_Store
+
+# files the Claude app puts in this folder
+Claude outputs/

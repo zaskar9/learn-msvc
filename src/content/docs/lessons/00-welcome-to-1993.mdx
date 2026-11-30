@@ -1,0 +1,360 @@
+---
+title: '0. Welcome to 1993'
+description: The world of Windows 3.1, the C++ dialect of Visual C++ 1.0, checking the installation, and a first build in Visual Workbench.
+---
+
+import { Steps, Tabs, TabItem } from '@astrojs/starlight/components';
+import Win31Window from '../../../components/Win31Window.astro';
+import ModernCpp from '../../../components/ModernCpp.astro';
+import Quiz from '../../../components/Quiz.astro';
+import Checklist from '../../../components/Checklist.astro';
+import Timeline from '../../../components/Timeline.astro';
+import BuildPipeline from '../../../components/BuildPipeline.astro';
+import { Image } from 'astro:assets';
+import programGroup from '../../../assets/lesson00/program-group.png';
+
+<div class="lesson-meta">
+	<span><strong>Part 0</strong> Setting the stage</span>
+	<span><strong>Time</strong> about 1 hour</span>
+	<span><strong>You need</strong> Visual C++ 1.0 installed in Windows 3.1</span>
+</div>
+
+## Goals
+
+After this lesson you will be able to:
+
+- place Visual C++ 1.0 in the history of Windows programming,
+- name the C++ features you must live without, and what MFC uses instead,
+- check that your installation works,
+- open, build, run and debug a project in Visual Workbench,
+- name the files that make up a 16-bit Windows project.
+
+This lesson has almost no code. It sets the scene for everything that follows.
+
+## The world in 1993
+
+### Windows 3.1 in a nutshell
+
+Windows 3.1 is not an operating system in the modern sense. It is a graphical environment that runs on top of MS-DOS. You start it by typing `WIN` at the DOS prompt, and DOS is still there underneath.
+
+A few facts shape every program you will write in this course.
+
+- **All Windows programs share one address space.** There is no memory protection between programs. A bad pointer in your program can crash another one, or all of Windows.
+- **Multitasking is cooperative.** Windows programs take turns. A program gives up the processor only when it asks Windows for the next message. A program that computes for ten seconds without asking freezes the whole desktop for ten seconds.
+- **The machine is 16-bit.** Pointers are made of a segment and an offset, and a single segment holds at most 64 KB. Windows 3.1 can use far more memory than that, but your program sees it in 64 KB pieces. Lesson 2 is about this.
+- **Windows itself is a set of DLLs.** `KERNEL` manages memory, programs and files. `USER` manages windows, menus, the keyboard and the mouse. `GDI` draws. Your program calls into these three for almost everything.
+
+In **386 enhanced mode**, which Visual C++ requires, Windows uses the 386 processor to run several MS-DOS programs side by side in their own virtual machines. Those DOS boxes are multitasked preemptively. Windows programs are not.
+
+<ModernCpp title="Compared with today">
+On a modern system each process has its own virtual address space, the scheduler preempts threads, and pointers are flat 64-bit addresses. Windows 3.1 has none of this. Most of the odd conventions you will see in this course, such as the message loop that must never block or the handles to movable memory, follow from these three missing features.
+</ModernCpp>
+
+### How Windows programs were written
+
+The first Windows programs were written in C against the Windows API, with the **Windows SDK** and the Microsoft C compiler. The standard text for this was Charles Petzold's *Programming Windows*. A program was a large `switch` statement over message numbers, and resources such as menus and dialogs were written by hand in a text format.
+
+C++ arrived on Windows in two waves. Borland led the first one with Borland C++ and its class library **ObjectWindows (OWL)**. Microsoft answered in 1992 with **C/C++ 7.0** and **MFC 1.0**, a thin C++ layer over the API, still driven from a character-mode environment under DOS.
+
+**Visual C++ 1.0** followed in February 1993. It added a Windows-hosted IDE and a much larger framework, **MFC 2.0**, which introduced the document/view architecture. It came in two editions. The Standard Edition replaced QuickC for Windows. The Professional Edition, which you have, replaced C/C++ 7.0 and can also build MS-DOS programs.
+
+Click an event to read more, or use the buttons to hide a track.
+
+<Timeline
+	tracks={[
+		{ id: 'win', label: 'Windows', color: '#008080' },
+		{ id: 'ms', label: 'Microsoft tools', color: '#4c8bf5' },
+		{ id: 'bor', label: 'Borland tools', color: '#e8a33d' },
+		{ id: 'you', label: 'Our project', color: '#c05bd6' },
+	]}
+	events={[
+		{ date: 'May 1990', track: 'win', title: 'Windows 3.0', text: 'The first version of Windows that sold in large numbers. It introduced Program Manager and could use protected mode memory.' },
+		{ date: '1991', track: 'bor', title: 'Borland C++ 3.0 and OWL 1.0', text: 'Borland\'s C++ compiler could now build Windows programs, and came with the ObjectWindows Library. OWL 1.0 relied on a non-standard language extension to bind messages to member functions.' },
+		{ date: 'Early 1992', track: 'ms', title: 'Microsoft C/C++ 7.0 and MFC 1.0', text: 'Microsoft\'s first C++ compiler, still with a character-mode environment under MS-DOS. MFC 1.0 wrapped windows, GDI objects and a few utility classes such as <code>CString</code> and <code>CObject</code>, but had no document/view architecture yet.' },
+		{ date: 'April 1992', track: 'win', title: 'Windows 3.1', text: 'TrueType fonts, multimedia extensions, common dialogs and OLE 1.0. This is the version you run in 86Box.' },
+		{ date: '1992', track: 'bor', title: 'Borland C++ 3.1', text: 'Added a Windows-hosted IDE. For a while this was the tool most Windows C++ programmers used.' },
+		{ date: 'Feb 1993', track: 'ms', title: 'Visual C++ 1.0 and MFC 2.0', focus: true, text: 'Visual Workbench, App Studio, AppWizard, ClassWizard and MFC 2.0 with documents, views, toolbars, status bars, print preview and splitter windows. The subject of this course.' },
+		{ date: '1993', track: 'you', title: 'A Tetris game in Turbo Pascal 6.0', focus: true, text: 'Written for MS-DOS in the same year. From Part I onward we port it to Windows.' },
+		{ date: 'July 1993', track: 'win', title: 'Windows NT 3.1', text: 'Microsoft\'s new 32-bit operating system with memory protection and preemptive multitasking. A sign of where things were going.' },
+		{ date: 'Aug 1993', track: 'ms', title: 'Visual C++ 32-bit Edition', text: 'The same product idea, hosted on Windows NT and building 32-bit programs.' },
+		{ date: 'Late 1993', track: 'bor', title: 'Borland C++ 4.0 and OWL 2.0', text: 'OWL 2.0 dropped the language extension and used macro-based "response tables", much like MFC\'s message maps.' },
+		{ date: 'Dec 1993', track: 'ms', title: 'Visual C++ 1.5 and MFC 2.5', text: 'Added OLE 2.0 and ODBC database support. Shipped on CD-ROM only.' },
+		{ date: '1994', track: 'ms', title: 'Visual C++ 2.0 and MFC 3.0', text: '32-bit only, with templates and real C++ exceptions. The 16-bit line continued in maintenance releases up to 1.52.' },
+		{ date: 'Aug 1995', track: 'win', title: 'Windows 95', text: 'The end of the 16-bit era for most users.' },
+	]}
+/>
+
+### What is in the box
+
+Visual C++ 1.0 is a set of cooperating tools.
+
+| Tool | What it does |
+| --- | --- |
+| **Visual Workbench** | The IDE. You edit, build, browse and debug here. Its icon in Program Manager is simply called **Visual C++**. |
+| **App Studio** | The resource editor for menus, dialogs, icons, bitmaps, string tables and accelerators. |
+| **AppWizard** | Generates the skeleton of a new MFC application. |
+| **ClassWizard** | Adds classes, message handlers and member variables, and keeps the message maps up to date. |
+| **MFC 2.0** | The C++ application framework, delivered with its full source code. |
+| **Compiler and linker** | C/C++ 8.0, a linker for segmented executables, and NMAKE. |
+| **CodeView** | A standalone debugger. Professional Edition only. |
+
+## The C++ of 1993
+
+The compiler in Visual C++ 1.0 implements C++ roughly at the level of AT&T's **cfront 2.1**, as described in *The Annotated C++ Reference Manual* (Ellis and Stroustrup, 1990). The ISO standard was still five years away. A lot of what you take for granted does not exist yet.
+
+| Modern feature | In Visual C++ 1.0 | What MFC does instead |
+| --- | --- | --- |
+| Templates | Not supported | A separate collection class for each element type: `CObList`, `CStringArray`, `CDWordArray` and so on. |
+| Exceptions (`try`, `throw`) | Not supported | Macros `TRY`, `CATCH`, `END_CATCH` and `THROW`, built on `setjmp` and `longjmp`. Destructors of local objects do **not** run when they unwind. |
+| RTTI, `dynamic_cast` | Not supported | `CRuntimeClass`, the `DECLARE_DYNAMIC` macro family, and `IsKindOf`. |
+| Namespaces | Not supported | Naming prefixes: `C` for classes, `Afx` for global functions. |
+| `bool` | Not supported | `BOOL`, a typedef for `int`, with `TRUE` and `FALSE`. |
+| `std::string`, containers | No standard library | `CString` and the MFC collections. |
+| `static_cast` and friends | Not supported | C-style casts. |
+| `nullptr` | Not supported | `NULL`. |
+| `auto`, lambdas, move semantics, smart pointers | Not supported | Raw pointers and careful ownership rules. |
+
+What you **do** have: classes, single and multiple inheritance, virtual functions, operator overloading, references, `const`, `static` members, default arguments, `inline`, `new` and `delete`, and the old `<iostream.h>`.
+
+One more trap: the scope of a variable declared in a `for` statement extends to the end of the **enclosing** block. Code like the following compiles in 1993 and fails today.
+
+```cpp
+for (int i = 0; i < 10; i++)
+{
+    // ...
+}
+int last = i;   // fine in 1993: i is still in scope here
+```
+
+<ModernCpp>
+MFC's macros are a hand-rolled version of language features that did not exist yet. `DECLARE_DYNAMIC` is RTTI, `TRY`/`CATCH` is exception handling, and the message map macros (Lesson 4) are a static dispatch table that you might build today with a `std::unordered_map` of member function pointers. When a macro seems strange, ask which modern feature it imitates.
+</ModernCpp>
+
+<Quiz
+	title="Would it compile in Visual C++ 1.0?"
+	questions={[
+		{
+			q: 'A function template:',
+			code: 'template <class T>\nT Max(T a, T b) { return a > b ? a : b; }',
+			options: ['Yes', 'No'],
+			answer: 1,
+			explain: 'Templates arrived in Microsoft\'s compiler with Visual C++ 2.0. In 1993 you write a macro or one function per type.',
+		},
+		{
+			q: 'A class with a virtual function and an overloaded operator:',
+			code: 'class CVector {\npublic:\n    virtual ~CVector() {}\n    CVector operator+(const CVector& v) const;\n};',
+			options: ['Yes', 'No'],
+			answer: 0,
+			explain: 'Classes, virtual functions, references, const and operator overloading were all part of cfront 2.1 C++.',
+		},
+		{
+			q: 'Catching an error:',
+			code: 'try {\n    Load();\n} catch (...) {\n    Report();\n}',
+			options: ['Yes', 'No'],
+			answer: 1,
+			explain: 'The compiler has no exception handling. MFC code uses TRY and CATCH macros instead, which you will see in Lesson 10.',
+		},
+		{
+			q: 'Using a loop variable after the loop:',
+			code: 'for (int i = 0; i < n; i++)\n    if (a[i] == x) break;\nint pos = i;',
+			options: ['Yes', 'No'],
+			answer: 0,
+			explain: 'Under the old rules the loop variable belongs to the enclosing block, so it is still visible. Modern compilers reject this.',
+		},
+		{
+			q: 'A Boolean flag:',
+			code: 'bool done = false;',
+			options: ['Yes', 'No'],
+			answer: 1,
+			explain: 'There is no bool type yet. Windows code uses BOOL, which is an int, with TRUE and FALSE.',
+		},
+	]}
+/>
+
+## Checking your installation
+
+According to the Visual C++ 1.0 User's Guide, you need an 80386 or better, at least 4 MB of memory (6 MB recommended), and Windows 3.1 running in **386 enhanced mode**. Your emulated 486 with 8 MB is comfortably above that.
+
+To see the mode Windows runs in, choose **Help > About Program Manager** in Program Manager. The dialog should say **386 Enhanced Mode**.
+
+Then work through this list. Your ticks are saved in this browser.
+
+<Checklist
+	id="lesson0-install"
+	items={[
+		'Program Manager says <strong>386 Enhanced Mode</strong>.',
+		'Program Manager has a group called <strong>Microsoft Visual C++</strong>, and its <strong>Visual C++</strong> icon starts Visual Workbench.',
+		'The installation directory, usually <code>C:\\MSVC</code>, contains at least <code>BIN</code>, <code>INCLUDE</code>, <code>LIB</code> and <code>MFC</code>.',
+		'The MFC samples are installed in <code>C:\\MSVC\\MFC\\SAMPLES</code>, including a <code>HELLO</code> directory.',
+		'<code>AUTOEXEC.BAT</code> sets <code>PATH</code>, <code>INCLUDE</code> and <code>LIB</code> for the tools, or a batch file <code>MSVCVARS.BAT</code> exists in <code>C:\\MSVC\\BIN</code>. Either is fine. You only need these for building from the DOS prompt.',
+	]}
+/>
+
+:::note[A different install directory?]
+This course writes paths as `C:\MSVC`. If you installed somewhere else, adjust the paths as you read.
+:::
+
+## The program group
+
+Setup creates a program group with the IDE and a set of tools.
+
+<figure>
+	<Image src={programGroup} alt="The Microsoft Visual C++ program group in Program Manager, with icons for Visual C++, App Studio, CodeView for Windows, CodeView for MS-DOS, Spy, DDESpy, HeapWalker, StressApp, ZoomIn, DebugWin and AFX Tracer." width={624} />
+	<figcaption>The program group of the Professional Edition. The icon labelled Visual C++ starts the IDE, which calls itself Visual Workbench in its About dialog.</figcaption>
+</figure>
+
+Most of the tools come from the Windows 3.1 SDK. You will meet them as the course goes on.
+
+| Icon | What it is for |
+| --- | --- |
+| **Visual C++** | Starts Visual Workbench, the IDE. |
+| **App Studio** | The resource editor. It also starts from inside Visual Workbench. |
+| **CodeView for Windows**, **CodeView for MS-DOS** | The standalone debuggers. |
+| **Spy** | Shows the messages that Windows sends to a window. Lesson 1 uses it. |
+| **DDESpy** | Shows Dynamic Data Exchange traffic between programs. |
+| **HeapWalker** | Lists the memory blocks in the global heap and who owns them. Lesson 2 uses it. |
+| **StressApp** | Uses up memory, disk space or other resources, so you can test how your program copes when they run short. |
+| **ZoomIn** | Magnifies part of the screen. Handy for checking pixels in icons and drawings. |
+| **DebugWin** | Shows the debug output of programs, such as MFC's `TRACE` messages. |
+| **AFX Tracer** | Selects which kinds of `TRACE` messages MFC prints. Lesson 13 uses it. |
+
+## A tour of Visual Workbench
+
+Start Visual Workbench with the **Visual C++** icon. The first thing to notice is that it is itself an MDI application, the classic Windows 3.1 layout with one main window and many child windows inside it. Source files, the build output and the debugger windows, such as the watch window and the registers, are all child windows of the same frame. Lesson 11 shows how MFC builds such applications.
+
+These are the menus and commands you need in this lesson.
+
+| Menu | Command | What it does |
+| --- | --- | --- |
+| **Project** | Open | Opens a project, which is a `.MAK` file. |
+| | Build *name*.EXE | Compiles what changed and links. Also a toolbar button. |
+| | Rebuild All | Compiles everything from scratch. |
+| | Execute *name*.EXE | Runs the program without the debugger. |
+| | AppWizard | Creates a new MFC application (Lesson 5). |
+| **Options** | Project | Project type, **Build Mode** (Debug or Release), and the compiler, linker and resource compiler options. |
+| | Directories | Where to look for include files and libraries. |
+| **Debug** | Go | Runs the program in the integrated debugger. Also a toolbar button. |
+| **Tools** | App Studio | Opens the resource editor. |
+
+### What a project is
+
+A Visual Workbench project is a makefile with the extension `.MAK`. It is a real NMAKE makefile, so you can also build the project from the DOS prompt. Visual Workbench writes and rewrites this file, so do not edit it by hand. Next to it, a `.VCW` file stores the state of the workbench, such as which windows were open.
+
+When you build, the tools turn your source files into an executable in several steps. Click the boxes to explore them.
+
+<BuildPipeline />
+
+<ModernCpp>
+The steps are the same as in a CMake build today, with one twist. Resources are compiled by a separate tool and then **bound into the finished executable** in a second pass. Modern toolchains link resources like any other object file.
+</ModernCpp>
+
+## Your first build: the HELLO sample
+
+MFC comes with sample programs. The smallest one, HELLO, is the one the User's Guide uses too. Build it to prove that the whole tool chain works.
+
+<Steps>
+
+1. In Visual Workbench, choose **Project > Open**. Go to `C:\MSVC\MFC\SAMPLES\HELLO`, select `HELLO.MAK` and choose **OK**.
+
+2. Choose **Options > Project**. Under **Build Mode**, select **Debug** and choose **OK**. Debug builds are faster to compile and carry the information the debugger needs.
+
+3. Choose **Project > Build HELLO.EXE**, or click the **Build** button on the toolbar. Watch the Output window. The status bar reports the number of errors and warnings at the end.
+
+	This takes a while on a 486. Enjoy the sound of the emulated hard disk.
+
+4. Choose **Project > Execute HELLO.EXE**. The program starts outside the debugger. Close it again.
+
+5. Now choose **Debug > Go**. The program runs under the integrated debugger. Close it again, and look at the Output window, which now shows messages from the debugger.
+
+</Steps>
+
+:::tip[If the build fails]
+If the compiler cannot find a header such as `afxwin.h`, check **Options > Directories**. The include path must contain both `C:\MSVC\INCLUDE` and `C:\MSVC\MFC\INCLUDE`, and the library path both `C:\MSVC\LIB` and `C:\MSVC\MFC\LIB`. If that does not help, send me the exact message.
+:::
+
+## Look around
+
+You do not need to understand the code yet. The goal is to find your way around.
+
+1. **Open the source file** in the HELLO directory. Look for a class derived from `CWinApp`, and for a single global object of that class. That object **is** the application. Also look for lines that start with `BEGIN_MESSAGE_MAP`. Lesson 4 explains both.
+
+2. **Open `HELLO.DEF`.** This small file is new to most modern programmers. Note which keywords it uses. Typical ones are `NAME`, `DESCRIPTION`, `EXETYPE`, `CODE`, `DATA`, `HEAPSIZE` and `STACKSIZE`, but a .DEF file does not need all of them. Lesson 1 explains each one.
+
+3. **Open `HELLO.MAK`** with **File > Open** and read it, but do not change it. Find the line with the compiler options. Options to look for are `/A` followed by a letter (the **memory model**), `/G2` or `/G3` (the target processor), `/GA` or `/GW` (the code that Windows needs at the start and end of each function), `/Zi` (debug information) and `/Od` (no optimization).
+
+## Check your understanding
+
+<Quiz
+	questions={[
+		{
+			q: 'Your program runs a long calculation inside a message handler, without returning. What happens to the other Windows programs?',
+			options: [
+				'They keep running, because Windows preempts your program.',
+				'They freeze until your handler returns, because multitasking is cooperative.',
+				'Windows terminates your program after a time-out.',
+			],
+			answer: 1,
+			explain: 'Windows 3.1 programs only give up the processor when they ask for the next message. Only MS-DOS boxes are multitasked preemptively.',
+		},
+		{
+			q: 'What is a Visual Workbench project, on disk?',
+			options: ['A binary project database', 'An NMAKE makefile with the extension .MAK', 'A .DEF file'],
+			answer: 1,
+			explain: 'The project is a real makefile. Visual Workbench owns it, so you change it through the Options menu and not by hand. The .VCW file next to it only stores the state of the workbench.',
+		},
+		{
+			q: 'How does MFC 2.0 offer type-safe containers without templates?',
+			options: [
+				'It does not; all containers store void pointers.',
+				'It ships one class per element type, such as CStringArray and CDWordArray.',
+				'It uses a preprocessor that generates templates.',
+			],
+			answer: 1,
+			explain: 'MFC has a family of classes, each written for one element type. CObList and CObArray hold pointers to CObject, so any MFC object can go in them.',
+		},
+		{
+			q: 'Which part of Windows draws lines, text and bitmaps?',
+			options: ['KERNEL', 'USER', 'GDI'],
+			answer: 2,
+			explain: 'GDI is the Graphics Device Interface. USER handles windows, menus and input, and KERNEL handles memory, tasks and files.',
+		},
+		{
+			q: 'How do resources such as menus and dialogs end up in the .EXE?',
+			options: [
+				'The compiler turns them into C++ code.',
+				'The resource compiler compiles the .RC file to a .RES file and binds it into the .EXE after linking.',
+				'They are loaded at run time from the .RC file.',
+			],
+			answer: 1,
+			explain: 'The resource compiler runs twice: once to compile, once to bind the result into the linked executable.',
+		},
+	]}
+/>
+
+## Exercises
+
+1. **Debug against Release.** Switch the Build Mode to **Release**, rebuild, and compare the size of `HELLO.EXE` with the debug version in File Manager. Where does the difference come from?
+
+2. **Outside Windows.** Exit Windows, go to the HELLO directory, and run `HELLO.EXE` from the DOS prompt. What happens? This message comes from the stub, the small MS-DOS program at the start of every Windows executable. A .DEF file can name its own stub with a `STUB` line. HELLO.DEF has none, so the linker uses its standard stub.
+
+3. **Another sample.** Pick a second sample from `C:\MSVC\MFC\SAMPLES`, build it and run it. Which one did you choose, and what does it show off?
+
+4. **Optional: the DOS prompt.** Open an MS-DOS Prompt inside Windows, go to the HELLO directory and try `NMAKE /F HELLO.MAK`. Does it build? If not, what does it complain about?
+
+## Report back
+
+<Win31Window title="Feedback for Lesson 0" gray buttons={false} width="min(36rem, 100%)">
+Please send me the following, in any form. Short notes are fine.
+
+1. Your install directory, and anything in the checklist that did not match.
+2. The menu names in the menu bar of Visual Workbench, from left to right.
+3. The compiler options in `HELLO.MAK`, and the keywords in `HELLO.DEF`.
+4. Which other sample you built, and anything that surprised you.
+5. Anything in this lesson that was wrong, unclear, too slow or too fast.
+
+The answers to 2 and 3 help me check the details of the next lessons against your actual installation.
+</Win31Window>
+
+## Next
+
+In **Lesson 1** you write your first Windows program from scratch, without MFC: a window class, a message loop and a window procedure, in about a hundred lines of C++.

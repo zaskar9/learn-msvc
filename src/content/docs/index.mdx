@@ -1,0 +1,42 @@
+---
+title: Learn Visual C++ 1.0
+description: An interactive course on writing Windows 3.1 applications with Microsoft Visual C++ 1.0 and MFC 2.0, for programmers who know modern C++.
+template: splash
+hero:
+  tagline: Write Windows 3.1 applications the way it was done in 1993. A hands-on course for programmers who already know modern C++.
+  actions:
+    - text: Start with Lesson 0
+      link: /learn-msvc/lessons/00-welcome-to-1993/
+      icon: right-arrow
+    - text: See the course outline
+      link: /learn-msvc/outline/
+      variant: minimal
+---
+
+import { Card, CardGrid } from '@astrojs/starlight/components';
+import Win31Window from '../../components/Win31Window.astro';
+
+<Win31Window title="About this course" width="min(34rem, 100%)" gray>
+In February 1993 Microsoft released **Visual C++ 1.0**. It brought together a Windows-hosted IDE, wizards that wrote code for you, and a much larger application framework, **MFC 2.0**. For the next few years, much of the software you used on Windows 3.1 was written this way.
+
+This course rebuilds that experience. You work in a real Windows 3.1 machine, emulated, with the original tools.
+</Win31Window>
+
+<CardGrid>
+	<Card title="For modern C++ programmers" icon="seti:c">
+		You know C++17 and the standard library. Here you learn what C++ looked like before templates,
+		exceptions and the STL, and how people still wrote large programs with it.
+	</Card>
+	<Card title="Real tools, real machine" icon="laptop">
+		Every lesson is done in Visual C++ 1.0 Professional, running on MS-DOS 5.0 and Windows 3.1
+		in the 86Box emulator.
+	</Card>
+	<Card title="From the API up" icon="puzzle">
+		You first write Windows programs with the bare API. Then you learn how MFC wraps it, so the
+		framework never feels like magic.
+	</Card>
+	<Card title="One real project" icon="rocket">
+		The lessons build toward one program: a Windows port of a Tetris game written in Turbo Pascal
+		for DOS in 1993.
+	</Card>
+</CardGrid>

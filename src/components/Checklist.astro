@@ -1,0 +1,73 @@
+---
+/**
+ * A checklist whose ticks are remembered in this browser.
+ * `id` must be unique across the site.
+ */
+interface Props {
+	id: string;
+	items: string[];
+}
+const { id, items } = Astro.props;
+---
+
+<ul class="checklist not-content" data-checklist={id}>
+	{
+		items.map((text, i) => (
+			<li>
+				<label>
+					<input type="checkbox" data-i={i} />
+					<span set:html={text} />
+				</label>
+			</li>
+		))
+	}
+</ul>
+
+<script>
+	for (const list of document.querySelectorAll<HTMLElement>('[data-checklist]')) {
+		const key = `learn-msvc:checklist:${list.dataset.checklist}`;
+		let state: Record<string, boolean> = {};
+		try {
+			state = JSON.parse(localStorage.getItem(key) ?? '{}');
+		} catch {
+			state = {};
+		}
+		for (const box of list.querySelectorAll<HTMLInputElement>('input[type=checkbox]')) {
+			const i = box.dataset.i!;
+			box.checked = Boolean(state[i]);
+			box.addEventListener('change', () => {
+				state[i] = box.checked;
+				try {
+					localStorage.setItem(key, JSON.stringify(state));
+				} catch {
+					/* storage may be unavailable; the ticks then last until reload */
+				}
+			});
+		}
+	}
+</script>
+
+<style>
+	.checklist {
+		list-style: none;
+		padding: 0;
+		margin-block: 1rem;
+	}
+	.checklist li {
+		margin: 0.35rem 0;
+	}
+	.checklist label {
+		display: flex;
+		gap: 0.6rem;
+		align-items: baseline;
+		cursor: pointer;
+	}
+	.checklist input {
+		accent-color: var(--sl-color-accent);
+		transform: translateY(0.1rem);
+	}
+	.checklist input:checked + span {
+		color: var(--sl-color-gray-3);
+		text-decoration: line-through;
+	}
+</style>

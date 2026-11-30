@@ -1,0 +1,194 @@
+/*
+ * Site theme: a modern, readable layout with a few Windows 3.1 touches.
+ * The accent is the teal of the default Windows 3.1 desktop.
+ */
+
+:root {
+	--sl-color-accent-low: #00302f;
+	--sl-color-accent: #008080;
+	--sl-color-accent-high: #a6e6e2;
+
+	--w31-gray: #c0c0c0;
+	--w31-dark: #808080;
+	--w31-navy: #000080;
+	--w31-teal: #008080;
+	--w31-white: #ffffff;
+	--w31-black: #000000;
+}
+
+:root[data-theme='light'] {
+	--sl-color-accent-low: #c5ecea;
+	--sl-color-accent: #006b6b;
+	--sl-color-accent-high: #003b3b;
+}
+
+/* ---------- Windows 3.1 style window frame ---------- */
+
+.w31-window {
+	--w31-font: 'MS Sans Serif', 'Microsoft Sans Serif', Arial, sans-serif;
+	background: var(--w31-white);
+	color: var(--w31-black);
+	border: 1px solid var(--w31-black);
+	box-shadow: 0 0 0 3px var(--w31-gray), 0 0 0 4px var(--w31-black);
+	margin: 1.75rem 4px;
+	font-family: var(--w31-font);
+	max-width: 100%;
+}
+
+.w31-titlebar {
+	display: flex;
+	align-items: stretch;
+	background: var(--w31-navy);
+	color: var(--w31-white);
+	border-bottom: 1px solid var(--w31-black);
+	height: 1.35rem;
+	font-weight: 700;
+	font-size: 0.85rem;
+	user-select: none;
+}
+
+.w31-titlebar.inactive {
+	background: var(--w31-white);
+	color: var(--w31-black);
+}
+
+.w31-title {
+	flex: 1;
+	text-align: center;
+	line-height: 1.35rem;
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+.w31-sysmenu,
+.w31-btn {
+	width: 1.35rem;
+	background: var(--w31-gray);
+	border-right: 1px solid var(--w31-black);
+	display: grid;
+	place-items: center;
+	flex: none;
+}
+
+.w31-btn {
+	border-right: none;
+	border-left: 1px solid var(--w31-black);
+	box-shadow: inset -1px -1px 0 var(--w31-dark), inset 1px 1px 0 var(--w31-white);
+}
+
+.w31-sysmenu::after {
+	content: '';
+	width: 0.75rem;
+	height: 0.2rem;
+	background: var(--w31-white);
+	border: 1px solid var(--w31-black);
+	box-shadow: 1px 1px 0 var(--w31-dark);
+}
+
+.w31-btn.min::after,
+.w31-btn.max::after {
+	content: '';
+	border-left: 0.28rem solid transparent;
+	border-right: 0.28rem solid transparent;
+}
+.w31-btn.min::after {
+	border-top: 0.28rem solid var(--w31-black);
+}
+.w31-btn.max::after {
+	border-bottom: 0.28rem solid var(--w31-black);
+}
+
+.w31-menubar {
+	display: flex;
+	gap: 0.9rem;
+	padding: 0.1rem 0.5rem;
+	border-bottom: 1px solid var(--w31-black);
+	font-size: 0.85rem;
+	background: var(--w31-white);
+	color: var(--w31-black);
+}
+
+.w31-body {
+	padding: 0.75rem 1rem;
+	color: var(--w31-black);
+	background: var(--w31-white);
+}
+
+.w31-body.gray {
+	background: var(--w31-gray);
+}
+
+.w31-body > :first-child {
+	margin-top: 0;
+}
+
+/* Starlight sets link and text colors for dark mode; keep the window light. */
+.w31-window a {
+	color: var(--w31-navy);
+}
+
+/* ---------- 3D push button, as in Windows 3.1 dialogs ---------- */
+
+.w31-button {
+	font-family: 'MS Sans Serif', 'Microsoft Sans Serif', Arial, sans-serif;
+	font-size: 0.85rem;
+	font-weight: 700;
+	color: var(--w31-black);
+	background: var(--w31-gray);
+	border: 1px solid var(--w31-black);
+	border-radius: 3px;
+	padding: 0.25rem 0.9rem;
+	box-shadow: inset -2px -2px 0 var(--w31-dark), inset 2px 2px 0 var(--w31-white);
+	cursor: pointer;
+}
+
+.w31-button:active,
+.w31-button[aria-pressed='true'] {
+	box-shadow: inset 2px 2px 0 var(--w31-dark);
+}
+
+.w31-button:focus-visible {
+	outline: 1px dotted var(--w31-black);
+	outline-offset: -5px;
+}
+
+.w31-button:disabled {
+	color: var(--w31-dark);
+	cursor: default;
+}
+
+/* ---------- Small helpers ---------- */
+
+.sl-markdown-content kbd {
+	font-size: 0.8em;
+	padding: 0.05em 0.4em;
+	border: 1px solid var(--sl-color-gray-4);
+	border-bottom-width: 2px;
+	border-radius: 0.25em;
+	background: var(--sl-color-gray-6);
+}
+
+.lesson-meta {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.5rem 1.5rem;
+	font-size: var(--sl-text-sm);
+	color: var(--sl-color-gray-2);
+	border-top: 1px solid var(--sl-color-hairline);
+	border-bottom: 1px solid var(--sl-color-hairline);
+	padding: 0.5rem 0;
+}
+
+.lesson-meta strong {
+	color: var(--sl-color-white);
+}
+
+.w31-body p,
+.w31-body ol,
+.w31-body ul {
+	margin: 0 0 0.6rem 0;
+}
+.w31-body > :last-child {
+	margin-bottom: 0;
+}

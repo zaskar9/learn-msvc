@@ -1,0 +1,160 @@
+---
+/**
+ * A small self-check quiz. Each question has options, the index of the
+ * correct option and an explanation that appears after answering.
+ * An optional `code` field shows a code snippet with the question.
+ */
+interface Question {
+	q: string;
+	code?: string;
+	options: string[];
+	answer: number;
+	explain: string;
+}
+interface Props {
+	title?: string;
+	questions: Question[];
+}
+const { title = 'Check your understanding', questions } = Astro.props;
+---
+
+<section class="quiz not-content" data-quiz>
+	<h3 class="quiz-title">{title}</h3>
+	<ol class="quiz-list">
+		{
+			questions.map((item, qi) => (
+				<li class="quiz-item" data-answer={item.answer}>
+					<p class="quiz-q">{item.q}</p>
+					{item.code && (
+						<pre class="quiz-code"><code>{item.code}</code></pre>
+					)}
+					<div class="quiz-options" role="group" aria-label={`Question ${qi + 1}`}>
+						{item.options.map((opt, oi) => (
+							<button type="button" class="quiz-opt" data-index={oi}>
+								{opt}
+							</button>
+						))}
+					</div>
+					<p class="quiz-explain" hidden>
+						<span class="quiz-verdict" />
+						{item.explain}
+					</p>
+				</li>
+			))
+		}
+	</ol>
+	<p class="quiz-score" aria-live="polite"></p>
+</section>
+
+<script>
+	for (const quiz of document.querySelectorAll<HTMLElement>('[data-quiz]')) {
+		const items = [...quiz.querySelectorAll<HTMLElement>('.quiz-item')];
+		const score = quiz.querySelector<HTMLElement>('.quiz-score')!;
+		let answered = 0;
+		let correct = 0;
+		for (const item of items) {
+			const answer = Number(item.dataset.answer);
+			const buttons = [...item.querySelectorAll<HTMLButtonElement>('.quiz-opt')];
+			const explain = item.querySelector<HTMLElement>('.quiz-explain')!;
+			const verdict = item.querySelector<HTMLElement>('.quiz-verdict')!;
+			for (const btn of buttons) {
+				btn.addEventListener('click', () => {
+					const chosen = Number(btn.dataset.index);
+					const ok = chosen === answer;
+					for (const b of buttons) {
+						b.disabled = true;
+						const i = Number(b.dataset.index);
+						if (i === answer) b.classList.add('is-correct');
+						else if (i === chosen) b.classList.add('is-wrong');
+					}
+					verdict.textContent = ok ? 'Correct. ' : 'Not quite. ';
+					explain.hidden = false;
+					answered++;
+					if (ok) correct++;
+					if (answered === items.length) {
+						score.textContent = `You got ${correct} of ${items.length} right.`;
+					}
+				});
+			}
+		}
+	}
+</script>
+
+<style>
+	.quiz {
+		border: 1px solid var(--sl-color-gray-5);
+		border-radius: 0.5rem;
+		padding: 1rem 1.25rem;
+		margin-block: 2rem;
+		background: var(--sl-color-gray-7, var(--sl-color-black));
+	}
+	.quiz-title {
+		margin: 0 0 0.75rem 0;
+		font-size: var(--sl-text-h4);
+		color: var(--sl-color-white);
+	}
+	.quiz-list {
+		padding-inline-start: 1.25rem;
+		margin: 0;
+	}
+	.quiz-item {
+		margin-bottom: 1.25rem;
+	}
+	.quiz-q {
+		margin: 0 0 0.5rem 0;
+		font-weight: 600;
+		color: var(--sl-color-white);
+	}
+	.quiz-code {
+		font-size: var(--sl-text-sm);
+		background: var(--sl-color-gray-6);
+		padding: 0.6rem 0.8rem;
+		border-radius: 0.3rem;
+		overflow-x: auto;
+		margin: 0 0 0.6rem 0;
+		white-space: pre;
+	}
+	.quiz-options {
+		display: flex;
+		flex-direction: column;
+		gap: 0.35rem;
+	}
+	.quiz-opt {
+		text-align: start;
+		font: inherit;
+		color: var(--sl-color-gray-1);
+		background: var(--sl-color-gray-6);
+		border: 1px solid var(--sl-color-gray-5);
+		border-radius: 0.3rem;
+		padding: 0.4rem 0.7rem;
+		cursor: pointer;
+	}
+	.quiz-opt:hover:not(:disabled) {
+		border-color: var(--sl-color-accent);
+	}
+	.quiz-opt:disabled {
+		cursor: default;
+		opacity: 0.75;
+	}
+	.quiz-opt.is-correct {
+		opacity: 1;
+		border-color: #2f9e44;
+		background: color-mix(in srgb, #2f9e44 22%, transparent);
+	}
+	.quiz-opt.is-wrong {
+		opacity: 1;
+		border-color: #e03131;
+		background: color-mix(in srgb, #e03131 22%, transparent);
+	}
+	.quiz-explain {
+		margin: 0.5rem 0 0 0;
+		font-size: var(--sl-text-sm);
+	}
+	.quiz-verdict {
+		font-weight: 700;
+	}
+	.quiz-score {
+		margin: 0;
+		font-weight: 600;
+	}
+</style>

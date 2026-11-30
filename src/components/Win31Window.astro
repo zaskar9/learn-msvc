@@ -1,0 +1,37 @@
+---
+/**
+ * A frame drawn in the style of a Windows 3.1 window.
+ * Use it for mock dialogs, program output and annotated screenshots.
+ */
+interface Props {
+	title: string;
+	menu?: string[];
+	gray?: boolean;
+	inactive?: boolean;
+	buttons?: boolean;
+	width?: string;
+}
+
+const { title, menu, gray = false, inactive = false, buttons = true, width } = Astro.props;
+---
+
+<figure class="w31-window not-content" style={width ? `width: ${width}` : undefined}>
+	<div class:list={['w31-titlebar', { inactive }]}>
+		<span class="w31-sysmenu" aria-hidden="true"></span>
+		<span class="w31-title">{title}</span>
+		{buttons && <span class="w31-btn min" aria-hidden="true"></span>}
+		{buttons && <span class="w31-btn max" aria-hidden="true"></span>}
+	</div>
+	{
+		menu && (
+			<div class="w31-menubar" aria-hidden="true">
+				{menu.map((m) => (
+					<span>{m}</span>
+				))}
+			</div>
+		)
+	}
+	<div class:list={['w31-body', { gray }]}>
+		<slot />
+	</div>
+</figure>

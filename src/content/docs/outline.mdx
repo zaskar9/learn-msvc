@@ -1,0 +1,63 @@
+---
+title: Course outline
+description: The full lesson plan for the course, from the Windows API to a complete MFC 2.0 application.
+---
+
+The course has four parts. Part 0 sets up the period and the tools. Part I teaches the Windows 3.1 API without any class library. Part II teaches MFC 2.0. Part III covers optional topics.
+
+From Part I onward, the lessons build toward one program: a Windows version of a **Tetris** game that was first written in Turbo Pascal 6.0 for MS-DOS in 1993. Porting a DOS program to Windows was a very common job at the time, so this is an authentic exercise. The Pascal original also had a few bugs, which we will meet along the way.
+
+Lessons are published one at a time. A lesson that is not linked yet is still to come.
+
+## Part 0: Setting the stage
+
+**[0. Welcome to 1993](/learn-msvc/lessons/00-welcome-to-1993/)**
+The world of Windows 3.1 and its development tools. The C++ dialect of Visual C++ 1.0. Checking the installation, a first build of a sample program, and a tour of Visual Workbench.
+
+## Part I: Windows without MFC
+
+**1. Hello, Windows**
+A complete Windows program in C++ without a class library: `WinMain`, the window class, the message loop and the window procedure. The .DEF file and the project makefile.
+
+**2. Living in 16 bits**
+Segments, near and far pointers, and memory models. Handles, the local and global heaps, and the 64 KB limit. Cooperative multitasking, and why a program must never block.
+
+**3. Painting and resources**
+`WM_PAINT`, device contexts, pens, brushes and fonts. Resource scripts, menus and icons in App Studio. We draw a static Tetris board with plain GDI calls.
+
+## Part II: MFC 2.0
+
+**4. MFC by hand**
+`CWinApp` and `CFrameWnd` written without any wizard. Message maps, and how they replace the window procedure from Lesson 1. The Tetris board from Lesson 3, redone in MFC.
+
+**5. AppWizard and the document/view architecture**
+Planning the port from the Pascal sources. Generating the Tetris skeleton with AppWizard and reading every generated file. `CDocument`, `CView` and document templates.
+
+**6. ClassWizard and command routing**
+Menus and commands for the game. `ON_COMMAND`, `ON_UPDATE_COMMAND_UI`, and the path a command takes through the frame, the view, the document and the application.
+
+**7. Drawing in views**
+`CDC` and the GDI classes, mapping modes, invalidating only what changed, and avoiding flicker. The board and the falling pieces come to life.
+
+**8. Time and the keyboard**
+Timers and keyboard messages. A game loop in a cooperative multitasking world. The game becomes playable.
+
+**9. Dialogs**
+The dialog editor, `CDialog`, and dialog data exchange and validation (DDX/DDV). Modal and modeless dialogs. The common dialogs. An options dialog and a high score entry.
+
+**10. Objects, collections and files**
+`CObject` and run-time class information, `CString`, and the MFC collection classes, which work without templates. Saving and loading with `CArchive`. A persistent high score table.
+
+**11. Polish**
+Toolbar and status bar. Settings in an .INI file. A short look at MDI and splitter windows, which a game does not need but most applications of the time did.
+
+**12. Printing and print preview**
+How MFC prints a view, and how print preview reuses the same drawing code. We print the high score table.
+
+**13. Debugging and diagnostics**
+`TRACE`, `ASSERT`, `AssertValid` and `Dump`. Finding memory leaks. The integrated debugger, CodeView and Spy.
+
+## Part III: Beyond (optional)
+
+**14. A choice of advanced topics**
+Sound with the multimedia extensions of Windows 3.1, dynamic link libraries, the clipboard, and getting the finished game ready to ship.

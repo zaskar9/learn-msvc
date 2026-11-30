@@ -1,0 +1,40 @@
+---
+title: How the lessons work
+description: The structure of each lesson, the conventions used on this site, and how to move files into the emulated PC.
+---
+
+import ModernCpp from '../../components/ModernCpp.astro';
+
+## The structure of a lesson
+
+Each lesson has the same parts.
+
+1. **Goals.** What you will be able to do at the end.
+2. **Concepts.** The ideas behind the code, often compared with modern C++.
+3. **Guided build.** Step by step instructions for Visual C++ 1.0 inside the emulated PC.
+4. **Code walkthrough.** The finished code, explained piece by piece.
+5. **Check your understanding.** A short quiz. Your answers are not stored or sent anywhere.
+6. **Exercises.** Small tasks to try on your own, with hints.
+7. **Report back.** What to send as feedback, so the next lesson can build on what you saw.
+
+## Conventions
+
+Text you type, file names and code look like `this`. Keys look like <kbd>Ctrl</kbd>+<kbd>F5</kbd>. Menu commands are written as **Project > Build**.
+
+Mock windows in the style of Windows 3.1 show what you should see on screen. They are drawings, not screenshots, so small details may differ from your machine.
+
+<ModernCpp>
+Boxes like this one connect an idea from 1993 to the C++ you know today. They are the fastest way to map old idioms onto modern ones.
+</ModernCpp>
+
+:::caution[Period accuracy]
+The lessons are written for the 16-bit Visual C++ 1.0 Professional Edition with MFC 2.0. Later versions such as 1.5 and 1.52 changed some details. If something on your screen differs from a lesson, please report it, so the lesson can be fixed.
+:::
+
+## Moving files into the emulated PC
+
+86Box has no shared folders. The simplest way to move files in and out is a floppy disk image.
+
+From Lesson 1 onward, each lesson that comes with code offers a 1.44 MB disk image to download. It holds the starter files and the solutions. Insert the image in the emulated floppy drive from the 86Box **Media** menu. Then copy the files in File Manager.
+
+To move files the other way, for example a screenshot or a makefile you want to share, copy them to a blank disk image inside Windows. On the Mac you can read the image with `mtools` (`brew install mtools`), for example `mdir -i disk.img` and `mcopy -i disk.img ::HELLO.MAK .`.

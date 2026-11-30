@@ -1,0 +1,47 @@
+// @ts-check
+import { defineConfig } from 'astro/config';
+import starlight from '@astrojs/starlight';
+
+// The site is published as a GitHub "project page" at
+// https://zaskar9.github.io/learn-msvc/
+export default defineConfig({
+	site: 'https://zaskar9.github.io',
+	base: '/learn-msvc',
+	integrations: [
+		starlight({
+			title: 'Learn Visual C++ 1.0',
+			description:
+				'An interactive course on writing Windows 3.1 applications with Microsoft Visual C++ 1.0 and MFC 2.0, for programmers who know modern C++.',
+			favicon: '/favicon.svg',
+			logo: { src: './src/assets/logo.svg', alt: '' },
+			social: [
+				{ icon: 'github', label: 'GitHub', href: 'https://github.com/zaskar9/learn-msvc' },
+			],
+			editLink: {
+				baseUrl: 'https://github.com/zaskar9/learn-msvc/edit/main/',
+			},
+			customCss: ['./src/styles/retro.css'],
+			sidebar: [
+				{
+					label: 'Start here',
+					items: [
+						{ label: 'Welcome', slug: 'index' },
+						{ label: 'Course outline', slug: 'outline' },
+						{ label: 'How the lessons work', slug: 'how-it-works' },
+					],
+				},
+				{
+					label: 'Part 0: Setting the stage',
+					items: [{ label: '0. Welcome to 1993', slug: 'lessons/00-welcome-to-1993' }],
+				},
+				{
+					label: 'Reference',
+					items: [
+						{ label: 'Glossary', slug: 'reference/glossary' },
+						{ label: 'Period manuals and sources', slug: 'reference/sources' },
+					],
+				},
+			],
+		}),
+	],
+});

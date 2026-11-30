@@ -1,0 +1,163 @@
+---
+/**
+ * An interactive timeline. Events belong to a track; the reader can
+ * filter by track and click an event to read more about it.
+ */
+interface Event {
+	date: string;
+	title: string;
+	track: string;
+	text: string;
+	focus?: boolean;
+}
+interface Props {
+	events: Event[];
+	tracks: { id: string; label: string; color: string }[];
+}
+const { events, tracks } = Astro.props;
+const color = Object.fromEntries(tracks.map((t) => [t.id, t.color]));
+---
+
+<div class="tl not-content" data-timeline>
+	<div class="tl-filters" role="group" aria-label="Show tracks">
+		{
+			tracks.map((t) => (
+				<button type="button" class="tl-filter" data-track={t.id} aria-pressed="true">
+					<span class="tl-dot" style={`background:${t.color}`} />
+					{t.label}
+				</button>
+			))
+		}
+	</div>
+	<ol class="tl-list">
+		{
+			events.map((e) => (
+				<li class:list={['tl-item', { focus: e.focus }]} data-track={e.track}>
+					<button type="button" class="tl-head" aria-expanded="false">
+						<span class="tl-dot" style={`background:${color[e.track]}`} />
+						<span class="tl-date">{e.date}</span>
+						<span class="tl-title">{e.title}</span>
+					</button>
+					<p class="tl-text" hidden set:html={e.text} />
+				</li>
+			))
+		}
+	</ol>
+</div>
+
+<script>
+	for (const tl of document.querySelectorAll<HTMLElement>('[data-timeline]')) {
+		const items = [...tl.querySelectorAll<HTMLElement>('.tl-item')];
+		for (const item of items) {
+			const head = item.querySelector<HTMLButtonElement>('.tl-head')!;
+			const text = item.querySelector<HTMLElement>('.tl-text')!;
+			head.addEventListener('click', () => {
+				const open = head.getAttribute('aria-expanded') === 'true';
+				head.setAttribute('aria-expanded', String(!open));
+				text.hidden = open;
+			});
+		}
+		for (const f of tl.querySelectorAll<HTMLButtonElement>('.tl-filter')) {
+			f.addEventListener('click', () => {
+				const on = f.getAttribute('aria-pressed') !== 'true';
+				f.setAttribute('aria-pressed', String(on));
+				for (const item of items) {
+					if (item.dataset.track === f.dataset.track) item.hidden = !on;
+				}
+			});
+		}
+	}
+</script>
+
+<style>
+	.tl {
+		margin-block: 1.5rem;
+	}
+	.tl-filters {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.5rem;
+		margin-bottom: 0.75rem;
+	}
+	.tl-filter {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.4rem;
+		font: inherit;
+		font-size: var(--sl-text-sm);
+		color: var(--sl-color-gray-1);
+		background: var(--sl-color-gray-6);
+		border: 1px solid var(--sl-color-gray-5);
+		border-radius: 999px;
+		padding: 0.2rem 0.75rem;
+		cursor: pointer;
+	}
+	.tl-filter[aria-pressed='false'] {
+		opacity: 0.45;
+	}
+	.tl-dot {
+		width: 0.7rem;
+		height: 0.7rem;
+		border-radius: 50%;
+		flex: none;
+	}
+	.tl-list {
+		list-style: none;
+		margin: 0;
+		padding: 0 0 0 0.35rem;
+		border-inline-start: 2px solid var(--sl-color-gray-5);
+	}
+	.tl-item {
+		margin: 0;
+		padding: 0.15rem 0 0.15rem 0.75rem;
+		position: relative;
+	}
+	.tl-head {
+		display: flex;
+		align-items: baseline;
+		gap: 0.6rem;
+		width: 100%;
+		text-align: start;
+		font: inherit;
+		color: var(--sl-color-gray-1);
+		background: none;
+		border: none;
+		padding: 0.3rem 0;
+		cursor: pointer;
+	}
+	.tl-head .tl-dot {
+		margin-inline-start: -1.3rem;
+		transform: translateY(0.05rem);
+		border: 2px solid var(--sl-color-bg);
+		box-sizing: content-box;
+	}
+	.tl-date {
+		font-variant-numeric: tabular-nums;
+		color: var(--sl-color-gray-3);
+		min-width: 6.5rem;
+		font-size: var(--sl-text-sm);
+	}
+	.tl-title {
+		font-weight: 600;
+	}
+	.tl-item.focus .tl-title {
+		color: var(--sl-color-accent-high);
+	}
+	.tl-head:hover .tl-title {
+		text-decoration: underline;
+	}
+	.tl-text {
+		margin: 0 0 0.6rem 7.1rem;
+		font-size: var(--sl-text-sm);
+		color: var(--sl-color-gray-2);
+	}
+	@media (max-width: 40rem) {
+		.tl-head {
+			flex-wrap: wrap;
+			gap: 0 0.6rem;
+		}
+		.tl-text {
+			margin-inline-start: 0;
+		}
+	}
+</style>
