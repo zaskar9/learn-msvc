@@ -17,6 +17,7 @@ type Step = {
 	sent?: boolean;
 	loop?: 'get' | 'translate' | 'dispatch' | 'exit';
 	proc?: 'paint' | 'destroy' | 'default';
+	from?: string;
 	note: string;
 };
 
@@ -26,14 +27,15 @@ const wait: Step = {
 	note: 'The queue is empty, so <code>GetMessage</code> does not return. It waits, and while it waits Windows lets the other programs run. This is where cooperative multitasking happens.',
 };
 
-const scenarios: Record<string, { label: string; steps: Step[] }> = {
+const scenarios: Record<string, { label: string; goal: string; steps: Step[] }> = {
 	click: {
 		label: 'Click in the window',
+		goal: 'The basic path of a posted message: into the queue, out of it with GetMessage, and into the window procedure with DispatchMessage. Our program ignores the message, so it ends in DefWindowProc.',
 		steps: [
 			{ queue: ['WM_LBUTTONDOWN'], note: 'You press the left mouse button over the window. Windows puts <code>WM_LBUTTONDOWN</code> into the program\'s message queue. <code>lParam</code> holds the mouse position.' },
 			{ queue: [], msg: 'WM_LBUTTONDOWN', loop: 'get', note: '<code>GetMessage</code> takes the message out of the queue and fills in the <code>MSG</code> structure. It returns TRUE, so the loop continues.' },
 			{ queue: [], msg: 'WM_LBUTTONDOWN', loop: 'translate', note: '<code>TranslateMessage</code> only looks at keyboard messages. It does nothing here.' },
-			{ queue: [], msg: 'WM_LBUTTONDOWN', loop: 'dispatch', proc: 'default', note: '<code>DispatchMessage</code> calls the window procedure of the window the message belongs to. <code>MainWndProc</code> has no case for <code>WM_LBUTTONDOWN</code>, so the message goes to <code>DefWindowProc</code>, which ignores it.' },
+			{ queue: [], msg: 'WM_LBUTTONDOWN', loop: 'dispatch', proc: 'default', note: '<code>DispatchMessage</code> calls the window procedure of the window the message belongs to. <code>MainWndProc</code> has no case for <code>WM_LBUTTONDOWN</code>, so it passes the message on to <code>DefWindowProc</code>, the default handling that Windows provides. For a click in the client area, the default is to do nothing.' },
 			{ queue: ['WM_LBUTTONUP'], note: 'You release the button. <code>WM_LBUTTONUP</code> arrives in the queue and takes the same path.' },
 			{ queue: [], msg: 'WM_LBUTTONUP', loop: 'dispatch', proc: 'default', note: 'Again nobody is interested, and <code>DefWindowProc</code> does nothing.' },
 			wait,
@@ -41,6 +43,7 @@ const scenarios: Record<string, { label: string; steps: Step[] }> = {
 	},
 	key: {
 		label: 'Press the A key',
+		goal: 'The same path, plus the job of TranslateMessage: it turns a key press into an extra character message. Again our program ignores both messages.',
 		steps: [
 			{ queue: ['WM_KEYDOWN'], note: 'You press <kbd>A</kbd> while the window has the focus. Windows queues <code>WM_KEYDOWN</code>. It carries the <em>virtual key code</em> of the key, not a character.' },
 			{ queue: [], msg: 'WM_KEYDOWN', loop: 'get', note: '<code>GetMessage</code> takes it out of the queue.' },
@@ -54,8 +57,9 @@ const scenarios: Record<string, { label: string; steps: Step[] }> = {
 	},
 	resize: {
 		label: 'Make the window larger',
+		goal: 'Two new ideas. Some messages are sent directly to the window procedure and never enter the queue. And WM_PAINT is special: it is not queued, but made up when the queue is empty. This time our program handles a message.',
 		steps: [
-			{ queue: [], msg: 'WM_SIZE', sent: true, proc: 'default', note: 'You drag the border. Windows <strong>sends</strong> <code>WM_SIZE</code> (along with a few other messages) straight to <code>MainWndProc</code>. Sent messages do not go through the queue. They are function calls into your window procedure.' },
+			{ queue: [], msg: 'WM_SIZE', sent: true, from: 'Windows', proc: 'default', note: 'You drag the border. Windows <strong>sends</strong> <code>WM_SIZE</code> (along with a few other messages) straight to <code>MainWndProc</code>. Sent messages do not go through the queue. They are function calls into your window procedure.' },
 			{ queue: [], note: 'The window class has the styles <code>CS_HREDRAW | CS_VREDRAW</code>. So Windows marks the whole client area as invalid. Note that no message is queued for this. Windows only remembers that the window needs painting.' },
 			{ queue: [], msg: 'WM_PAINT', loop: 'get', note: 'When the queue is empty and a window has an invalid area, <code>GetMessage</code> makes up a <code>WM_PAINT</code> message. Painting therefore always comes after all other queued work.' },
 			{ queue: [], msg: 'WM_PAINT', loop: 'dispatch', proc: 'paint', note: 'Our <code>WM_PAINT</code> handler runs. <code>BeginPaint</code> marks the area as valid again, and <code>DrawText</code> centres the text in the new client rectangle.' },
@@ -64,13 +68,14 @@ const scenarios: Record<string, { label: string; steps: Step[] }> = {
 	},
 	close: {
 		label: 'Close with Alt+F4',
+		goal: 'How a program ends. One key press starts a chain of sent messages, handled by DefWindowProc and by our WM_DESTROY case, until WM_QUIT makes GetMessage return FALSE.',
 		steps: [
 			{ queue: ['WM_SYSKEYDOWN'], note: 'You press <kbd>Alt</kbd>+<kbd>F4</kbd>. Keys pressed together with <kbd>Alt</kbd> arrive as <code>WM_SYSKEYDOWN</code>.' },
 			{ queue: [], msg: 'WM_SYSKEYDOWN', loop: 'translate', note: '<code>GetMessage</code> takes it out of the queue. <code>F4</code> is not a character, so <code>TranslateMessage</code> adds nothing.' },
 			{ queue: [], msg: 'WM_SYSKEYDOWN', loop: 'dispatch', proc: 'default', note: '<code>DefWindowProc</code> recognises <kbd>Alt</kbd>+<kbd>F4</kbd> and sends <code>WM_SYSCOMMAND</code> with the command <code>SC_CLOSE</code>. This is the same message that <strong>Close</strong> in the system menu produces.' },
-			{ queue: [], msg: 'WM_SYSCOMMAND', sent: true, proc: 'default', note: 'We do not handle <code>WM_SYSCOMMAND</code>. <code>DefWindowProc</code> reacts to <code>SC_CLOSE</code> by sending <code>WM_CLOSE</code>.' },
-			{ queue: [], msg: 'WM_CLOSE', sent: true, proc: 'default', note: 'A program could handle <code>WM_CLOSE</code> to ask "Save changes?". We do not, so <code>DefWindowProc</code> calls <code>DestroyWindow</code>.' },
-			{ queue: ['WM_QUIT'], msg: 'WM_DESTROY', sent: true, proc: 'destroy', note: '<code>DestroyWindow</code> sends <code>WM_DESTROY</code>. Our handler calls <code>PostQuitMessage(0)</code>, which puts <code>WM_QUIT</code> into the queue. The window is now gone, but the program is still running.' },
+			{ queue: [], msg: 'WM_SYSCOMMAND', sent: true, from: 'DefWindowProc', proc: 'default', note: 'We do not handle <code>WM_SYSCOMMAND</code>. <code>DefWindowProc</code> reacts to <code>SC_CLOSE</code> by sending <code>WM_CLOSE</code>.' },
+			{ queue: [], msg: 'WM_CLOSE', sent: true, from: 'DefWindowProc', proc: 'default', note: 'A program could handle <code>WM_CLOSE</code> to ask "Save changes?". We do not, so <code>DefWindowProc</code> calls <code>DestroyWindow</code>, the API function that removes a window from the screen and from the lists Windows keeps.' },
+			{ queue: ['WM_QUIT'], msg: 'WM_DESTROY', sent: true, from: 'DestroyWindow', proc: 'destroy', note: '<code>DestroyWindow</code> sends <code>WM_DESTROY</code>. Our handler calls <code>PostQuitMessage(0)</code>, which puts <code>WM_QUIT</code> into the queue. The window is now gone, but the program is still running.' },
 			{ queue: [], msg: 'WM_QUIT', loop: 'get', note: '<code>GetMessage</code> takes <code>WM_QUIT</code> out of the queue and, for this one message, returns FALSE.' },
 			{ queue: [], loop: 'exit', note: 'The loop ends. <code>WinMain</code> returns <code>msg.wParam</code>, the 0 we passed to <code>PostQuitMessage</code>, and the program terminates.' },
 		],
@@ -91,6 +96,8 @@ const scenarios: Record<string, { label: string; steps: Step[] }> = {
 		<span class="ml-pos" aria-live="polite"></span>
 	</div>
 
+	<p class="ml-goal"><strong>What this shows:</strong> <span class="ml-goal-text"></span></p>
+
 	<div class="ml-grid">
 		<section class="ml-queue">
 			<h4>Message queue</h4>
@@ -98,8 +105,9 @@ const scenarios: Record<string, { label: string; steps: Step[] }> = {
 			<p class="ml-empty">empty</p>
 		</section>
 
-		<section class="ml-code">
+		<section class="ml-code ml-winmain">
 			<h4>WinMain</h4>
+			<p class="ml-bypass">Not involved. The message did not come through the queue.</p>
 			<pre><span data-line="get">while (GetMessage(&amp;msg, NULL, 0, 0))</span>
 &#123;
 <span data-line="translate">    TranslateMessage(&amp;msg);</span>
@@ -124,7 +132,8 @@ const scenarios: Record<string, { label: string; steps: Step[] }> = {
 	<div class="ml-current">
 		<span>Current message:</span>
 		<code class="ml-msg">none</code>
-		<span class="ml-sent" hidden>sent directly, not queued</span>
+		<span class="ml-badge ml-sent" hidden>sent directly by <strong class="ml-from"></strong>, bypassing the queue</span>
+		<span class="ml-badge ml-posted" hidden>posted, came through the queue</span>
 	</div>
 	<p class="ml-note"></p>
 </div>
@@ -136,10 +145,11 @@ const scenarios: Record<string, { label: string; steps: Step[] }> = {
 		sent?: boolean;
 		loop?: string;
 		proc?: string;
+		from?: string;
 		note: string;
 	};
 	for (const root of document.querySelectorAll<HTMLElement>('[data-msgloop]')) {
-		const scenarios: Record<string, { label: string; steps: Step[] }> = JSON.parse(
+		const scenarios: Record<string, { label: string; goal: string; steps: Step[] }> = JSON.parse(
 			root.dataset.msgloop!,
 		);
 		const select = root.querySelector<HTMLSelectElement>('.ml-scenario')!;
@@ -150,6 +160,10 @@ const scenarios: Record<string, { label: string; steps: Step[] }> = {
 		const empty = root.querySelector<HTMLElement>('.ml-empty')!;
 		const msgEl = root.querySelector<HTMLElement>('.ml-msg')!;
 		const sentEl = root.querySelector<HTMLElement>('.ml-sent')!;
+		const postedEl = root.querySelector<HTMLElement>('.ml-posted')!;
+		const fromEl = root.querySelector<HTMLElement>('.ml-from')!;
+		const goalEl = root.querySelector<HTMLElement>('.ml-goal-text')!;
+		const winmain = root.querySelector<HTMLElement>('.ml-winmain')!;
 		const note = root.querySelector<HTMLElement>('.ml-note')!;
 		const lines = [...root.querySelectorAll<HTMLElement>('[data-line]')];
 		let i = 0;
@@ -167,6 +181,10 @@ const scenarios: Record<string, { label: string; steps: Step[] }> = {
 			empty.hidden = s.queue.length > 0;
 			msgEl.textContent = s.msg ?? 'none';
 			sentEl.hidden = !s.sent;
+			fromEl.textContent = s.from ?? '';
+			postedEl.hidden = !s.msg || !!s.sent || !s.loop;
+			winmain.classList.toggle('bypassed', !!s.sent);
+			goalEl.textContent = scenarios[select.value].goal;
 			for (const l of lines) {
 				const id = l.dataset.line;
 				l.classList.toggle('on', id === s.loop || id === s.proc);
@@ -315,12 +333,45 @@ const scenarios: Record<string, { label: string; steps: Step[] }> = {
 	.ml-msg {
 		font-weight: 700;
 	}
-	.ml-sent {
+	.ml-badge {
 		font-size: var(--sl-text-xs);
 		padding: 0.05rem 0.45rem;
 		border-radius: 999px;
+	}
+	.ml-sent {
 		border: 1px solid #e8a33d;
 		background: color-mix(in srgb, #e8a33d 18%, transparent);
+	}
+	.ml-posted {
+		border: 1px solid #4c8bf5;
+		background: color-mix(in srgb, #4c8bf5 18%, transparent);
+	}
+	.ml-goal {
+		margin: 0 0 0.9rem 0;
+		font-size: var(--sl-text-sm);
+		color: var(--sl-color-gray-2);
+	}
+	.ml-winmain {
+		position: relative;
+	}
+	.ml-bypass {
+		display: none;
+	}
+	.ml-winmain.bypassed pre {
+		opacity: 0.3;
+	}
+	.ml-winmain.bypassed .ml-bypass {
+		display: block;
+		position: absolute;
+		inset: 2rem 0.6rem auto 0.6rem;
+		margin: 0;
+		padding: 0.4rem 0.6rem;
+		font-size: var(--sl-text-xs);
+		text-align: center;
+		color: var(--sl-color-white);
+		border: 1px dashed #e8a33d;
+		border-radius: 0.3rem;
+		background: color-mix(in srgb, var(--sl-color-bg) 85%, transparent);
 	}
 	.ml-note {
 		margin: 0.5rem 0 0 0;

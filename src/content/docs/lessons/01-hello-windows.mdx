@@ -45,21 +45,47 @@ Four pieces make this work.
 | **Message loop** | A loop in `WinMain` that fetches messages from the program's queue and hands them on. |
 | **Window procedure** | The function that handles messages. Windows calls it, not you. |
 
-### The message loop in action
+### The functions involved
 
-Step through the scenarios below. They follow the program you are about to write, message by message.
+A handful of API functions do the work. You will meet all of them in the simulation below and in the program.
 
-<MessageLoop />
+| Function | What it does |
+| --- | --- |
+| `GetMessage` | Takes the next message out of the program's queue. If the queue is empty, it waits. |
+| `TranslateMessage` | Looks at keyboard messages and, for keys that produce a character, adds a `WM_CHAR` message to the queue. |
+| `DispatchMessage` | Calls the window procedure of the window the message is addressed to. |
+| `DefWindowProc` | The **default window procedure**, provided by Windows. Your window procedure passes every message it does not handle to it. It implements everything a standard window does on its own: moving, sizing, the system menu, closing, and more. |
+| `DestroyWindow` | Removes a window. |
+| `PostQuitMessage` | Puts `WM_QUIT` into the queue, which ends the message loop. |
 
 ### Posted and sent messages
 
-The simulation shows two ways a message can reach the window procedure.
+A message can reach the window procedure in two ways.
+
+A **posted** message goes into the program's queue. It waits there until the message loop picks it up with `GetMessage` and passes it on with `DispatchMessage`. User input arrives this way.
+
+A **sent** message skips the queue and the message loop entirely. Windows, or another piece of code, calls the window procedure directly, like an ordinary function call, and waits for it to return. Windows sends messages when it needs an answer or a reaction right away, for example to tell a window that its size has just changed, or that it is being destroyed.
 
 | | Posted messages | Sent messages |
 | --- | --- | --- |
-| **Path** | Into the queue. Your message loop picks them up and dispatches them. | Directly into the window procedure, like a function call. |
-| **Examples** | Mouse and keyboard input, `WM_CHAR`, `WM_QUIT`, and `WM_PAINT` (which is made up when the queue is empty). | `WM_SIZE`, `WM_CREATE`, `WM_CLOSE`, `WM_DESTROY`, and most messages that one window sends to another. |
-| **API** | `PostMessage`, `PostQuitMessage` | `SendMessage`, and many API functions internally |
+| **Path** | Queue, then `GetMessage`, then `DispatchMessage`, then the window procedure | Straight into the window procedure |
+| **Examples** | Mouse and keyboard input, `WM_CHAR`, `WM_QUIT` | `WM_SIZE`, `WM_CREATE`, `WM_CLOSE`, `WM_DESTROY` |
+| **How to cause one** | `PostMessage`, `PostQuitMessage` | `SendMessage`, and many API functions internally, such as `DestroyWindow` |
+
+`WM_PAINT` is a special case. It is never really in the queue. Windows only remembers which part of a window needs repainting, and `GetMessage` makes up a `WM_PAINT` message when the queue is empty.
+
+### The message loop in action
+
+Step through the four scenarios below. They follow the program you are about to write, message by message. They build on each other:
+
+1. **Click in the window** shows the basic path of a posted message.
+2. **Press the A key** adds the job of `TranslateMessage`.
+3. **Make the window larger** shows a sent message, and how `WM_PAINT` is made up.
+4. **Close with Alt+F4** shows how the program ends.
+
+In the first two scenarios our program ignores all messages. In the last two it handles some.
+
+<MessageLoop />
 
 <ModernCpp>
 The message loop is an **event loop**, just like `QApplication::exec()` in Qt or `io_context::run()` in Asio. The window procedure is a hand-written dispatcher: one `switch` statement over message numbers, where today you might register handlers in a `std::unordered_map<UINT, std::function<...>>` or let virtual functions do the dispatch. In Lesson 4 you will see how MFC turns this `switch` into a table of member function pointers, the **message map**.
