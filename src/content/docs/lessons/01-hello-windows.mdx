@@ -342,6 +342,25 @@ LIBS_R_WEXE = mafxcw oldnames libw mlibcew commdlg.lib olecli.lib olesvr.lib she
 
 <FlagTable />
 
+### Your HELLOW.MAK
+
+Now compare with the makefile Visual Workbench wrote for HELLOW. These are its lines 25 to 30:
+
+```makefile
+CFLAGS_D_WEXE = /nologo /W3 /FR /G2 /Zi /D_DEBUG /Od /AM /GA /Fd"HELLOW.PDB"
+CFLAGS_R_WEXE = /nologo /W3 /FR /O1 /DNDEBUG /AM /GA
+LFLAGS_D_WEXE = /NOLOGO /ONERROR:NOEXE /NOD /PACKC:61440 /CO /ALIGN:16 /STACK:10240
+LFLAGS_R_WEXE = /NOLOGO /ONERROR:NOEXE /NOD /PACKC:61440 /ALIGN:16 /STACK:10240
+LIBS_D_WEXE = mafxcwd oldnames libw commdlg shell olecli olesvr mlibcew
+LIBS_R_WEXE = mafxcw oldnames libw commdlg shell olecli olesvr mlibcew
+```
+
+The options are the same, only in a different order. The differences are elsewhere:
+
+- **No precompiled header.** The lines `CPPCREATEPCHFLAG` and `CPPUSEPCHFLAG` are empty, because there is no `STDAFX.H`. With a single small source file, a precompiled header would not pay off.
+- **No resources.** HELLOW has no .RC file, so there are no rules for `rc -r` and no .RES file. But look at the link rule: `rc` still runs after `link`, with only the .EXE as argument. This marks the executable as written for Windows 3.x. Without that mark, Windows 3.1 would treat it as a program for an older Windows version and warn the user before starting it.
+- **MFC libraries.** If your makefile says `USEMFC = 1` and lists `mafxcwd`, the project was created with **Use Microsoft Foundation Classes** still selected. That is harmless here. The linker only takes the parts of a library that the program references, and HELLOW references nothing from MFC, so the .EXE does not grow.
+
 Further down, the makefile has the rules that run the tools. They show the two passes of the resource compiler from Lesson 0: `rc -r` compiles the .RC file, and after `link`, `rc` runs again to bind the resources into the .EXE.
 
 <ModernCpp>
