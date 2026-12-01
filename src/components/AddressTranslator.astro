@@ -1,0 +1,263 @@
+---
+/**
+ * Shows how a segment:offset address becomes a linear address,
+ * in real mode (8086) and in protected mode (Windows 3.1).
+ * The descriptor table is a small, made-up example.
+ */
+---
+
+<div class="at not-content" data-addr>
+	<div class="at-tabs" role="tablist">
+		<button type="button" role="tab" class="at-tab" data-mode="real" aria-selected="true">Real mode (8086, MS-DOS)</button>
+		<button type="button" role="tab" class="at-tab" data-mode="prot" aria-selected="false">Protected mode (Windows 3.1)</button>
+	</div>
+
+	<!-- Real mode -->
+	<div class="at-panel" data-panel="real">
+		<div class="at-inputs">
+			<label>Segment <input class="at-hex" data-in="rseg" value="1234" maxlength="4" /></label>
+			<span class="at-colon">:</span>
+			<label>Offset <input class="at-hex" data-in="roff" value="0010" maxlength="4" /></label>
+		</div>
+		<table class="at-calc">
+			<tbody>
+				<tr><td>Segment × 16</td><td><code data-out="rshift"></code></td></tr>
+				<tr><td>+ Offset</td><td><code data-out="roff"></code></td></tr>
+				<tr class="at-result"><td>= Linear address</td><td><code data-out="rlin"></code></td></tr>
+			</tbody>
+		</table>
+		<p class="at-note" data-out="ralias"></p>
+	</div>
+
+	<!-- Protected mode -->
+	<div class="at-panel" data-panel="prot" hidden>
+		<div class="at-inputs">
+			<label>Selector
+				<select data-in="psel"></select>
+			</label>
+			<span class="at-colon">:</span>
+			<label>Offset <input class="at-hex" data-in="poff" value="0010" maxlength="4" /></label>
+		</div>
+		<p class="at-bits" data-out="pbits"></p>
+		<table class="at-ldt">
+			<caption>Local descriptor table (shared by all Windows programs)</caption>
+			<thead><tr><th>Selector</th><th>Base</th><th>Limit</th><th>Holds</th></tr></thead>
+			<tbody data-out="ldt"></tbody>
+		</table>
+		<table class="at-calc">
+			<tbody>
+				<tr><td>Base from the descriptor</td><td><code data-out="pbase"></code></td></tr>
+				<tr><td>+ Offset</td><td><code data-out="poff"></code></td></tr>
+				<tr class="at-result"><td>= Linear address</td><td><code data-out="plin"></code></td></tr>
+			</tbody>
+		</table>
+		<p class="at-note" data-out="pnote"></p>
+		<button type="button" class="w31-button at-move">Let Windows move this segment</button>
+	</div>
+</div>
+
+<script>
+	const hex = (n: number, w: number) => n.toString(16).toUpperCase().padStart(w, '0');
+	const parse = (s: string) => {
+		const v = parseInt(s.trim() || '0', 16);
+		return Number.isFinite(v) ? v & 0xffff : 0;
+	};
+
+	type Desc = { sel: number; base: number; limit: number; what: string };
+
+	for (const root of document.querySelectorAll<HTMLElement>('[data-addr]')) {
+		const $ = (k: string) => root.querySelector<HTMLElement>(`[data-out="${k}"]`)!;
+		const inp = (k: string) => root.querySelector<HTMLInputElement>(`[data-in="${k}"]`)!;
+		const sel = root.querySelector<HTMLSelectElement>('[data-in="psel"]')!;
+
+		const ldt: Desc[] = [
+			{ sel: 0x1e27, base: 0x0004a3c0, limit: 0x1fff, what: 'Data segment (DGROUP) of a program' },
+			{ sel: 0x1e2f, base: 0x0012f000, limit: 0x5fff, what: 'Code segment of the same program' },
+			{ sel: 0x1e37, base: 0x00211000, limit: 0x0fff, what: 'A 4 KB block from GlobalAlloc' },
+		];
+		for (const d of ldt) {
+			const o = document.createElement('option');
+			o.value = String(d.sel);
+			o.textContent = hex(d.sel, 4);
+			sel.append(o);
+		}
+		const moveTargets = [0x00381200, 0x0009c000, 0x00290400, 0x0015e800];
+		let moves = 0;
+
+		const renderReal = () => {
+			const s = parse(inp('rseg').value);
+			const o = parse(inp('roff').value);
+			const shifted = s * 16;
+			const lin = (shifted + o) & 0xfffff;
+			$('rshift').textContent = hex(shifted, 5);
+			$('roff').textContent = hex(o, 5);
+			$('rlin').textContent = hex(lin, 5);
+			const alts: string[] = [];
+			for (const d of [1, 2, -1]) {
+				const s2 = s + d;
+				const o2 = o - d * 16;
+				if (s2 >= 0 && s2 <= 0xffff && o2 >= 0 && o2 <= 0xffff) alts.push(`${hex(s2, 4)}:${hex(o2, 4)}`);
+			}
+			$('ralias').innerHTML =
+				`The segment is simply a number of 16-byte paragraphs. So many segment:offset pairs name the same byte, for example ${alts.map((a) => `<code>${a}</code>`).join(', ')}. ` +
+				'Segments overlap, nothing stops a program from writing anywhere, and memory cannot move, because programs hold real addresses.';
+		};
+
+		const renderProt = () => {
+			const s = Number(sel.value);
+			const o = parse(inp('poff').value);
+			const d = ldt.find((x) => x.sel === s)!;
+			const index = s >> 3;
+			const ti = (s >> 2) & 1;
+			const rpl = s & 3;
+			$('pbits').innerHTML =
+				`Selector <code>${hex(s, 4)}</code> = index <code>${hex(index, 3)}</code>, ` +
+				`table <code>${ti ? 'LDT' : 'GDT'}</code>, privilege level <code>${rpl}</code>. It is not an address, it is an index into a table.`;
+			const tbody = $('ldt');
+			tbody.replaceChildren(
+				...ldt.map((x) => {
+					const tr = document.createElement('tr');
+					if (x.sel === s) tr.className = 'on';
+					tr.innerHTML = `<td><code>${hex(x.sel, 4)}</code></td><td><code>${hex(x.base, 8)}</code></td><td><code>${hex(x.limit, 4)}</code></td><td>${x.what}</td>`;
+					return tr;
+				}),
+			);
+			$('pbase').textContent = hex(d.base, 8);
+			$('poff').textContent = hex(o, 8);
+			if (o > d.limit) {
+				$('plin').textContent = '-';
+				$('pnote').innerHTML =
+					`<strong>General protection fault.</strong> The offset is beyond the segment limit <code>${hex(d.limit, 4)}</code>. ` +
+					'The processor checks every access. In Windows 3.1 this ends in the dialog "Application Error".';
+				$('pnote').classList.add('bad');
+			} else {
+				$('plin').textContent = hex(d.base + o, 8);
+				$('pnote').innerHTML =
+					moves > 0
+						? `Windows moved the segment ${moves === 1 ? 'once' : moves + ' times'}. Only the base in the table changed. The far pointer <code>${hex(s, 4)}:${hex(o, 4)}</code> in your program is still valid and still finds the same data.`
+						: 'The processor looks up the base address in the descriptor table and adds the offset. It also checks the offset against the limit.';
+				$('pnote').classList.remove('bad');
+			}
+		};
+
+		root.querySelector('.at-move')!.addEventListener('click', () => {
+			const d = ldt.find((x) => x.sel === Number(sel.value))!;
+			d.base = moveTargets[moves % moveTargets.length];
+			moves++;
+			renderProt();
+		});
+
+		for (const k of ['rseg', 'roff']) inp(k).addEventListener('input', renderReal);
+		inp('poff').addEventListener('input', renderProt);
+		sel.addEventListener('change', renderProt);
+
+		for (const tab of root.querySelectorAll<HTMLButtonElement>('.at-tab')) {
+			tab.addEventListener('click', () => {
+				for (const t of root.querySelectorAll<HTMLButtonElement>('.at-tab'))
+					t.setAttribute('aria-selected', String(t === tab));
+				for (const p of root.querySelectorAll<HTMLElement>('.at-panel'))
+					p.hidden = p.dataset.panel !== tab.dataset.mode;
+			});
+		}
+
+		renderReal();
+		renderProt();
+	}
+</script>
+
+<style>
+	.at {
+		margin-block: 1.5rem;
+		border: 1px solid var(--sl-color-gray-5);
+		border-radius: 0.5rem;
+		padding: 1rem;
+	}
+	.at-tabs {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.4rem;
+		margin-bottom: 1rem;
+	}
+	.at-tab {
+		font: inherit;
+		font-size: var(--sl-text-sm);
+		color: var(--sl-color-gray-2);
+		background: none;
+		border: 1px solid var(--sl-color-gray-5);
+		border-radius: 999px;
+		padding: 0.2rem 0.8rem;
+		cursor: pointer;
+	}
+	.at-tab[aria-selected='true'] {
+		color: var(--sl-color-white);
+		border-color: var(--sl-color-accent);
+		background: color-mix(in srgb, var(--sl-color-accent) 30%, transparent);
+	}
+	.at-inputs {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: flex-end;
+		gap: 0.5rem;
+		margin-bottom: 0.75rem;
+	}
+	.at-inputs label {
+		display: flex;
+		flex-direction: column;
+		font-size: var(--sl-text-xs);
+		color: var(--sl-color-gray-3);
+		gap: 0.2rem;
+	}
+	.at-hex,
+	.at-inputs select {
+		font-family: var(--sl-font-mono);
+		font-size: var(--sl-text-sm);
+		width: 6.5rem;
+		padding: 0.25rem 0.4rem;
+		color: var(--sl-color-white);
+		background: var(--sl-color-gray-6);
+		border: 1px solid var(--sl-color-gray-4);
+		border-radius: 0.25rem;
+		text-transform: uppercase;
+	}
+	.at-colon {
+		font-family: var(--sl-font-mono);
+		font-size: 1.3rem;
+		padding-bottom: 0.15rem;
+	}
+	.at table {
+		width: auto;
+		margin: 0.5rem 0;
+		font-size: var(--sl-text-sm);
+		border-collapse: collapse;
+	}
+	.at :global(td),
+	.at th {
+		padding: 0.25rem 0.75rem 0.25rem 0;
+		text-align: start;
+		border-bottom: 1px solid var(--sl-color-hairline);
+	}
+	.at caption {
+		text-align: start;
+		font-size: var(--sl-text-xs);
+		color: var(--sl-color-gray-3);
+		padding-bottom: 0.3rem;
+	}
+	.at-ldt :global(tr.on) td {
+		background: color-mix(in srgb, var(--sl-color-accent) 25%, transparent);
+	}
+	.at-result td {
+		font-weight: 700;
+		color: var(--sl-color-white);
+	}
+	.at-note,
+	.at-bits {
+		font-size: var(--sl-text-sm);
+		margin: 0.5rem 0;
+	}
+	.at-note:global(.bad) {
+		color: #ff8787;
+	}
+	.at-move {
+		margin-top: 0.25rem;
+	}
+</style>

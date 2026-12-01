@@ -15,11 +15,29 @@ This glossary grows with the course. Each entry gives the lesson where the term 
 
 **CodeView.** Microsoft's standalone debugger. The Professional Edition includes a version for Windows. (Lesson 13)
 
+**DGROUP.** The default data segment of a program. It holds a task header, the static data, the stack and the local heap, and is limited to 64 KB. (Lesson 2)
+
 **DOS extender.** A program that lets a DOS program run in protected mode and use more than 640 KB of memory. The Visual C++ command-line tools run under one. (Lesson 0)
+
+**Far pointer.** A 32-bit pointer made of a selector and an offset. It can point into any segment. (Lesson 2)
 
 **GDI.** The Graphics Device Interface, the part of Windows that draws on screens and printers. (Lesson 3)
 
+**General protection fault.** The processor's reaction to an invalid memory access in protected mode, for example beyond the end of a segment. Windows 3.1 reports it as an Application Error. (Lesson 2)
+
+**Global heap.** All memory that Windows manages. Each block in it is a segment of its own, allocated with `GlobalAlloc`. (Lesson 2)
+
+**Handle.** A 16-bit number that identifies an object Windows manages, such as a window, a device context or a block of memory. (Lesson 1, Lesson 2)
+
+**Huge pointer.** A far pointer for objects larger than 64 KB. The compiler handles the step from one segment to the next. (Lesson 2)
+
+**Instance.** One running copy of a program. Instances of a program share code, resources and window classes, but each has its own data segment. (Lesson 1)
+
 **KERNEL.** The part of Windows that manages memory, tasks, modules and files. (Lesson 0)
+
+**Local heap.** The heap inside a program's data segment, used by `LocalAlloc` and, in the small and medium models, by `malloc` and `new`. (Lesson 2)
+
+**Memory model.** The compiler setting that decides whether code and data pointers are near or far by default: small, medium, compact, large or huge. (Lesson 2)
 
 **MFC.** The Microsoft Foundation Class Library, a C++ framework over the Windows API. Visual C++ 1.0 ships version 2.0. (Lesson 4)
 
@@ -27,9 +45,19 @@ This glossary grows with the course. Each entry gives the lesson where the term 
 
 **NE (New Executable).** The file format of 16-bit Windows programs and DLLs. (Lesson 0)
 
+**Near pointer.** A 16-bit pointer that holds only an offset. The segment is implied: `DS` for data, `CS` for code. (Lesson 2)
+
 **NMAKE.** Microsoft's make utility. Visual Workbench projects are NMAKE makefiles. (Lesson 0)
 
+**Protected mode.** The mode of the 80286 and later processors in which segment registers hold selectors and every access is checked. Windows 3.1 always runs in it. (Lesson 2)
+
+**Real mode.** The mode of the 8086, used by MS-DOS, in which an address is simply segment times 16 plus offset. (Lesson 2)
+
 **Resource.** Data such as menus, dialogs, icons and strings, described in an .RC file and stored in the executable. (Lesson 3)
+
+**Segment.** A block of memory of up to 64 KB, addressed through a segment register. (Lesson 2)
+
+**Selector.** In protected mode, the value in a segment register: an index into a table of descriptors that hold the segment's base, limit and access rights. (Lesson 2)
 
 **Stub.** The small MS-DOS program at the start of every Windows executable. It prints a message if you run the program outside Windows. (Lesson 0, Lesson 1)
 

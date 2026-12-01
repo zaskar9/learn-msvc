@@ -1,0 +1,152 @@
+---
+/**
+ * The layout of a Windows program's default data segment (DGROUP),
+ * with sliders for the sizes of static data, stack and initial local heap.
+ */
+---
+
+<div class="dg not-content" data-dgroup>
+	<div class="dg-bar" aria-hidden="true">
+		<div class="dg-seg dg-hdr" title="Task header"></div>
+		<div class="dg-seg dg-static"></div>
+		<div class="dg-seg dg-stack"></div>
+		<div class="dg-seg dg-heap"></div>
+		<div class="dg-seg dg-free"></div>
+	</div>
+	<div class="dg-scale" aria-hidden="true"><span>offset 0000</span><span>FFFF (64 KB)</span></div>
+
+	<div class="dg-controls">
+		<label>
+			<span><i class="dg-key dg-static"></i>Static data <output data-o="static"></output></span>
+			<input type="range" data-r="static" min="0" max="49152" step="512" value="2048" />
+		</label>
+		<label>
+			<span><i class="dg-key dg-stack"></i>Stack (<code>/STACK</code> or <code>STACKSIZE</code>) <output data-o="stack"></output></span>
+			<input type="range" data-r="stack" min="2048" max="32768" step="512" value="10240" />
+		</label>
+		<label>
+			<span><i class="dg-key dg-heap"></i>Initial local heap (<code>HEAPSIZE</code>) <output data-o="heap"></output></span>
+			<input type="range" data-r="heap" min="0" max="16384" step="256" value="1024" />
+		</label>
+	</div>
+
+	<p class="dg-summary" aria-live="polite"></p>
+</div>
+
+<script>
+	const kb = (n: number) => (n % 1024 === 0 ? `${n / 1024} KB` : `${(n / 1024).toFixed(2)} KB`);
+	for (const root of document.querySelectorAll<HTMLElement>('[data-dgroup]')) {
+		const r = (k: string) => root.querySelector<HTMLInputElement>(`[data-r="${k}"]`)!;
+		const o = (k: string) => root.querySelector<HTMLOutputElement>(`[data-o="${k}"]`)!;
+		const seg = (c: string) => root.querySelector<HTMLElement>(`.dg-bar .${c}`)!;
+		const summary = root.querySelector<HTMLElement>('.dg-summary')!;
+		const TOTAL = 65536;
+		const HDR = 16;
+
+		const render = () => {
+			const st = Number(r('static').value);
+			const sk = Number(r('stack').value);
+			const hp = Number(r('heap').value);
+			o('static').textContent = kb(st);
+			o('stack').textContent = kb(sk);
+			o('heap').textContent = kb(hp);
+			const used = HDR + st + sk + hp;
+			const free = TOTAL - used;
+			const scale = Math.max(TOTAL, used);
+			const pct = (n: number) => `${(100 * n) / scale}%`;
+			seg('dg-hdr').style.width = pct(HDR);
+			seg('dg-static').style.width = pct(st);
+			seg('dg-stack').style.width = pct(sk);
+			seg('dg-heap').style.width = pct(hp);
+			seg('dg-free').style.width = pct(Math.max(free, 0));
+			root.classList.toggle('over', free < 0);
+			summary.innerHTML =
+				free < 0
+					? `<strong>Too big by ${kb(-free)}.</strong> Header, static data, stack and initial heap must fit into one 64 KB segment. The linker refuses to build the program.`
+					: `Used at start: ${kb(used)}. The local heap can grow into the remaining <strong>${kb(free)}</strong>. Everything a program allocates with <code>LocalAlloc</code>, <code>malloc</code> or <code>new</code> in the medium model must fit there.`;
+		};
+		for (const k of ['static', 'stack', 'heap']) r(k).addEventListener('input', render);
+		render();
+	}
+</script>
+
+<style>
+	.dg {
+		margin-block: 1.5rem;
+		border: 1px solid var(--sl-color-gray-5);
+		border-radius: 0.5rem;
+		padding: 1rem;
+	}
+	.dg-bar {
+		display: flex;
+		height: 2.2rem;
+		border: 1px solid var(--sl-color-gray-4);
+		border-radius: 0.25rem;
+		overflow: hidden;
+	}
+	.dg.over .dg-bar {
+		border-color: #e03131;
+		box-shadow: 0 0 0 1px #e03131;
+	}
+	.dg-seg {
+		transition: width 0.15s;
+	}
+	.dg-hdr {
+		background: #868e96;
+		min-width: 2px;
+	}
+	.dg-static {
+		background: #4c8bf5;
+	}
+	.dg-stack {
+		background: #e8a33d;
+	}
+	.dg-heap {
+		background: #2f9e44;
+	}
+	.dg-free {
+		background: repeating-linear-gradient(45deg, transparent 0 6px, color-mix(in srgb, #2f9e44 25%, transparent) 6px 8px);
+	}
+	.dg-scale {
+		display: flex;
+		justify-content: space-between;
+		font-family: var(--sl-font-mono);
+		font-size: var(--sl-text-xs);
+		color: var(--sl-color-gray-3);
+		margin-top: 0.2rem;
+	}
+	.dg-controls {
+		display: grid;
+		gap: 0.6rem;
+		margin-top: 1rem;
+	}
+	.dg-controls label {
+		display: grid;
+		gap: 0.2rem;
+		font-size: var(--sl-text-sm);
+	}
+	.dg-controls input {
+		accent-color: var(--sl-color-accent);
+		width: 100%;
+	}
+	.dg-key {
+		display: inline-block;
+		width: 0.75rem;
+		height: 0.75rem;
+		border-radius: 0.15rem;
+		margin-inline-end: 0.4rem;
+		vertical-align: -0.05rem;
+	}
+	.dg-controls output {
+		font-family: var(--sl-font-mono);
+		color: var(--sl-color-white);
+		margin-inline-start: 0.4rem;
+	}
+	.dg-summary {
+		margin: 0.9rem 0 0 0;
+		font-size: var(--sl-text-sm);
+	}
+	.dg.over .dg-summary strong {
+		color: #ff8787;
+	}
+</style>

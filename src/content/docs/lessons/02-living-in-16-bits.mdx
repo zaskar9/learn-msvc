@@ -1,0 +1,329 @@
+---
+title: '2. Living in 16 bits'
+description: Segments and selectors, near and far pointers, memory models, the data segment and its local heap, handles to movable memory, and HeapWalker.
+---
+
+import { Steps, Code } from '@astrojs/starlight/components';
+import ModernCpp from '../../../components/ModernCpp.astro';
+import Quiz from '../../../components/Quiz.astro';
+import Win31Window from '../../../components/Win31Window.astro';
+import AddressTranslator from '../../../components/AddressTranslator.astro';
+import DgroupMap from '../../../components/DgroupMap.astro';
+import LocalHeapSim from '../../../components/LocalHeapSim.astro';
+import memviewCpp from '../../../../code/lesson02/MEMVIEW.CPP?raw';
+
+<div class="lesson-meta">
+	<span><strong>Part I</strong> Windows without MFC</span>
+	<span><strong>Time</strong> about 2 hours</span>
+	<span><strong>Disk</strong> <a href="/learn-msvc/disks/lesson02.img" download>lesson02.img</a></span>
+</div>
+
+## Goals
+
+After this lesson you will be able to:
+
+- explain how a 16-bit program addresses memory with segments and offsets, and what changes in protected mode,
+- tell near, far and huge pointers apart, and know when the compiler converts between them,
+- choose a memory model and predict what it means for your pointers,
+- describe what lives in a program's data segment, and why it is limited to 64 KB,
+- allocate memory from the local and the global heap, and use handles and locking correctly,
+- find your own program's memory with HeapWalker.
+
+Lesson 1 used words like `_far`, `/AM` and "data segment" and promised to explain them later. This is the lesson. It is the most foreign part of 16-bit Windows for a modern programmer, and also the part that explains the most oddities in the API.
+
+## Segments
+
+### The 8086 and real mode
+
+The 8086 has 16-bit registers, but 20 address lines, enough for 1 MB. To form a 20-bit address it combines two 16-bit values: a **segment** and an **offset**. The processor multiplies the segment by 16 and adds the offset. A segment can therefore start at any multiple of 16 bytes, and one segment reaches at most 64 KB.
+
+The processor has four segment registers. `CS` is used for code, `DS` for data, `SS` for the stack, and `ES` is an extra one for copying between segments. An instruction normally contains only the offset. The segment comes from the register that fits.
+
+This mode is called **real mode**. MS-DOS runs in it, and Windows 3.0 could still run in it. In real mode a segment is just a number, nothing checks anything, and a program can read and write any byte in the machine.
+
+### Protected mode
+
+The 80286 introduced **protected mode**. In it, a segment register no longer holds a number of paragraphs. It holds a **selector**, an index into a table of **descriptors**. Each descriptor tells the processor where a segment starts in memory (its **base**), how long it is (its **limit**), and what may be done with it: read, write, execute. The processor looks up the descriptor on every segment register load and checks every access against the limit. An access past the end raises a **general protection fault**.
+
+Windows 3.1 always runs in protected mode: in **standard mode** on a 286, and in **386 enhanced mode** on a 386 or better. Real mode support was dropped in 3.1.
+
+Two properties of protected mode shape everything that follows:
+
+- **Selectors are handles in hardware.** A program holds a selector, not an address. Windows can move a segment to another place in memory by copying it and changing the base in its descriptor. The selector stays the same, so all far pointers that use it remain valid.
+- **There is no protection between programs.** Windows 3.1 puts the segments of all Windows programs into one shared descriptor table. Every program can load every selector, so a stray far pointer can still damage another program's data. What protected mode does catch is access beyond the end of a segment and the use of selectors that do not exist.
+
+Try both modes. In protected mode, choose **Let Windows move this segment** and watch which values change.
+
+<AddressTranslator />
+
+<ModernCpp>
+Today's x86 processors still have segment registers, but modern operating systems set every segment's base to 0 and its limit to the maximum. Memory is one flat address space, and protection comes from **paging** instead: each process gets its own page tables. In 1993 Windows 3.1 in enhanced mode already used paging for virtual memory, but it did not give each program its own address space.
+</ModernCpp>
+
+## Near, far and huge pointers
+
+Because an address has two parts, a C++ pointer can have two sizes.
+
+| Pointer | Size | Contains | Keyword |
+| --- | --- | --- | --- |
+| **Near** | 16 bits | Only the offset. The segment is implied: `DS` for data, `CS` for code. | `_near` |
+| **Far** | 32 bits | Selector and offset | `_far` |
+| **Huge** | 32 bits | Selector and offset, for objects larger than 64 KB | `_huge` |
+
+`windows.h` defines the macros `NEAR` and `FAR` for the first two, which is why you saw `LPSTR` defined as `char FAR*` in Lesson 1.
+
+```cpp
+char _near* np;   // 2 bytes: an offset into the data segment
+char _far*  fp;   // 4 bytes: selector and offset
+```
+
+A few rules follow from the layout:
+
+- **Near to far is automatic** whenever the compiler knows the target type. It adds the current `DS`. That is why you can pass a `char*` to a function that takes an `LPSTR`.
+- **Far to near loses the selector.** The compiler warns. The result is only correct if the far pointer happened to point into `DS`.
+- **Arithmetic on a far pointer only changes the offset.** If you step past offset `FFFF`, the offset wraps around to `0000` in the same segment. For a single object larger than 64 KB, declare the pointer `_huge`. The compiler then generates slower code that moves to the next selector when the offset overflows.
+
+## Memory models
+
+Writing `_near` and `_far` everywhere would be tedious. So the compiler has a **memory model** that sets the default for code pointers and for data pointers. You choose it with a compiler option.
+
+| Model | Option | Code pointers | Data pointers | Code | Data |
+| --- | --- | --- | --- | --- | --- |
+| Small | `/AS` | near | near | one segment | one segment |
+| Medium | `/AM` | far | near | many segments | one segment |
+| Compact | `/AC` | near | far | one segment | many segments |
+| Large | `/AL` | far | far | many segments | many segments |
+| Huge | `/AH` | far | far, arrays may exceed 64 KB | many segments | many segments |
+
+You can always override the default for a single pointer with `_near` or `_far`. Programmers called this **mixed-model programming**, and Windows programs did it all the time, because the Windows API itself takes far pointers.
+
+The model also decides which C runtime library you link. The names follow a pattern: `xLIBCyW`, where *x* is the model (`S`, `M`, `C` or `L`), *y* is the floating-point option (`E` for emulation), and `W` stands for Windows. That is the `mlibcew` in your `HELLOW.MAK`.
+
+### Why Windows programs use the medium model
+
+Your projects use `/AM`, the medium model. It is the standard choice for Windows programs of the time, for three reasons:
+
+- **Code can grow.** With far code pointers, the program can have any number of code segments. Each one can be loaded, moved and discarded separately, which suited Windows' memory manager.
+- **Data stays fast.** With near data pointers, every access to data uses `DS` and needs no segment register loads, which were slow in protected mode.
+- **Several instances are possible.** Windows can run only one instance of a program that has more than one data segment. Code is shared between instances, and the loader cannot patch the far addresses of extra data segments separately for each one. The compact and large models can create such extra segments.
+
+The price is the 64 KB limit on the data segment, which is the topic of the next section.
+
+<ModernCpp>
+MFC 2.0 is built for the small and medium models too. In those models the `this` pointer is near, so every MFC object you create with `new` must live in the one data segment. Large MFC programs of the time were constantly fighting for space there, and you will see why next.
+</ModernCpp>
+
+## The data segment
+
+Every Windows program has one **default data segment**. Its linker name is **DGROUP**. It holds four things, in this order:
+
+1. A **task header** of 16 bytes, which Windows fills in. It records where the stack and the local heap are.
+2. **Static data**: all global and `static` variables, and all string literals.
+3. The **stack**, with its size from the linker option `/STACK` or the `STACKSIZE` line of the .DEF file.
+4. The **local heap**, starting with the size from `HEAPSIZE`. Windows tries to enlarge it when it runs full.
+
+All four together must fit into 64 KB, because DGROUP is one segment. Move the sliders to see how fast that space runs out.
+
+<DgroupMap />
+
+Two more details matter for your code:
+
+- **`SS` equals `DS`.** Because the stack lives in DGROUP, the stack segment and the data segment are the same. That is what allows a near pointer to a local variable: the compiler does not need to know whether a near address points to the stack or to a global.
+- **Windows itself lives with the same limit.** USER and GDI are 16-bit modules too, each with a 64 KB local heap. Every window, menu, brush and pen takes room in one of these heaps. The **System Resources** percentage in Program Manager's **About** dialog shows how much room is left in these heaps. When it ran low, Windows stopped creating windows, no matter how much memory the machine had.
+
+## Allocating memory
+
+There are two heaps in a Windows program's world.
+
+- The **local heap** in DGROUP. It is private to the instance, fast, and reached with near pointers. It is limited by the 64 KB of DGROUP.
+- The **global heap**: all the memory Windows manages. Every block from it is a segment of its own, with its own selector, reached with far pointers. It is limited only by the memory in the machine.
+
+These are the functions:
+
+| Function | What it does |
+| --- | --- |
+| `LocalAlloc(flags, size)` | Allocates a block in the local heap. Returns a **handle**, `HLOCAL`. |
+| `LocalLock(h)` | Returns a near pointer to the block. For a moveable block, it also increases its **lock count**. |
+| `LocalUnlock(h)` | Decreases the lock count again. |
+| `LocalFree(h)` | Frees the block. |
+| `GlobalAlloc(flags, size)` | Allocates a block in the global heap. Returns a handle, `HGLOBAL`. |
+| `GlobalLock(h)` | Returns a far pointer to the block. |
+| `GlobalUnlock(h)`, `GlobalFree(h)` | The counterparts of the local functions. |
+
+The most important flags are `LMEM_FIXED` and `LMEM_MOVEABLE` for local blocks, and `GMEM_FIXED`, `GMEM_MOVEABLE` and `GMEM_DISCARDABLE` for global blocks.
+
+### Handles and moving memory
+
+Why would anybody want memory that moves? Because a heap gets **fragmented**. After many allocations and frees, the free memory is scattered in small gaps between used blocks. A large request can fail although enough memory is free in total. If the heap may move blocks together, the gaps merge into one. This is called **compaction**.
+
+But a block can only move if nobody holds a pointer to it. So `LocalAlloc` does not return a pointer. It returns a **handle**: a reference to an entry in a handle table, which records where the block currently is. When you need to access the block, you **lock** it. You get a pointer, and the block stays put until you **unlock** it. After that, the pointer must not be used again, because the next compaction may move the block.
+
+Fixed blocks never move. For them, the handle is simply the address.
+
+Try it. Allocate and free blocks, lock and unlock them, and compact the heap. Watch what happens to the pointers you got from `LocalLock`.
+
+<LocalHeapSim />
+
+Compaction does not only happen when you ask for it. `LocalAlloc` compacts the heap by itself when it cannot find a gap. So the rule is: **never keep a pointer to an unlocked moveable block across a call that might allocate memory**, and almost any API call might.
+
+### The global heap in protected mode
+
+For global memory, protected mode makes life easier. Each global block has its own selector, and when Windows moves the block, it only changes the descriptor's base, as you saw above. The selector stays the same, so a far pointer from `GlobalLock` remains valid even while the block moves around in memory. In protected mode, `GlobalLock` therefore does not fix a block in place, and it is safe to keep a moveable global block locked for a long time.
+
+The exception is **discardable** memory. A block allocated with `GMEM_DISCARDABLE` may be thrown away entirely when memory gets low, and locking it is what prevents that. The code segments of your program are discardable too, as you saw in the .DEF file. Windows reloads them from the .EXE when they are called again.
+
+### And malloc and new?
+
+In the small and medium models, `malloc` and `new` return near pointers. So they take their memory from the **near heap** inside DGROUP, which shares the 64 KB with everything else. For larger amounts, the C runtime offers `_fmalloc`, which returns far pointers from the global heap.
+
+<ModernCpp title="Pinning, then and now">
+Handles and lock counts are an early form of what garbage-collected runtimes still do today. A .NET or Java runtime moves objects during garbage collection, and code that needs a raw pointer must **pin** the object first, for example with `fixed` in C# or `GetPrimitiveArrayCritical` in JNI. A locked moveable block in Windows 3.1 is a pinned object.
+</ModernCpp>
+
+## The program: Memory View
+
+This lesson's program, MEMVIEW, makes all of this visible. It shows the segment registers, the sizes of pointers, and the addresses of code, variables and allocated memory. You run it, and the numbers tell the story.
+
+### New functions in this program
+
+| Function or message | What it does |
+| --- | --- |
+| `WM_CREATE` | Sent by `CreateWindow` before it returns, while the window is not yet visible. The usual place to set up what the window needs. |
+| `TextOut(hdc, x, y, lpsz, len)` | Draws text at a position in the window. Unlike `DrawText` from Lesson 1 it does no formatting. |
+| `lstrlen(lpsz)` | The length of a string. Like `strlen`, but built into Windows and taking a far pointer. |
+| `GetStockObject(SYSTEM_FIXED_FONT)` | Gets one of Windows' predefined drawing objects, here a font in which all characters have the same width. |
+| `SelectObject(hdc, hobj)` | Makes an object, such as a font, the current one in a device context. |
+| `GetTextMetrics(hdc, &tm)` | Fills a `TEXTMETRIC` structure with the measurements of the current font. `tmHeight + tmExternalLeading` is the distance from one line to the next. |
+| `_asm` | Microsoft's inline assembler. The program uses it to read the segment registers, which C++ cannot do. |
+
+Lesson 3 explains device contexts and fonts properly. Here we only need them to print a few lines.
+
+### Build it
+
+<Steps>
+
+1. Download [lesson02.img](/learn-msvc/disks/lesson02.img), insert it in 86Box, and copy its files to `C:\LEARN\MEMVIEW`.
+
+2. Create a new project `C:\LEARN\MEMVIEW\MEMVIEW.MAK` as in Lesson 1: **Windows application (.EXE)**, with **Use Microsoft Foundation Classes** cleared. Add `MEMVIEW.CPP` and `MEMVIEW.DEF`.
+
+3. Build and run it. Make the window wide enough to show all lines.
+
+</Steps>
+
+<Code code={memviewCpp} lang="cpp" title="MEMVIEW.CPP" />
+
+### How to read the output
+
+The program prints addresses as `selector:offset` in hexadecimal. The macros `SEG` and `OFF` at the top split a pointer into its two halves. They first cast it to a far pointer, so that near pointers get the `DS` selector added.
+
+Your numbers will differ from anyone else's, but the patterns will not. Look for these:
+
+- `CS` differs from `DS`. Code and data live in separate segments.
+- `DS` equals `SS`. The stack is in DGROUP.
+- The sizes match the medium model: data pointers 2 bytes, function pointers 4 bytes.
+- Globals, the string literal, the local variable, the `malloc` and `new` blocks and both local heap blocks all have the **same selector**: `DS`. They all live in DGROUP. Their offsets tell you where in DGROUP: static data low, stack higher, heap blocks higher still.
+- For the fixed local block, the handle equals the offset. For the moveable one, it does not.
+- The global block has a **selector of its own**, and its offset is `0000`. It is a segment by itself.
+- Compare `hInstance` with `DS`. What do you notice?
+
+## Looking at memory with HeapWalker
+
+**HeapWalker** from the Visual C++ program group shows every block in the global heap: every code and data segment of every program, every resource, every block from `GlobalAlloc`, and Windows' own data structures. For each block it shows, among other things, its size, its owner and its type.
+
+<Steps>
+
+1. Start MEMVIEW, then HeapWalker.
+
+2. HeapWalker lists the global heap. Its **Sort** menu changes the order. Sort the list so that you can find the blocks whose owner is **MEMVIEW**.
+
+3. Find MEMVIEW's code segment, its data segment, and the 4 KB block it allocated with `GlobalAlloc`. Compare the sizes and the handles with what MEMVIEW shows in its window.
+
+4. HeapWalker can also list the blocks of a **local heap**. Find out how, with MEMVIEW's data segment selected, and look at what is in MEMVIEW's local heap.
+
+</Steps>
+
+## Check your understanding
+
+<Quiz
+	questions={[
+		{
+			q: 'In real mode, which linear address does 1234:0010 refer to?',
+			options: ['12350', '12440', '01244'],
+			answer: 0,
+			explain: '1234 times 16 is 12340, plus 10 gives 12350 (all hexadecimal).',
+		},
+		{
+			q: 'Windows moves a global moveable block to another place in memory. What happens to a far pointer from GlobalLock that points into it?',
+			options: [
+				'It becomes invalid, because the address changed.',
+				'It stays valid, because Windows only changed the base in the descriptor. The selector is the same.',
+				'Windows cannot move a locked block in protected mode.',
+			],
+			answer: 1,
+			explain: 'The selector is a handle that the processor resolves on every access. That is why protected mode Windows can move global memory freely.',
+		},
+		{
+			q: 'You hold a near pointer to an unlocked LMEM_MOVEABLE block and call LocalAlloc. Is the pointer still safe to use?',
+			options: [
+				'Yes, local blocks never move.',
+				'No. LocalAlloc may compact the local heap and move unlocked moveable blocks.',
+				'Yes, as long as you do not call LocalCompact yourself.',
+			],
+			answer: 1,
+			explain: 'LocalAlloc compacts the heap by itself when it cannot find a gap. Lock the block for as long as you use the pointer.',
+		},
+		{
+			q: 'In the medium model, what is sizeof(char*) and what is the size of a function pointer?',
+			options: ['2 and 2', '2 and 4', '4 and 4', '4 and 2'],
+			answer: 1,
+			explain: 'Medium means near data and far code.',
+		},
+		{
+			q: 'Why can a program built in the large model often run only once at a time?',
+			options: [
+				'The large model needs more memory than Windows has.',
+				'It can have more than one data segment, and Windows can run only one instance of such a program.',
+				'The large model C runtime does not support multiple instances.',
+			],
+			answer: 1,
+			explain: 'Instances share code, and the loader cannot give each instance its own copies of the extra data segments that the shared code refers to.',
+		},
+		{
+			q: 'What do the global variables, the stack and the local heap of a Windows program have in common?',
+			options: [
+				'Nothing, they are in separate segments.',
+				'They all live in the one data segment, DGROUP, which is limited to 64 KB.',
+				'They are all in the global heap and can grow without limit.',
+			],
+			answer: 1,
+			explain: 'Static data, stack and local heap share DGROUP, together with the 16-byte task header.',
+		},
+	]}
+/>
+
+## Exercises
+
+1. **Two instances.** Start MEMVIEW twice and put the windows side by side. Which values are the same in both, and which differ? Explain each with the table "What instances share" from Lesson 1.
+
+2. **The small model.** Find the memory model setting in the project options (start with **Options > Project**). Switch to the small model, choose **Project > Rebuild All**, and run the program. What changes in the output? What changed in the `LIBS_D_WEXE` line of `MEMVIEW.MAK`?
+
+3. **The wsprintf trap.** Remove the `(LPSTR)` cast in the last `wsprintf` call, rebuild and run. What does the last line show now? Explain it. Hint: count how many bytes `wsprintf` expects for `%s`, and how many the call pushes onto the stack. Do not be surprised if the program crashes with an **Application Error** instead. That is also an answer. Then put the cast back.
+
+4. **The 64 KB wall.** Add the line `static char bigArray[70000];` near the other globals and build. What does the compiler say? Then change it to `static char _huge bigArray[70000];`, build again, and try to start the program twice. What happens?
+
+5. **HeapWalker.** Work through the HeapWalker steps above if you have not done so yet. How big is MEMVIEW's data segment, and how does that fit with the stack size of 10240 bytes from the makefile and the `HEAPSIZE` of 1024 bytes from the .DEF file?
+
+## Report back
+
+<Win31Window title="Feedback for Lesson 2" gray buttons={false} width="min(36rem, 100%)">
+1. A screenshot of MEMVIEW, and one of two instances side by side.
+2. Where the memory model setting is, and what changed with the small model.
+3. What the last line showed without the cast.
+4. The compiler message for the 70000-byte array, and what happened when you started the `_huge` version twice.
+5. Screenshots from HeapWalker: MEMVIEW's blocks, and its local heap if you found how to show it.
+6. Anything that was wrong, unclear, too slow or too fast.
+</Win31Window>
+
+## Next
+
+In **Lesson 3** we paint. You will learn what a device context really is, draw with pens and brushes, write text in different fonts, and create the first resources: a menu and an icon made in App Studio. At the end, a Tetris board appears in a window, drawn with plain GDI calls.

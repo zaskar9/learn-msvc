@@ -1,0 +1,11 @@
+; memview.def : Module definition file for Lesson 2.
+
+NAME         MEMVIEW
+DESCRIPTION  'Learn Visual C++ 1.0, Lesson 2: Memory View'
+
+EXETYPE      WINDOWS
+
+CODE         PRELOAD MOVEABLE DISCARDABLE
+DATA         PRELOAD MOVEABLE MULTIPLE
+
+HEAPSIZE     1024
