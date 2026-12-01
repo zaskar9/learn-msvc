@@ -509,16 +509,16 @@ The file `EXERCISE.CPP` on the disk contains solutions to all three exercises. T
 
 	Right-click in the window, then try to use other programs for those five seconds. Try Program Manager, the Clock and an MS-DOS Prompt window. What still works, and what does not?
 
+	<details>
+	<summary>What you will see</summary>
+
+	Start the **Clock** from the Accessories group before you right-click. Its second hand stops for five seconds and then jumps ahead. The Clock updates itself on `WM_TIMER` messages, which it only gets through its own message loop. While your handler runs, no Windows program gets any message. When it returns, the Clock gets a single `WM_TIMER`, not five seconds' worth: like `WM_PAINT`, timer messages are not piled up in the queue but made up when the queue is empty. The Clock then simply draws the current time.
+
+	An **MS-DOS Prompt** in a window does not accept keyboard input either. The MS-DOS session itself runs in its own virtual machine, which Windows keeps running if the session is allowed to run in the background. But its window, and the keyboard input that goes to it, are handled by a Windows program, so they freeze like everything else. Only the mouse pointer keeps moving, because the mouse driver draws it from a hardware interrupt.
+
+	</details>
+
 3. **Count instances.** Start HELLOW twice. Give the window the caption *first instance* when `hPrevInstance` is `NULL`, and *another instance* otherwise. Then click in both windows. Does the click counter from exercise 1 count clicks of both windows together, or separately? Why?
-
-## Report back
-
-<Win31Window title="Feedback for Lesson 1" gray buttons={false} width="min(36rem, 100%)">
-1. The labels in the **New Project** and **Edit** dialogs, if they differ from the lesson.
-2. The `CFLAGS_D_WEXE`, `LFLAGS_D_WEXE` and `LIBS_D_WEXE` lines of your `HELLOW.MAK`.
-3. What still worked during the five seconds of exercise 2, and what did not.
-4. Anything that was wrong, unclear, too slow or too fast.
-</Win31Window>
 
 ## Next
 
