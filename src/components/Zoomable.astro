@@ -1,7 +1,12 @@
 ---
 /**
- * A figure whose image opens larger when clicked.
- * The large version is shown in a native <dialog>; Esc or a click closes it.
+ * A screenshot that opens larger when clicked.
+ *
+ * Screenshots from the emulated PC are pixel-accurate, so they are kept as
+ * lossless PNG and never resampled. In the page they are shown at their
+ * natural size, or smaller if the column is too narrow. The enlarged view
+ * uses a whole-number zoom factor with nearest-neighbour scaling, so every
+ * pixel stays crisp.
  */
 import type { ImageMetadata } from 'astro';
 import { Image } from 'astro:assets';
@@ -9,21 +14,22 @@ import { Image } from 'astro:assets';
 interface Props {
 	src: ImageMetadata;
 	alt: string;
-	width: number;
-	zoomWidth?: number;
 	caption?: string;
+	/** Zoom factor of the enlarged view. Default: 2 for small images, 1 for large ones. */
+	zoom?: number;
 }
-const { src, alt, width, zoomWidth = 1920, caption } = Astro.props;
+const { src, alt, caption } = Astro.props;
+const zoom = Astro.props.zoom ?? (src.width <= 640 ? 2 : 1);
 ---
 
-<figure class="zoomable" data-zoomable>
+<figure class="zoomable" data-zoomable style={`--w: ${src.width}px; --zw: ${src.width * zoom}px;`}>
 	<button type="button" class="zoom-open" aria-label={`Enlarge: ${alt}`}>
-		<Image src={src} alt={alt} width={width} />
+		<Image src={src} alt={alt} width={src.width} format="png" />
 		<span class="zoom-hint" aria-hidden="true">Click to enlarge</span>
 	</button>
 	{caption && <figcaption>{caption}</figcaption>}
 	<dialog class="zoom-dialog" aria-label={alt}>
-		<Image src={src} alt={alt} width={Math.min(zoomWidth, src.width)} loading="lazy" />
+		<Image src={src} alt="" width={src.width} format="png" loading="lazy" />
 		<p class="zoom-close-hint">Press Esc or click anywhere to close.</p>
 	</dialog>
 </figure>
@@ -38,30 +44,38 @@ const { src, alt, width, zoomWidth = 1920, caption } = Astro.props;
 </script>
 
 <style>
+	.zoomable {
+		margin-block: 1.5rem;
+	}
 	.zoom-open {
 		position: relative;
 		display: block;
-		width: 100%;
+		width: min(var(--w), 100%);
 		padding: 0;
 		border: 0;
 		background: none;
 		cursor: zoom-in;
 	}
-	.zoom-open :global(img) {
+	.zoom-open :global(img),
+	.zoom-dialog :global(img) {
 		display: block;
-		width: 100%;
 		height: auto;
+		image-rendering: pixelated;
+	}
+	.zoom-open :global(img) {
+		width: 100%;
 	}
 	.zoom-hint {
 		position: absolute;
-		right: 0.5rem;
-		bottom: 0.5rem;
+		right: 0.4rem;
+		bottom: 0.4rem;
 		font-size: var(--sl-text-xs);
 		color: #fff;
 		background: rgb(0 0 0 / 0.65);
-		padding: 0.15rem 0.5rem;
+		padding: 0.1rem 0.5rem;
 		border-radius: 999px;
-		opacity: 0.85;
+		opacity: 0;
+		transition: opacity 0.15s;
 	}
 	.zoom-open:hover .zoom-hint,
 	.zoom-open:focus-visible .zoom-hint {
@@ -81,11 +95,8 @@ const { src, alt, width, zoomWidth = 1920, caption } = Astro.props;
 		background: rgb(0 0 0 / 0.75);
 	}
 	.zoom-dialog :global(img) {
-		display: block;
-		max-width: 94vw;
-		max-height: 88vh;
-		width: auto;
-		height: auto;
+		width: var(--zw);
+		max-width: none;
 	}
 	.zoom-close-hint {
 		margin: 0;
@@ -93,5 +104,10 @@ const { src, alt, width, zoomWidth = 1920, caption } = Astro.props;
 		font-size: var(--sl-text-xs);
 		color: var(--sl-color-gray-3);
 		text-align: center;
+	}
+	figcaption {
+		font-size: var(--sl-text-sm);
+		color: var(--sl-color-gray-2);
+		margin-top: 0.4rem;
 	}
 </style>

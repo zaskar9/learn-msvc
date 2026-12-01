@@ -10,7 +10,6 @@ import Quiz from '../../../components/Quiz.astro';
 import Checklist from '../../../components/Checklist.astro';
 import Timeline from '../../../components/Timeline.astro';
 import BuildPipeline from '../../../components/BuildPipeline.astro';
-import { Image } from 'astro:assets';
 import programGroup from '../../../assets/lesson00/program-group.png';
 import workbench from '../../../assets/lesson00/workbench.png';
 import workbenchMenu from '../../../assets/lesson00/workbench-menu.png';
@@ -204,7 +203,6 @@ Setup creates a program group with the IDE and a set of tools.
 <Zoomable
 	src={programGroup}
 	alt="The Microsoft Visual C++ program group in Program Manager, with icons for Visual C++, App Studio, CodeView for Windows, CodeView for MS-DOS, Spy, DDESpy, HeapWalker, StressApp, ZoomIn, DebugWin and AFX Tracer."
-	width={624}
 	caption="The program group of the Professional Edition. The icon labelled Visual C++ starts the IDE, which calls itself Visual Workbench in its About dialog."
 />
 
@@ -230,16 +228,16 @@ Start Visual Workbench with the **Visual C++** icon. The first thing to notice i
 <Zoomable
 	src={workbench}
 	alt="Visual Workbench with the project HELLO.MAK open. The menu bar reads File, Edit, View, Project, Browse, Debug, Tools, Options, Window and Help. Below the toolbar are two child windows: the source file HELLO.CPP and the Output window, which ends with HELLO.EXE - 0 error(s), 0 warning(s)."
-	width={1440}
 	caption="Visual Workbench after building the HELLO sample. The source file and the Output window are child windows of the main window."
 />
 
 The menu bar has ten menus: **File**, **Edit**, **View**, **Project**, **Browse**, **Debug**, **Tools**, **Options**, **Window** and **Help**. The title bar names the open project. The status bar at the bottom shows the result of the last build and the cursor position.
 
-<figure>
-	<Image src={workbenchMenu} alt="Close-up of the title bar, menu bar and toolbar of Visual Workbench. The title reads Microsoft Visual C++ - HELLO.MAK." width={1440} />
-	<figcaption>The title bar, menu bar and toolbar, enlarged.</figcaption>
-</figure>
+<Zoomable
+	src={workbenchMenu}
+	alt="Close-up of the title bar, menu bar and toolbar of Visual Workbench. The title reads Microsoft Visual C++ - HELLO.MAK."
+	caption="The menu bar and toolbar at their original size."
+/>
 
 These are the menus and commands you need in this lesson.
 

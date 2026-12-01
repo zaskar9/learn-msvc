@@ -11,6 +11,9 @@ import Win31Window from '../../../components/Win31Window.astro';
 import FlagTable from '../../../components/FlagTable.astro';
 import helloCpp from '../../../../code/lesson01/HELLOW.CPP?raw';
 import helloDef from '../../../../code/lesson01/HELLOW.DEF?raw';
+import Zoomable from '../../../components/Zoomable.astro';
+import newProject from '../../../assets/lesson01/new-project.png';
+import editProject from '../../../assets/lesson01/edit-project.png';
 
 <div class="lesson-meta">
 	<span><strong>Part I</strong> Windows without MFC</span>
@@ -121,15 +124,23 @@ You can of course also type the program yourself. That is the 1993 way, and the 
 
 1. In Visual Workbench, choose **Project > New**. The **New Project** dialog appears.
 
-2. In the **Project Name** box, type the full path `C:\LEARN\HELLOW\HELLOW.MAK`.
+	<Zoomable src={newProject} alt="The New Project dialog. Project Name: C:\LEARN\HELLOW\H (the field scrolls). Project Type: Windows application (.EXE). The check box Use Microsoft Foundation Classes is selected." caption="The New Project dialog. Note that Use Microsoft Foundation Classes is selected by default." />
+
+2. In the **Project Name** box, type the full path `C:\LEARN\HELLOW\HELLOW.MAK`. The box is short and scrolls as you type.
 
 3. In the **Project Type** list, select **Windows application (.EXE)**.
 
-4. Clear the **Use Microsoft Foundation Classes** check box. This program uses the Windows API only.
+4. Clear the **Use Microsoft Foundation Classes** check box. It is selected by default, but this program uses the Windows API only.
 
-5. Choose **OK**. The **Edit** dialog for the new project appears. It manages the list of files that belong to the project.
+5. Choose **OK**. The dialog **Edit - HELLOW.MAK** appears. It manages the list of files that belong to the project.
 
-6. Add `HELLOW.CPP` and `HELLOW.DEF` to the project. Do not add `EXERCISE.CPP`. Then close the dialog.
+	<Zoomable src={editProject} alt="The dialog Edit - HELLOW.MAK. The File Name list shows exercise.cpp and hellow.cpp. List Files of Type is set to Source (*.c;*.cpp;*.cxx). Files in Project lists c:\learn\hellow\hellow.cpp and c:\learn\hellow\hellow.def. Buttons: Close, Cancel, Help, Add, Add All, Delete." caption="The Edit dialog, with both files added." />
+
+6. In the **File Name** list, select `hellow.cpp` and choose **Add**. Do not add `exercise.cpp`.
+
+7. The list only shows source files. To see the .DEF file, pick an entry for all files, or for definition files, in **List Files of Type**. Then select `hellow.def` and choose **Add**.
+
+8. **Files in Project** now lists both files. Choose **Close**.
 
 </Steps>
 
@@ -177,6 +188,36 @@ Open `windows.h` in the editor some time. It defines the whole Windows API: seve
 
 **Hungarian notation.** Variable names start with a short prefix that tells their type: `sz` for a zero-terminated string, `h` for a handle, `lp` for a long (far) pointer, `n` for a count, `w` and `l` for word and long. The style comes from Charles Simonyi at Microsoft and is used throughout the Windows and MFC sources. We follow it to blend in.
 
+<details>
+<summary>In short: the most important types in <code>windows.h</code></summary>
+
+**Integers.** `BYTE` (8 bits), `WORD` and `UINT` (16 bits, unsigned), `DWORD` (32 bits, unsigned), `LONG` (32 bits, signed), and `BOOL`, which is an `int` holding `TRUE` or `FALSE`. The macros `LOWORD`, `HIWORD`, `LOBYTE`, `HIBYTE` and `MAKELONG` take integers apart and put them together.
+
+**Message parameters.** `WPARAM` is a `UINT`, 16 bits. `LPARAM` and `LRESULT` are `LONG`, 32 bits. What they mean depends on the message. For mouse messages, for example, `lParam` packs the x coordinate into its low word and the y coordinate into its high word.
+
+**Handles.** A handle is a 16-bit number that identifies something Windows manages: a window (`HWND`), a device context (`HDC`), an instance (`HINSTANCE`), a pen, a brush, a block of memory. You never look inside it. You only pass it back to API functions. What the number means internally differs by type. An `HWND` points into USER's own data. An `HINSTANCE` is in fact the handle of the instance's data segment. A handle to movable memory leads to a table entry that holds the block's current address and a lock count, so Windows can move the block. Lesson 2 shows this.
+
+If you look up the definitions in `windows.h`, you find two versions:
+
+```cpp
+#ifdef STRICT
+#define DECLARE_HANDLE(name) struct name##__ { int unused; }; \
+                             typedef const struct name##__ NEAR* name
+#else
+#define DECLARE_HANDLE(name) typedef UINT name
+#endif
+```
+
+Without `STRICT`, every handle type is simply a `UINT`, and the compiler cannot tell an `HWND` from an `HDC`. With `#define STRICT` before `#include <windows.h>`, each handle type becomes a pointer to its own dummy structure. The structure is never used. It only exists so that the compiler reports an error when you pass an `HDC` where an `HWND` is expected. It is a type-safety trick, not the real layout of a handle.
+
+**Pointers.** In the medium model, a plain `char*` is a **near** pointer: a 16-bit offset into the program's data segment. Windows itself lives in other segments, so the API takes **far** pointers: 32 bits, segment and offset. `windows.h` names them with an `LP` prefix: `LPSTR` is `char FAR*` and `LPCSTR` is `const char FAR*`.
+
+You can pass a `char*` where an `LPSTR` is expected because the compiler sees the prototype. It widens the near pointer to a far one by adding the current data segment. This works only when the compiler knows the parameter type. It does **not** work for the `...` part of a function like `wsprintf`, where you must cast yourself. The other direction, far to near, would lose the segment, and the compiler warns about it.
+
+**Structures.** `MSG` holds one message: `hwnd`, `message`, `wParam`, `lParam`, plus the `time` and the mouse position `pt` when it was posted. `RECT` is a rectangle with `left`, `top`, `right` and `bottom`. `POINT` has `x` and `y`. `WNDCLASS` describes a window class, see below.
+
+</details>
+
 ### WinMain
 
 ```cpp
@@ -190,6 +231,25 @@ int PASCAL WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance,
 - `hPrevInstance` identifies an instance of the same program that is already running, or is `NULL`. Several instances of one program share their code segments and their window classes. Each has its own data segment. That is why only the first instance registers the window class.
 - `lpszCmdLine` is the command line, without the program name.
 - `nCmdShow` says how the window should first appear: normal, minimized or maximized. Program Manager sets it, for example when you tick **Run Minimized** in an icon's properties.
+
+### What instances share
+
+When you start a program a second time, Windows does not load it again. It creates a second **instance** of the same **module**. The two instances share everything that cannot change, and each gets its own copy of everything that can.
+
+| Shared by all instances (the module) | Separate for each instance |
+| --- | --- |
+| Code segments | The data segment, with all global and `static` variables |
+| Resources, such as icons, menus and dialogs | The stack, which lives in the data segment |
+| Window classes registered by the program | The local heap, which also lives in the data segment |
+| | The windows the instance creates |
+
+So a `static` counter in the window procedure counts per instance, even though the window class, and with it the window procedure, is shared. The .DEF file below decides this with the keyword `MULTIPLE`.
+
+<ModernCpp title="Watch out for the words">
+"Class", "instance" and "static" do not mean what they mean in C++. A **window class** is a record that Windows keeps, not a C++ class. An **instance** is a running copy of a program, roughly what we would call a process today, except that the copies share their code. And a `static` variable is simply a C variable with static storage duration, which lives in the instance's data segment. It has nothing to do with C++ static members, which are shared by all objects of a class.
+
+On 32-bit Windows each process has its own address space and shares nothing with other processes. That is why `hPrevInstance` is always `NULL` there.
+</ModernCpp>
 
 ### The window class
 
@@ -241,7 +301,7 @@ The two messages we handle:
 - **`WM_DESTROY`** arrives when the window is being destroyed. `PostQuitMessage` ends the message loop. Without this case, the window would vanish but the program would keep running, invisible, until you restart Windows.
 
 <ModernCpp>
-There are no exceptions to propagate, no destructors that run when the program ends, and no RAII wrappers around handles. Every `BeginPaint` needs its `EndPaint`, every `GetDC` its `ReleaseDC`, and every pen or brush you create must be deleted, or Windows' memory fills up until it restarts. MFC adds small classes such as `CPaintDC` that do this in their destructors. That is RAII in 1993, even if nobody called it that yet.
+There are no exceptions to propagate, no destructors that run when the program ends, and no RAII wrappers around handles. Every `BeginPaint` needs its `EndPaint`. In Lesson 3 you will meet more such pairs, for example `GetDC` and `ReleaseDC`, which get and return a device context outside of `WM_PAINT`. And every pen or brush you create must be deleted again, or Windows' memory fills up until it restarts. MFC adds small classes such as `CPaintDC` that do this in their destructors. That is RAII in 1993, even if nobody called it that yet.
 </ModernCpp>
 
 ## The module definition file
@@ -267,13 +327,15 @@ Three keywords that the file does **not** use are worth knowing:
 
 ## Reading the project makefile
 
-When you created the project, Visual Workbench wrote `HELLOW.MAK`. Your `HELLO.MAK` from Lesson 0 looks like this at the top. The options shown are those of the HELLO sample, an MFC program, so `HELLOW.MAK` differs a little. Compare the two.
+When you created the project, Visual Workbench wrote `HELLOW.MAK`. We look at the makefile of the HELLO sample from Lesson 0 here, because it shows more options. These are its lines 25 to 30, unchanged. HELLO is an MFC program, so `HELLOW.MAK` differs a little. Compare the two.
 
 ```makefile
 CFLAGS_D_WEXE = /nologo /G2 /W3 /Zi /AM /Od /D "_DEBUG" /FR /GA /Fd"HELLO.PDB"
 CFLAGS_R_WEXE = /nologo /W3 /AM /O1 /D "NDEBUG" /FR /GA
 LFLAGS_D_WEXE = /NOLOGO /NOD /PACKC:61440 /STACK:10240 /ALIGN:16 /ONERROR:NOEXE /CO
+LFLAGS_R_WEXE = /NOLOGO /NOD /PACKC:61440 /STACK:10240 /ALIGN:16 /ONERROR:NOEXE
 LIBS_D_WEXE = mafxcwd oldnames libw mlibcew commdlg.lib olecli.lib olesvr.lib shell.lib
+LIBS_R_WEXE = mafxcw oldnames libw mlibcew commdlg.lib olecli.lib olesvr.lib shell.lib
 ```
 
 `_D_` marks the Debug settings and `_R_` the Release settings. `WEXE` stands for Windows executable. Click an option to see what it does.
@@ -355,11 +417,44 @@ You will see far more messages than our program handles, for example `WM_MOUSEMO
 	]}
 />
 
+## Two functions for the exercises
+
+The exercises need two more functions.
+
+### MessageBox
+
+```cpp
+int MessageBox(HWND hwndParent, LPCSTR lpszText, LPCSTR lpszTitle, UINT fuStyle);
+```
+
+`MessageBox` shows a small modal dialog with a text and one or more buttons, and waits until the user closes it. `hwndParent` is the window it belongs to. `fuStyle` combines one button set, such as `MB_OK`, `MB_OKCANCEL` or `MB_YESNO`, with an optional icon, such as `MB_ICONINFORMATION`, `MB_ICONEXCLAMATION` or `MB_ICONSTOP`. The return value tells which button was chosen: `IDOK`, `IDCANCEL`, `IDYES` or `IDNO`.
+
+```cpp
+if (MessageBox(hwnd, "Really quit?", "Hello", MB_YESNO | MB_ICONQUESTION) == IDYES)
+    DestroyWindow(hwnd);
+```
+
+While the message box is open, it runs its own message loop. Your window still gets messages, for example `WM_PAINT` when the box is moved over it.
+
+### wsprintf
+
+```cpp
+int FAR CDECL wsprintf(LPSTR lpszOut, LPCSTR lpszFormat, ...);
+```
+
+`wsprintf` works like the C runtime's `sprintf`, but it is built into Windows, so it adds nothing to your program's size. It returns the number of characters written. Three differences matter:
+
+- It has no floating point. `%f` and friends do not exist.
+- The output is limited to 1024 characters. Make sure your buffer is big enough. There is no size argument.
+- Every string argument for `%s` must be a **far** pointer. The compiler cannot widen it for you, because the `...` has no type. In the medium model, cast near pointers explicitly: `wsprintf(szText, "Name: %s", (LPSTR)szName);`. Forgetting the cast is a classic Win16 bug: the call compiles, and prints garbage or crashes.
+
+Integers are fine as they are: `%d` for `int`, `%u` for `UINT` and `WORD`, `%ld` and `%lu` for `LONG` and `DWORD`, and `%x` or `%lx` for hexadecimal.
+
 ## Exercises
 
 The file `EXERCISE.CPP` on the disk contains solutions to all three exercises. To try it, use **Project > Edit** to replace `HELLOW.CPP` with it.
 
-1. **React to a click.** Handle `WM_LBUTTONDOWN`. Show a message box with the number of clicks so far and the mouse position. For mouse messages, `LOWORD(lParam)` is the x coordinate and `HIWORD(lParam)` the y coordinate, in pixels from the top left corner of the client area. Use `wsprintf` to format the text and `MessageBox` to show it. *Hint:* the C runtime's `sprintf` works too, but `wsprintf` is built into Windows and keeps the program smaller.
+1. **React to a click.** Handle `WM_LBUTTONDOWN`. Show a message box with the number of clicks so far and the mouse position. For mouse messages, `LOWORD(lParam)` is the x coordinate and `HIWORD(lParam)` the y coordinate, in pixels from the top left corner of the client area. Use `wsprintf` to format the text and `MessageBox` to show it.
 
 2. **Freeze the desktop.** Handle `WM_RBUTTONDOWN` with a loop that waits for five seconds without returning:
 
