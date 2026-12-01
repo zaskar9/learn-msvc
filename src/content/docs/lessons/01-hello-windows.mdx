@@ -14,6 +14,9 @@ import helloDef from '../../../../code/lesson01/HELLOW.DEF?raw';
 import Zoomable from '../../../components/Zoomable.astro';
 import newProject from '../../../assets/lesson01/new-project.png';
 import editProject from '../../../assets/lesson01/edit-project.png';
+import spyMenu from '../../../assets/lesson01/spy-menu.png';
+import spyWindow from '../../../assets/lesson01/spy-window.png';
+import spyLog from '../../../assets/lesson01/spy-log.png';
 
 <div class="lesson-meta">
 	<span><strong>Part I</strong> Windows without MFC</span>
@@ -373,15 +376,36 @@ The **Spy** tool in the Visual C++ program group shows the messages a window rec
 
 <Steps>
 
-1. Start HELLOW, then start Spy from the program group.
+1. Start HELLOW, then start **Spy** from the program group.
 
-2. Use Spy's menus to select the **Hello, Windows** window as the window to watch, and turn spying on.
+2. In Spy, choose **Window > Window...**. (**All Windows** would show the messages of every window on the screen, which is far too many.)
 
-3. Move the mouse over the window, click, type, and resize the window. Watch the messages scroll by.
+	<Zoomable src={spyMenu} alt="The Spy window with its menus Spy, Window and Options!. The Window menu is open and shows Window..., All Windows and Clear Window." />
+
+3. The **Spy Window** dialog asks you to click over the window to spy upon. Move the mouse over HELLOW's window. The dialog shows what Spy finds there. Choose **OK**.
+
+	<Zoomable src={spyWindow} alt="The Spy Window dialog. Window: 2AA8:Hello, Windows. Class: HelloWClass. Module: HELLOW. Parent: NO PARENT. Rect: (745,575)-(1020,696) 275x121. Style: 14CF0000: WS_OVERLAPPED." caption="Spy found our window: its handle (2AA8), the window class we registered, our module name from the .DEF file, and its position and size on the screen." />
+
+4. Move the mouse over the window, click, type, and resize it. Watch the messages scroll by. **Window > Clear Window** empties the log.
 
 </Steps>
 
-You will see far more messages than our program handles, for example `WM_MOUSEMOVE` for every movement of the mouse and `WM_SETCURSOR` to choose the mouse pointer. They all go to `DefWindowProc`.
+### Reading the log
+
+<Zoomable src={spyLog} alt="The Spy log for HELLOW. Each line shows the window handle 2AA8, a message name such as WM_NCHITTEST, WM_SETCURSOR, WM_NCMOUSEMOVE or WM_MOUSEMOVE, a four-digit wParam and an eight-digit lParam." caption="A few moments of moving the mouse into HELLOW's window from above." />
+
+Each line is one message. The columns are the window handle, the message, `wParam` and `lParam`, all in hexadecimal. Note the sizes: the handle and `wParam` have four hex digits, 16 bits, and `lParam` has eight, 32 bits.
+
+You only moved the mouse, yet three different messages arrive for every movement. They form a small conversation between Windows and the window, all handled by `DefWindowProc`:
+
+| Message | What it asks or tells | Example from the log |
+| --- | --- | --- |
+| `WM_NCHITTEST` | "Which part of you is under the mouse?" `lParam` holds the mouse position in **screen** coordinates. | `023F0342`: y = 0x23F = 575, x = 0x342 = 834. That is the top edge of the window, whose rectangle starts at y = 575. `DefWindowProc` answers with a **hit-test code**, here `HTTOP` (12). |
+| `WM_SETCURSOR` | "Set the mouse pointer." `wParam` is the window under the mouse. The low word of `lParam` is the hit-test code, the high word is the mouse message that caused it. | `0200000C`: hit-test code 0x000C (`HTTOP`), caused by message 0x0200, `WM_MOUSEMOVE`. `DefWindowProc` shows the double-arrow pointer for resizing. |
+| `WM_NCMOUSEMOVE` | "The mouse moved over your **non-client** area": border, caption or menu. `wParam` is the hit-test code. | `000C` on the border, then `0002` (`HTCAPTION`) on the caption bar. |
+| `WM_MOUSEMOVE` | "The mouse moved over your **client** area." `lParam` holds the position in **client** coordinates. | `00070053`: y = 7, x = 0x53 = 83 pixels from the top left corner of the client area. Here the hit-test code in `WM_SETCURSOR` has become 1 (`HTCLIENT`). |
+
+This is how a window can have a sizing border, a caption bar and a client area without any code of yours. `DefWindowProc` decides, with `WM_NCHITTEST`, which part the mouse is over, and everything else follows from that answer.
 
 ## Check your understanding
 
@@ -493,8 +517,7 @@ The file `EXERCISE.CPP` on the disk contains solutions to all three exercises. T
 1. The labels in the **New Project** and **Edit** dialogs, if they differ from the lesson.
 2. The `CFLAGS_D_WEXE`, `LFLAGS_D_WEXE` and `LIBS_D_WEXE` lines of your `HELLOW.MAK`.
 3. What still worked during the five seconds of exercise 2, and what did not.
-4. The menu commands in Spy that you used to watch the window.
-5. Anything that was wrong, unclear, too slow or too fast.
+4. Anything that was wrong, unclear, too slow or too fast.
 </Win31Window>
 
 ## Next
