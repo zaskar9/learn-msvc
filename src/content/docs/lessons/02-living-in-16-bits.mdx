@@ -6,7 +6,6 @@ description: Segments and selectors, near and far pointers, memory models, the d
 import { Steps, Code } from '@astrojs/starlight/components';
 import ModernCpp from '../../../components/ModernCpp.astro';
 import Quiz from '../../../components/Quiz.astro';
-import Win31Window from '../../../components/Win31Window.astro';
 import AddressTranslator from '../../../components/AddressTranslator.astro';
 import DgroupMap from '../../../components/DgroupMap.astro';
 import LocalHeapSim from '../../../components/LocalHeapSim.astro';
@@ -387,6 +386,8 @@ This settles the question from earlier: `malloc` and `new` really allocate from 
 
 	The function pointer shrinks from 4 bytes to 2. Everything else stays the same, because the medium and small models differ only in code pointers. In the options string, `/AM` disappears: the small model is the compiler's default and needs no option.
 
+	The makefile changes in two lines. In `CFLAGS_D_WEXE`, `/AM` is gone, and in `LIBS_D_WEXE`, the C runtime `mlibcew` becomes `slibcew`. Visual Workbench picks the library that matches the model. The Release lines `CFLAGS_R_WEXE` and `LIBS_R_WEXE` still say medium, because **Build Options** at the top of the dialog was set to **Debug Specific**. To change both builds at once, choose **Common to Both**.
+
 	</details>
 
 3. **The wsprintf trap.** Remove the `(LPSTR)` cast in the last `wsprintf` call, rebuild and run. What does the last line show now? Explain it. Hint: count how many bytes `wsprintf` expects for `%s`, and how many the call pushes onto the stack. Then put the cast back.
@@ -407,16 +408,16 @@ This settles the question from earlier: `malloc` and `new` really allocate from 
 
 	</details>
 
-	Then change it to `static char _huge bigArray[70000];` and build again. In a Debug build, the compiler stops with `error C2176: static huge data not supported by '/f'`. The option `/f` selects the **fast compiler**, which Debug builds use to save time, and which does not support everything. Switch the **Build Mode** to **Release** and try again. If it builds, start the program twice. What happens?
+	Then change it to `static char _huge bigArray[70000];` and build again. In a Debug build, the compiler stops with `error C2176: static huge data not supported by '/f'`. The option `/f` selects the **fast compiler**, which Debug builds use to save time, and which does not support everything. Switch the **Build Mode** to **Release** and build again. Then start the program twice. What happens?
+
+	<details>
+	<summary>What you will see</summary>
+
+	The Release build compiles. The huge array needs two segments of its own, so the program now has more than one data segment. Windows starts the first instance normally. When you start the program a second time, no second instance appears. Windows brings the window of the running instance to the front instead.
+
+	</details>
 
 5. **HeapWalker.** Work through the HeapWalker steps above if you have not done so yet. How big is MEMVIEW's data segment, and how does that fit with the stack size of 10240 bytes from the makefile and the `HEAPSIZE` of 1024 bytes from the .DEF file? The section on HeapWalker has the answer.
-
-## Report back
-
-<Win31Window title="Feedback for Lesson 2" gray buttons={false} width="min(36rem, 100%)">
-1. Exercise 2: after **Rebuild All** in the small model, what does the `LIBS_D_WEXE` line in `MEMVIEW.MAK` say? And does the small-model MEMVIEW close without an error?
-2. Exercise 4: does the `_huge` array build in Release mode, and what happens when you start that version twice?
-</Win31Window>
 
 ## Next
 
