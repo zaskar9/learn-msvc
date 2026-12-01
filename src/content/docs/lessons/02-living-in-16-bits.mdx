@@ -11,6 +11,12 @@ import AddressTranslator from '../../../components/AddressTranslator.astro';
 import DgroupMap from '../../../components/DgroupMap.astro';
 import LocalHeapSim from '../../../components/LocalHeapSim.astro';
 import memviewCpp from '../../../../code/lesson02/MEMVIEW.CPP?raw';
+import Zoomable from '../../../components/Zoomable.astro';
+import memview1 from '../../../assets/lesson02/memview-1.png';
+import memview2 from '../../../assets/lesson02/memview-2.png';
+import compilerOptions from '../../../assets/lesson02/compiler-options.png';
+import heapwalker from '../../../assets/lesson02/heapwalker.png';
+import localWalk from '../../../assets/lesson02/local-walk.png';
 
 <div class="lesson-meta">
 	<span><strong>Part I</strong> Windows without MFC</span>
@@ -35,7 +41,7 @@ Lesson 1 used words like `_far`, `/AM` and "data segment" and promised to explai
 
 ### The 8086 and real mode
 
-The 8086 has 16-bit registers, but 20 address lines, enough for 1 MB. To form a 20-bit address it combines two 16-bit values: a **segment** and an **offset**. The processor multiplies the segment by 16 and adds the offset. A segment can therefore start at any multiple of 16 bytes, and one segment reaches at most 64 KB.
+The 8086 has 16-bit registers, but its addresses are 20 bits wide. The processor has 20 address lines, one wire for each bit of an address. 20 bits can address 2<sup>20</sup> bytes, which is 1 MB. A single 16-bit register can only reach 64 KB, so to form a 20-bit address the processor combines two 16-bit values: a **segment** and an **offset**. The processor multiplies the segment by 16 and adds the offset. A block of 16 bytes is called a **paragraph**, so the segment value is simply a number of paragraphs from the start of memory. A segment can therefore start at any paragraph boundary, and one segment reaches at most 64 KB.
 
 The processor has four segment registers. `CS` is used for code, `DS` for data, `SS` for the stack, and `ES` is an extra one for copying between segments. An instruction normally contains only the offset. The segment comes from the register that fits.
 
@@ -43,7 +49,7 @@ This mode is called **real mode**. MS-DOS runs in it, and Windows 3.0 could stil
 
 ### Protected mode
 
-The 80286 introduced **protected mode**. In it, a segment register no longer holds a number of paragraphs. It holds a **selector**, an index into a table of **descriptors**. Each descriptor tells the processor where a segment starts in memory (its **base**), how long it is (its **limit**), and what may be done with it: read, write, execute. The processor looks up the descriptor on every segment register load and checks every access against the limit. An access past the end raises a **general protection fault**.
+The 80286 introduced **protected mode**. In it, a segment register no longer holds a number of paragraphs, as in real mode. It holds a **selector**, an index into a table of **descriptors**. Each descriptor tells the processor where a segment starts in memory (its **base**), how long it is (its **limit**), and what may be done with it: read, write, execute. The processor looks up the descriptor on every segment register load and checks every access against the limit. An access past the end raises a **general protection fault**.
 
 Windows 3.1 always runs in protected mode: in **standard mode** on a 286, and in **386 enhanced mode** on a 386 or better. Real mode support was dropped in 3.1.
 
@@ -174,7 +180,9 @@ The exception is **discardable** memory. A block allocated with `GMEM_DISCARDABL
 
 ### And malloc and new?
 
-In the small and medium models, `malloc` and `new` return near pointers. So they take their memory from the **near heap** inside DGROUP, which shares the 64 KB with everything else. For larger amounts, the C runtime offers `_fmalloc`, which returns far pointers from the global heap.
+In the small and medium models, `malloc` and `new` return near pointers, so their memory must come from DGROUP. It is not a fifth part of DGROUP. The C runtime takes it from the **local heap**, the fourth part, and shares the 64 KB with everything else there. The C runtime documentation calls this its *near heap*, and the function behind `malloc` in these models is `_nmalloc`. Later in this lesson, HeapWalker shows MEMVIEW's `malloc` and `new` blocks right next to its `LocalAlloc` blocks in the local heap.
+
+For larger amounts, the C runtime offers `_fmalloc`, which returns far pointers to memory from the global heap.
 
 <ModernCpp title="Pinning, then and now">
 Handles and lock counts are an early form of what garbage-collected runtimes still do today. A .NET or Java runtime moves objects during garbage collection, and code that needs a raw pointer must **pin** the object first, for example with `fixed` in C# or `GetPrimitiveArrayCritical` in JNI. A locked moveable block in Windows 3.1 is a pinned object.
@@ -226,21 +234,75 @@ Your numbers will differ from anyone else's, but the patterns will not. Look for
 - The global block has a **selector of its own**, and its offset is `0000`. It is a segment by itself.
 - Compare `hInstance` with `DS`. What do you notice?
 
+### An example run
+
+This is MEMVIEW on our test machine.
+
+<Zoomable src={memview1} alt="MEMVIEW's window. Registers CS=1BCF DS=1BC7 SS=1BC7. hInstance 1BC6. Sizes: int 2, long 4, char* 2, char FAR* 4, function pointer 4. Addresses: MainWndProc 1BCF:0166, szGreeting 1BC7:001E, nCounter 1BC7:0462, string literal 1BC7:0149, nLocal 1BC7:2BC6, malloc 1BC7:2FA0, new 1BC7:3078, LocalAlloc fixed 1BC7:2EB0 handle 2EB0, LocalAlloc moveable 1BC7:300E handle 2F1A, GlobalAlloc moveable 1BBF:0000 handle 1BBE. The greeting says: Hello from the data segment." />
+
+The offsets draw a map of DGROUP, from bottom to top:
+
+| Offset | What | Part of DGROUP |
+| --- | --- | --- |
+| `001E` | `szGreeting`, an initialized global | Static data, right after the 16-byte task header |
+| `0149` | The string literal | Static data |
+| `0462` | `nCounter`, an uninitialized global | Static data. Uninitialized variables come after the initialized ones. |
+| `2BC6` | `nLocal`, a local variable | Stack. 10240 bytes of stack fill most of the segment. |
+| `2EB0` to `3078` | The `malloc`, `new` and `LocalAlloc` blocks | Local heap, above the stack |
+
+### Handles and selectors
+
+`hInstance` is `1BC6`, and `DS` is `1BC7`. The same pattern appears in the last line: the global block has the selector `1BBF` and the handle `1BBE`. This is how Windows 3.1 builds the handle of a moveable global block: it takes the block's selector and clears its lowest bit. `GlobalLock` does the reverse. Since `hInstance` is the handle of the instance's data segment, it is `DS` minus 1.
+
+So in protected mode, a global handle is almost a selector, and the selector is itself a kind of handle, resolved by the processor. Two layers of indirection, both there so that memory can move.
+
 ## Looking at memory with HeapWalker
 
-**HeapWalker** from the Visual C++ program group shows every block in the global heap: every code and data segment of every program, every resource, every block from `GlobalAlloc`, and Windows' own data structures. For each block it shows, among other things, its size, its owner and its type.
+**HeapWalker** from the Visual C++ program group shows every block in the global heap: every code and data segment of every program, every resource, every block from `GlobalAlloc`, and Windows' own data structures. For each block it shows, among other things, its address, its handle, its size, its owner and its type.
 
 <Steps>
 
 1. Start MEMVIEW, then HeapWalker.
 
-2. HeapWalker lists the global heap. Its **Sort** menu changes the order. Sort the list so that you can find the blocks whose owner is **MEMVIEW**.
+2. HeapWalker lists the global heap. Use its **Sort** menu to sort the list by owner, then scroll to the blocks whose owner is **MEMVIEW**.
 
 3. Find MEMVIEW's code segment, its data segment, and the 4 KB block it allocated with `GlobalAlloc`. Compare the sizes and the handles with what MEMVIEW shows in its window.
 
-4. HeapWalker can also list the blocks of a **local heap**. Find out how, with MEMVIEW's data segment selected, and look at what is in MEMVIEW's local heap.
+4. Select MEMVIEW's **DGroup** line and choose **Object > LocalWalk**. A second window lists the blocks of MEMVIEW's local heap.
 
 </Steps>
+
+### The global heap
+
+<Zoomable src={heapwalker} alt="HeapWalker's main window with the columns ADDRESS, HANDLE, SIZE, LOCK, FLG, HEAP, OWNER and TYPE. Five lines belong to MEMVIEW: Code 1 with handle 1BCE and 4032 bytes, flag D; DGroup with handle 1BC6 and 13056 bytes, heap Y; Module Database, 192 bytes; Private with handle 1BBE and 4096 bytes; Task, 512 bytes." />
+
+MEMVIEW owns five blocks:
+
+| Type | Handle | Size | What it is |
+| --- | --- | --- | --- |
+| Code 1 | `1BCE` | 4032 | The program's only code segment. The handle is `CS` (`1BCF`) minus 1. The flag `D` marks it as discardable, as the .DEF file asked. |
+| DGroup | `1BC6` | 13056 | The data segment. The handle is `hInstance`. `Y` in the HEAP column means it contains a local heap. |
+| Module Database | | 192 | Windows' record of the module, shared by all instances: its segments, resources and exported functions. |
+| Private | `1BBE` | 4096 | The block from `GlobalAlloc`. |
+| Task | | 512 | Windows' record of this instance, the **task**, with everything Windows needs to switch to it, for example where its stack is and which message queue belongs to it. |
+
+The DGroup is 13056 bytes, or `3300` in hex. That fits the map above: about 1 KB of task header and static data, 10 KB of stack, and a local heap that has grown from the 1024 bytes of `HEAPSIZE` to about 1.6 KB.
+
+### The local heap
+
+<Zoomable src={localWalk} alt="The window MEMVIEW Heap (Local Walk) with the columns OFFSET, HANDLE, SIZE, FLAGS and LCK. Fixed blocks at 2C84 (8 bytes), 2C90 (44), 2CC0 (260), 2DC8 (204), 2E98 (20), 2EB0 (100), 2F18 (132), 2FA0 (104), a moveable block at 300E with handle 2F1A (102 bytes), a fixed block at 3078 (100), and 532 free bytes at 30E0." />
+
+| Offset | Size | Flags | What it is |
+| --- | --- | --- | --- |
+| `2C84` to `2E98` | | Fixed | Blocks allocated during startup, before MEMVIEW's own code ran |
+| `2EB0` | 100 | Fixed | `LocalAlloc(LMEM_FIXED, 100)` |
+| `2F18` | 132 | Fixed | The local heap's **handle table**. The moveable block's handle `2F1A` points into it. |
+| `2FA0` | 104 | Fixed | `malloc(100)` |
+| `300E` | 102 | Moveable | `LocalAlloc(LMEM_MOVEABLE, 100)`, handle `2F1A` |
+| `3078` | 100 | Fixed | `new char[100]` |
+| `30E0` | 532 | Free | Room for the heap to grow before Windows must enlarge DGROUP |
+
+This settles the question from earlier: `malloc` and `new` really allocate from the local heap, as fixed blocks, right among the `LocalAlloc` blocks. The handle table is a block in the same heap, and a moveable block's handle is the address of its entry in that table.
 
 ## Check your understanding
 
@@ -305,23 +367,55 @@ Your numbers will differ from anyone else's, but the patterns will not. Look for
 
 1. **Two instances.** Start MEMVIEW twice and put the windows side by side. Which values are the same in both, and which differ? Explain each with the table "What instances share" from Lesson 1.
 
-2. **The small model.** Find the memory model setting in the project options (start with **Options > Project**). Switch to the small model, choose **Project > Rebuild All**, and run the program. What changes in the output? What changed in the `LIBS_D_WEXE` line of `MEMVIEW.MAK`?
+	<details>
+	<summary>What you will see</summary>
 
-3. **The wsprintf trap.** Remove the `(LPSTR)` cast in the last `wsprintf` call, rebuild and run. What does the last line show now? Explain it. Hint: count how many bytes `wsprintf` expects for `%s`, and how many the call pushes onto the stack. Do not be surprised if the program crashes with an **Application Error** instead. That is also an answer. Then put the cast back.
+	<Zoomable src={memview2} alt="A second MEMVIEW instance. Registers CS=1BCF DS=248F SS=248F. hInstance 248E. All offsets are the same as in the first instance, but the data selector is 248F instead of 1BC7, and the global block has selector 2487 and handle 2486." caption="The second instance. Compare it with the example run above." />
 
-4. **The 64 KB wall.** Add the line `static char bigArray[70000];` near the other globals and build. What does the compiler say? Then change it to `static char _huge bigArray[70000];`, build again, and try to start the program twice. What happens?
+	`CS` and the address of `MainWndProc` are the same in both: the instances share their code. `DS`, `SS` and `hInstance` differ: each instance has its own data segment. All offsets are the same, because both data segments have the same layout. Each instance also has its own global block.
 
-5. **HeapWalker.** Work through the HeapWalker steps above if you have not done so yet. How big is MEMVIEW's data segment, and how does that fit with the stack size of 10240 bytes from the makefile and the `HEAPSIZE` of 1024 bytes from the .DEF file?
+	</details>
+
+2. **The small model.** Open **Options > Project** and choose **Compiler...**. In the dialog **C/C++ Compiler Options**, select the category **Memory Model**.
+
+	<Zoomable src={compilerOptions} alt="The dialog C/C++ Compiler Options. Build Options: Debug Specific. Options String: /nologo /G2 /W3 /Zi /AM /Od /D _DEBUG /FR /GA /Fd MEMVIEW.PDB. Category list with Memory Model selected. Model: Medium. Segment Setup: SS == DS. New Segment Data Size Threshold: empty. Assume extern and Uninitialized Data far: unchecked and grayed out." />
+
+	The **Options String** at the top shows the resulting compiler options, which end up in the makefile. **Segment Setup** says `SS == DS`, the rule from the section on DGROUP. Switch **Model** to **Small**, choose **OK** twice, then **Project > Rebuild All**, and run the program. What changes in the output and in the options string?
+
+	<details>
+	<summary>What you will see</summary>
+
+	The function pointer shrinks from 4 bytes to 2. Everything else stays the same, because the medium and small models differ only in code pointers. In the options string, `/AM` disappears: the small model is the compiler's default and needs no option.
+
+	</details>
+
+3. **The wsprintf trap.** Remove the `(LPSTR)` cast in the last `wsprintf` call, rebuild and run. What does the last line show now? Explain it. Hint: count how many bytes `wsprintf` expects for `%s`, and how many the call pushes onto the stack. Then put the cast back.
+
+	<details>
+	<summary>What you will see</summary>
+
+	In our test, the greeting disappeared: the line ended after *The greeting says:*. Without the cast, the call pushes only the 2-byte offset of `szGreeting`. `wsprintf` reads 4 bytes for `%s`: the offset, and as selector whatever 2 bytes happen to follow on the stack. That made a far pointer to some unrelated memory, which here started with a zero byte, an empty string. With other stack contents the same bug prints garbage, or crashes with an **Application Error**. The compiler cannot warn, because the `...` has no types.
+
+	</details>
+
+4. **The 64 KB wall.** Add the line `static char bigArray[70000];` near the other globals and build. What does the compiler say?
+
+	<details>
+	<summary>What you will see</summary>
+
+	`error C2125: 'bigArray' : allocation exceeds 64K`. A normal array must fit into one segment.
+
+	</details>
+
+	Then change it to `static char _huge bigArray[70000];` and build again. In a Debug build, the compiler stops with `error C2176: static huge data not supported by '/f'`. The option `/f` selects the **fast compiler**, which Debug builds use to save time, and which does not support everything. Switch the **Build Mode** to **Release** and try again. If it builds, start the program twice. What happens?
+
+5. **HeapWalker.** Work through the HeapWalker steps above if you have not done so yet. How big is MEMVIEW's data segment, and how does that fit with the stack size of 10240 bytes from the makefile and the `HEAPSIZE` of 1024 bytes from the .DEF file? The section on HeapWalker has the answer.
 
 ## Report back
 
 <Win31Window title="Feedback for Lesson 2" gray buttons={false} width="min(36rem, 100%)">
-1. A screenshot of MEMVIEW, and one of two instances side by side.
-2. Where the memory model setting is, and what changed with the small model.
-3. What the last line showed without the cast.
-4. The compiler message for the 70000-byte array, and what happened when you started the `_huge` version twice.
-5. Screenshots from HeapWalker: MEMVIEW's blocks, and its local heap if you found how to show it.
-6. Anything that was wrong, unclear, too slow or too fast.
+1. Exercise 2: after **Rebuild All** in the small model, what does the `LIBS_D_WEXE` line in `MEMVIEW.MAK` say? And does the small-model MEMVIEW close without an error?
+2. Exercise 4: does the `_huge` array build in Release mode, and what happens when you start that version twice?
 </Win31Window>
 
 ## Next

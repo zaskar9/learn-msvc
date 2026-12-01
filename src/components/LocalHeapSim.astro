@@ -62,6 +62,7 @@
 		let nextId = 1;
 		let nextSlot = 0;
 		let nextPtr = 1;
+		const blockEls = new Map<number, HTMLButtonElement>();
 
 		const immovable = (b: Block) => !b.moveable || b.locks > 0;
 
@@ -125,22 +126,32 @@
 		const log = (t: string) => (logEl.textContent = t);
 
 		const render = () => {
-			heapEl.replaceChildren(
-				...blocks.map((b) => {
-					const d = document.createElement('button');
+			// Keep one element per block, so that moves are animated.
+			for (const [id, el] of blockEls) {
+				if (!blocks.some((b) => b.id === id)) {
+					el.remove();
+					blockEls.delete(id);
+				}
+			}
+			for (const b of blocks) {
+				let d = blockEls.get(b.id);
+				if (!d) {
+					d = document.createElement('button');
 					d.type = 'button';
-					d.className = `lh-block ${b.moveable ? 'mov' : 'fix'}${b.locks ? ' locked' : ''}${b.id === selected ? ' sel' : ''}`;
-					d.style.left = `${(100 * (b.addr - START)) / (END - START)}%`;
-					d.style.width = `${(100 * b.size) / (END - START)}%`;
-					d.textContent = `${hex(b.handle)}${b.locks ? ' L' : ''}`;
-					d.title = `Handle ${hex(b.handle)} at ${hex(b.addr)}`;
 					d.addEventListener('click', () => {
 						selected = b.id;
 						render();
 					});
-					return d;
-				}),
-			);
+					heapEl.append(d);
+					blockEls.set(b.id, d);
+				}
+				d.className = `lh-block ${b.moveable ? 'mov' : 'fix'}${b.locks ? ' locked' : ''}${b.id === selected ? ' sel' : ''}`;
+				d.style.left = `${(100 * (b.addr - START)) / (END - START)}%`;
+				d.style.width = `${(100 * b.size) / (END - START)}%`;
+				d.textContent = `${hex(b.handle)}${b.locks ? ' L' : ''}`;
+				d.title = `Handle ${hex(b.handle)} at ${hex(b.addr)}`;
+				d.setAttribute('aria-pressed', String(b.id === selected));
+			}
 			blocksEl.replaceChildren(
 				...[...blocks]
 					.sort((a, b) => a.addr - b.addr)
@@ -257,7 +268,7 @@
 		border-radius: 0.25rem;
 		background: repeating-linear-gradient(45deg, transparent 0 6px, var(--sl-color-gray-6) 6px 8px);
 	}
-	.lh-block {
+	.lh-heap :global(.lh-block) {
 		position: absolute;
 		top: 0;
 		bottom: 0;
@@ -271,19 +282,19 @@
 		transition: left 0.3s;
 		overflow: hidden;
 	}
-	.lh-block.mov {
+	.lh-heap :global(.lh-block.mov) {
 		background: color-mix(in srgb, #2f9e44 40%, transparent);
 		border-color: #2f9e44;
 	}
-	.lh-block.fix {
+	.lh-heap :global(.lh-block.fix) {
 		background: color-mix(in srgb, #868e96 45%, transparent);
 		border-color: #868e96;
 	}
-	.lh-block.locked {
+	.lh-heap :global(.lh-block.locked) {
 		border-width: 3px;
 	}
-	.lh-block.sel {
-		outline: 2px solid var(--sl-color-white);
+	.lh-heap :global(.lh-block.sel) {
+		outline: 2px solid var(--sl-color-accent-high);
 		outline-offset: 1px;
 		z-index: 1;
 	}
@@ -329,11 +340,14 @@
 		padding: 0.2rem 0.4rem 0.2rem 0;
 		border-bottom: 1px solid var(--sl-color-hairline);
 	}
-	.lh-table :global(tr.sel) td {
-		background: color-mix(in srgb, var(--sl-color-accent) 25%, transparent);
+	.lh-table :global(tr.sel td) {
+		background: color-mix(in srgb, var(--sl-color-accent) 22%, transparent);
+	}
+	.lh-table :global(tr.sel td:first-child) {
+		box-shadow: inset 3px 0 0 var(--sl-color-accent-high);
 	}
 	.lh-table :global(tbody tr) {
-		cursor: default;
+		cursor: pointer;
 	}
 	.lh-table :global(.st.ok) {
 		color: #69db7c;
