@@ -1,0 +1,11 @@
+; tetris.def : Module definition file for Lesson 3.
+
+NAME         TETRIS
+DESCRIPTION  'Learn Visual C++ 1.0, Lesson 3: Tetris board'
+
+EXETYPE      WINDOWS
+
+CODE         PRELOAD MOVEABLE DISCARDABLE
+DATA         PRELOAD MOVEABLE MULTIPLE
+
+HEAPSIZE     1024

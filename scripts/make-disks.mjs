@@ -1,8 +1,8 @@
 // Builds one 1.44 MB MS-DOS floppy disk image per lesson.
 //
 // Every folder in code/ becomes public/disks/<folder>.img, with the
-// folder name (upper case) as the volume label. Files are stored in the
-// root directory. Text files get MS-DOS line endings (CR LF).
+// folder name (upper case) as the volume label. Subfolders become
+// subdirectories. Text files get MS-DOS line endings (CR LF).
 //
 // The image is a plain FAT12 file system, as written by FORMAT A: /F:1.44
 // under MS-DOS 5.0. It needs no external tools, so it runs the same on
@@ -89,7 +89,8 @@ function shortName(file) {
 	return (m[1].padEnd(8, ' ') + (m[2] ?? '').padEnd(3, ' '));
 }
 
-function makeDisk(name, files, now) {
+// A directory tree: { name, data } for files, { name, children } for directories.
+function makeDisk(name, entries, now) {
 	const img = Buffer.alloc(TOTAL_SECTORS * SECTOR);
 	const label = name.toUpperCase().slice(0, 11);
 	const serial = ((now.getTime() / 1000) >>> 0) ^ 0x19930201;
@@ -98,55 +99,79 @@ function makeDisk(name, files, now) {
 	const fat = Buffer.alloc(SECTORS_PER_FAT * SECTOR);
 	setFat12(fat, 0, 0xff0);
 	setFat12(fat, 1, 0xfff);
-
-	const root = Buffer.alloc(ROOT_SECTORS * SECTOR);
 	const { time, date } = dosDateTime(now);
-	let entry = 0;
-	const writeEntry = (name11, attr, cluster, size) => {
-		if (entry >= ROOT_ENTRIES) throw new Error('too many files for the root directory');
-		const e = root.subarray(entry * 32, entry * 32 + 32);
+
+	let next = 2;
+	const allocate = (bytes) => {
+		const clusters = Math.ceil(bytes / SECTOR);
+		if (clusters === 0) return 0;
+		if (next - 2 + clusters > CLUSTERS) throw new Error(`disk ${name} is full`);
+		const start = next;
+		for (let i = 0; i < clusters; i++) {
+			const c = start + i;
+			setFat12(fat, c, i === clusters - 1 ? 0xfff : c + 1);
+		}
+		next += clusters;
+		return start;
+	};
+	const writeAt = (cluster, buf) => buf.copy(img, (FIRST_DATA + cluster - 2) * SECTOR);
+
+	const dirEntry = (buf, index, name11, attr, cluster, size) => {
+		const e = buf.subarray(index * 32, index * 32 + 32);
 		e.write(name11, 0, 'ascii');
 		e.writeUInt8(attr, 11);
 		e.writeUInt16LE(time, 22);
 		e.writeUInt16LE(date, 24);
 		e.writeUInt16LE(cluster, 26);
 		e.writeUInt32LE(size, 28);
-		entry++;
 	};
 
-	writeEntry(label.padEnd(11, ' '), 0x08, 0, 0); // volume label
-
-	let next = 2;
-	for (const f of files) {
-		const clusters = Math.ceil(f.data.length / SECTOR);
-		if (next - 2 + clusters > CLUSTERS) throw new Error(`disk ${name} is full`);
-		const start = clusters ? next : 0;
-		for (let i = 0; i < clusters; i++) {
-			const c = next + i;
-			setFat12(fat, c, i === clusters - 1 ? 0xfff : c + 1);
+	// Write the entries of one directory into buf, starting at index first.
+	const fillDir = (buf, first, list, selfCluster) => {
+		let i = first;
+		for (const en of list) {
+			if (en.children) {
+				const count = 2 + en.children.length;
+				const dbuf = Buffer.alloc(Math.ceil((count * 32) / SECTOR) * SECTOR);
+				const c = allocate(dbuf.length);
+				dirEntry(dbuf, 0, '.          ', 0x10, c, 0);
+				dirEntry(dbuf, 1, '..         ', 0x10, selfCluster, 0);
+				fillDir(dbuf, 2, en.children, c);
+				writeAt(c, dbuf);
+				dirEntry(buf, i++, shortName(en.name), 0x10, c, 0);
+			} else {
+				const c = allocate(en.data.length);
+				if (c) writeAt(c, en.data);
+				dirEntry(buf, i++, shortName(en.name), 0x20, c, en.data.length);
+			}
 		}
-		f.data.copy(img, (FIRST_DATA + next - 2) * SECTOR);
-		writeEntry(shortName(f.name), 0x20, start, f.data.length);
-		next += clusters;
-	}
+	};
+
+	if (entries.length + 1 > ROOT_ENTRIES) throw new Error('too many files for the root directory');
+	const root = Buffer.alloc(ROOT_SECTORS * SECTOR);
+	dirEntry(root, 0, label.padEnd(11, ' '), 0x08, 0, 0); // volume label
+	fillDir(root, 1, entries, 0);
 
 	for (let i = 0; i < FAT_COUNT; i++) fat.copy(img, (FIRST_FAT + i * SECTORS_PER_FAT) * SECTOR);
 	root.copy(img, FIRST_ROOT * SECTOR);
 	return img;
 }
 
-function readFiles(dir) {
-	return readdirSync(dir)
-		.filter((n) => !n.startsWith('.') && statSync(join(dir, n)).isFile())
-		.sort()
-		.map((n) => {
+function readTree(dir) {
+	const names = readdirSync(dir).filter((n) => !n.startsWith('.')).sort();
+	const dirs = names.filter((n) => statSync(join(dir, n)).isDirectory());
+	const files = names.filter((n) => statSync(join(dir, n)).isFile());
+	return [
+		...files.map((n) => {
 			let data = readFileSync(join(dir, n));
 			if (TEXT_TYPES.has(extname(n).toLowerCase())) {
 				const text = data.toString('latin1').replace(/\r\n/g, '\n').replace(/\n/g, '\r\n');
 				data = Buffer.from(text, 'latin1');
 			}
 			return { name: n, data };
-		});
+		}),
+		...dirs.map((n) => ({ name: n, children: readTree(join(dir, n)) })),
+	];
 }
 
 mkdirSync(OUT, { recursive: true });
@@ -155,7 +180,7 @@ let count = 0;
 for (const disk of readdirSync(SRC).sort()) {
 	const dir = join(SRC, disk);
 	if (!statSync(dir).isDirectory()) continue;
-	const img = makeDisk(disk, readFiles(dir), now);
+	const img = makeDisk(disk, readTree(dir), now);
 	writeFileSync(join(OUT, `${disk}.img`), img);
 	count++;
 }

@@ -10,9 +10,9 @@ import Win31Window from '../../../components/Win31Window.astro';
 import Zoomable from '../../../components/Zoomable.astro';
 import RectPixels from '../../../components/RectPixels.astro';
 import PieceNotation from '../../../components/PieceNotation.astro';
-import tetrisCpp from '../../../../code/lesson03/TETRIS.CPP?raw';
-import tetrisRc from '../../../../code/lesson03/TETRIS.RC?raw';
-import resourceH from '../../../../code/lesson03/RESOURCE.H?raw';
+import tetrisCpp from '../../../../code/lesson03/SOLUTION/TETRIS.CPP?raw';
+import tetrisRc from '../../../../code/lesson03/SOLUTION/TETRIS.RC?raw';
+import resourceH from '../../../../code/lesson03/SOLUTION/RESOURCE.H?raw';
 import origDos from '../../../assets/lesson03/original-dos.png';
 import origTitle from '../../../assets/lesson03/original-title.png';
 import origScore from '../../../assets/lesson03/original-score.png';
@@ -164,7 +164,7 @@ The title and score bitmaps on the lesson disk were converted from the PCX files
 
 ## Resources
 
-The icon, the menu and the two bitmaps are **resources**: data that a program needs but that is not code. They are described in a **resource script** (.RC), compiled by the resource compiler, and bound into the .EXE, as you saw in Lesson 0.
+The icon, the menu and the two bitmaps are **resources**: data that a program needs but that is not code. They are described in a **resource script** (.RC), compiled by the resource compiler, and bound into the .EXE, as you saw in Lesson 0. In step 6 you create the script for our program in App Studio. Written by hand, it would look like this:
 
 <Code code={tetrisRc} lang="c" title="TETRIS.RC" />
 
@@ -196,22 +196,15 @@ case WM_COMMAND:
 
 ### App Studio
 
-You could write every resource script by hand. App Studio is the tool that draws icons, edits menus and dialogs, and writes the script for you. You will use it more and more from Part II on. In this lesson you open the script from the disk and add a menu item (Exercise 3).
+You could write every resource script by hand. App Studio is the tool that draws icons and bitmaps, edits menus and dialogs, and writes the script and the header file for you. In step 6 you use it to create the resources of our program.
 
 ## Fitting the window to the board
 
-The board and the score panel need a client area of exactly 520 × 420 pixels. But `CreateWindow` takes the size of the **whole** window, including border, caption and menu bar. `AdjustWindowRect` computes one from the other:
+The board and the score panel need a client area of exactly 520 × 420 pixels. But `CreateWindow` takes the size of the **whole** window, including border, caption and menu bar. `AdjustWindowRect(&rect, dwStyle, bMenu)` computes one from the other: you pass a rectangle the size of the client area, the window style, and whether the window has a menu, and it enlarges the rectangle to the size of the whole window.
 
-```cpp
-DWORD dwStyle = WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX;
-RECT rect;
-SetRect(&rect, 0, 0, CLIENT_CX, CLIENT_CY);
-AdjustWindowRect(&rect, dwStyle, TRUE);     // TRUE: the window has a menu
-```
+The style `WS_OVERLAPPEDWINDOW` from Lesson 1 is a combination of `WS_OVERLAPPED`, `WS_CAPTION`, `WS_SYSMENU`, `WS_THICKFRAME`, `WS_MINIMIZEBOX` and `WS_MAXIMIZEBOX`. Without `WS_THICKFRAME` and `WS_MAXIMIZEBOX`, the window cannot be resized. A game board does not grow.
 
-The style leaves out `WS_THICKFRAME` and `WS_MAXIMIZEBOX`, so the window cannot be resized. A game board does not grow.
-
-## The program
+## Before you start
 
 ### From BGI to GDI
 
@@ -227,7 +220,7 @@ This table shows the BGI calls of the original and what replaces them:
 | `PutImage(x, y, p^, 0)` | `BitBlt(..., SRCCOPY)` from a memory device context |
 | `ClearDevice` | The class background brush, painted by `DefWindowProc` |
 
-### New functions in this program
+### New functions in this lesson
 
 | Function | What it does |
 | --- | --- |
@@ -249,36 +242,330 @@ This table shows the BGI calls of the original and what replaces them:
 `MoveTo` returns the old position packed into a `DWORD`, two 16-bit coordinates. That no longer fits when coordinates are 32 bits wide, so Win32 replaced it with `MoveToEx`, which returns the old position in a `POINT`. Windows 3.1 already has `MoveToEx`, but programs of the time used `MoveTo`. For the same reason, Win32 moved the menu identifier in `WM_COMMAND` to `LOWORD(wParam)`.
 </ModernCpp>
 
-### Build it
+## Build it step by step
 
-<Steps>
+Now you write the program yourself. You start from a small skeleton and add one piece at a time, building and running after each step. Each step says what to do and what you should see. If you get stuck, open the solution below the step. The `SOLUTION` folder on the disk contains the complete program.
 
-1. Download [lesson03.img](/learn-msvc/disks/lesson03.img) and copy its files to `C:\LEARN\TETRIS3`.
+### Step 1: The skeleton
 
-2. Create a project `C:\LEARN\TETRIS3\TETRIS.MAK`: **Windows application (.EXE)**, without MFC.
+Download [lesson03.img](/learn-msvc/disks/lesson03.img). Copy the files from its `START` folder to `C:\LEARN\TETRIS3`. Create a project `C:\LEARN\TETRIS3\TETRIS.MAK` as in Lesson 1, **Windows application (.EXE)** without MFC, and add `TETRIS.CPP` and `TETRIS.DEF`.
 
-3. Add `TETRIS.CPP`, `TETRIS.DEF` and `TETRIS.RC`. For the .RC file, choose the entry for resource scripts in **List Files of Type**. The other files (`RESOURCE.H`, the icon and the bitmaps) are found through the script, so you do not add them.
+Open `TETRIS.CPP`. It contains the data of the original, the framework from Lesson 1, and `TODO` comments that mark where each of the following steps adds code. Build and run it. You get an empty black window.
 
-4. Build and run.
+### Step 2: The window size
 
-</Steps>
+Make the window as large as the board and the score panel need, and no larger: a client area of `CLIENT_CX` × `CLIENT_CY` pixels, a window that cannot be resized or maximized. You need `SetRect`, `AdjustWindowRect`, and a window style made of the parts of `WS_OVERLAPPEDWINDOW` you want to keep (see "Fitting the window to the board"). The menu does not exist yet, but it will in step 6, so tell `AdjustWindowRect` already that there is one.
 
-This is what the client area should look like. The picture is a rendering of what the program draws, not a screenshot. Only the numbers' font differs.
+**Check:** the window has no maximize button, and its border cannot be dragged.
+
+<details>
+<summary>Solution</summary>
+
+```cpp
+DWORD dwStyle = WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX;
+RECT rect;
+SetRect(&rect, 0, 0, CLIENT_CX, CLIENT_CY);
+AdjustWindowRect(&rect, dwStyle, TRUE);     // TRUE: the window has a menu
+
+HWND hwnd = CreateWindow(szClassName, "Tetris", dwStyle,
+                         CW_USEDEFAULT, CW_USEDEFAULT,
+                         rect.right - rect.left, rect.bottom - rect.top,
+                         NULL, NULL, hInstance, NULL);
+```
+
+</details>
+
+### Step 3: Cells and the board
+
+Write a function `DrawCell(HDC hdc, int col, int row, HBRUSH hbr)` that draws one cell like `ElementZeichnen` in the original: the cell filled with the brush, and a black outline one pixel inside its edge. Then draw every cell of `aszBoard` in `WM_PAINT`.
+
+You need one brush per piece colour. Create the seven brushes in `WM_CREATE` and delete them in `WM_DESTROY`. Keep them in a global array.
+
+Hints:
+
+- `FillRect` fills without selecting anything.
+- For the outline, select the stock `BLACK_PEN` and `NULL_BRUSH`, draw with `Rectangle`, and restore what was selected before.
+- Remember that GDI excludes right and bottom. The outline covers the pixels from 1 to 18 inside a 20-pixel cell.
+- A character `c` from `'1'` to `'7'` in `aszBoard` selects the brush `c - '1'`.
+
+**Check:** the stack of pieces appears at the bottom left. There is no frame yet.
+
+<details>
+<summary>Solution</summary>
+
+```cpp
+static HBRUSH ahbrPiece[7];        // one brush per piece colour
+
+static void DrawCell(HDC hdc, int col, int row, HBRUSH hbr)
+{
+    RECT rc;
+    rc.left   = BOARD_X + col * CELL;
+    rc.top    = BOARD_Y + row * CELL;
+    rc.right  = rc.left + CELL;
+    rc.bottom = rc.top + CELL;
+    FillRect(hdc, &rc, hbr);
+
+    HPEN   hpenOld = (HPEN)SelectObject(hdc, GetStockObject(BLACK_PEN));
+    HBRUSH hbrOld  = (HBRUSH)SelectObject(hdc, GetStockObject(NULL_BRUSH));
+    Rectangle(hdc, rc.left + 1, rc.top + 1, rc.right - 1, rc.bottom - 1);
+    SelectObject(hdc, hbrOld);
+    SelectObject(hdc, hpenOld);
+}
+
+// In WM_CREATE:
+for (int i = 0; i < 7; i++)
+    ahbrPiece[i] = CreateSolidBrush(aPieces[i].rgb);
+
+// In WM_PAINT:
+for (int row = 0; row < ROWS; row++)
+    for (int col = 0; col < COLS; col++)
+    {
+        char c = aszBoard[row][col];
+        if (c != '.')
+            DrawCell(hdc, col, row, ahbrPiece[c - '1']);
+    }
+
+// In WM_DESTROY:
+for (int i = 0; i < 7; i++)
+    DeleteObject(ahbrPiece[i]);
+```
+
+</details>
+
+### Step 4: The falling piece
+
+Write `DrawPiece(HDC hdc, int nPiece, int nRot, int col, int row)`, which decodes one rotation of a piece from its string and draws its four cells with `DrawCell`. Call it in `WM_PAINT` for the falling piece. Use the piece notation explorer above to check your decoding.
+
+**Check:** a light green L floats near the top of the board.
+
+<details>
+<summary>Solution</summary>
+
+```cpp
+static void DrawPiece(HDC hdc, int nPiece, int nRot, int col, int row)
+{
+    const char* psz = aPieces[nPiece].szRot[nRot];
+    for (int i = 0; i < 4; i++)
+    {
+        int dx = psz[2 * i]     - '1';
+        int dy = psz[2 * i + 1] - '1';
+        DrawCell(hdc, col + dx, row + dy, ahbrPiece[nPiece]);
+    }
+}
+
+// In WM_PAINT:
+DrawPiece(hdc, nFallingPiece, nFallingRot, xFalling, yFalling);
+```
+
+</details>
+
+### Step 5: The frame
+
+Write `DrawFrame(HDC hdc)`, which draws the double white frame. This is `TetrisFeld` from the original, with the board's inside starting at (100, 125):
+
+```pascal
+Line(x,y,x,y+300);            { x = 99, y = 125 }
+Line(x-2,y,x-2,y+302);
+Line(x-2,y,x,y);
+Line(x,y+300,x+201,y+300);
+Line(x-2,y+302,x+203,y+302);
+Line(x+201,y+300,x+201,y);
+Line(x+203,y+302,x+203,y);
+Line(x+203,y,x+201,y);
+```
+
+Translate it with the stock `WHITE_PEN`, `MoveTo` and `LineTo`. Express all coordinates relative to `BOARD_X`, `BOARD_Y` and the board's right and bottom edges, not with fixed numbers. Remember that `LineTo` does not draw its end point.
+
+**Check:** the frame encloses the board exactly, with one black pixel between the inner line and the cells, and it is open at the top.
+
+<details>
+<summary>Solution</summary>
+
+```cpp
+static void DrawFrame(HDC hdc)
+{
+    int l = BOARD_X;
+    int t = BOARD_Y;
+    int r = BOARD_X + COLS * CELL;
+    int b = BOARD_Y + ROWS * CELL;
+
+    HPEN hpenOld = (HPEN)SelectObject(hdc, GetStockObject(WHITE_PEN));
+
+    MoveTo(hdc, l - 1, t);              // inner line
+    LineTo(hdc, l - 1, b);
+    LineTo(hdc, r + 1, b);
+    LineTo(hdc, r + 1, t - 1);
+
+    MoveTo(hdc, l - 3, t);              // outer line
+    LineTo(hdc, l - 3, b + 2);
+    LineTo(hdc, r + 3, b + 2);
+    LineTo(hdc, r + 3, t - 1);
+
+    MoveTo(hdc, l - 3, t);              // the two short caps at the top
+    LineTo(hdc, l, t);
+    MoveTo(hdc, r + 1, t);
+    LineTo(hdc, r + 4, t);
+
+    SelectObject(hdc, hpenOld);
+}
+```
+
+</details>
+
+### Step 6: Resources in App Studio
+
+Create the program's resources in App Studio and use them:
+
+1. Start App Studio and create a new resource script.
+2. Bring in the existing files: `TETRIS.ICO` as an icon with the identifier `IDI_TETRIS`, `TITLE.BMP` as a bitmap `IDB_TITLE`, and `SCORE.BMP` as a bitmap `IDB_SCORE`.
+3. Create a menu `IDR_MAINMENU` with two popups. **&Game** contains **&New Game** (`IDM_NEWGAME`, grayed), a separator, and **E&xit** (`IDM_EXIT`). **&Help** contains **&About Tetris...** (`IDM_ABOUT`).
+4. Save the script as `C:\LEARN\TETRIS3\TETRIS.RC`. App Studio also writes a header with the identifiers. Note its name.
+5. Add `TETRIS.RC` to the project, and include the header in `TETRIS.CPP`.
+6. Use the icon and the menu in the window class, with `LoadIcon` and `MAKEINTRESOURCE`.
+7. Handle `WM_COMMAND`: **Exit** sends `WM_CLOSE` to the window, and **About Tetris...** shows a message box.
+
+App Studio's menus and dialogs are not described in this lesson yet. Explore them, and see "Report back".
+
+**Check:** the window has a menu, **About Tetris...** shows your message box, **Exit** ends the program, and the minimized window shows the icon of the original.
+
+<details>
+<summary>Solution</summary>
+
+The resource script and the header for comparison are shown in the section "Resources" above. Yours, written by App Studio, will contain more, and possibly other numbers. That is fine as long as the names match.
+
+```cpp
+#include "resource.h"
+
+// In WinMain:
+wc.hIcon        = LoadIcon(hInstance, MAKEINTRESOURCE(IDI_TETRIS));
+wc.lpszMenuName = MAKEINTRESOURCE(IDR_MAINMENU);
+
+// In MainWndProc:
+case WM_COMMAND:
+    switch (wParam)
+    {
+    case IDM_EXIT:
+        SendMessage(hwnd, WM_CLOSE, 0, 0);
+        return 0;
+
+    case IDM_ABOUT:
+        MessageBox(hwnd,
+                   "Tetris for Windows\n\n"
+                   "Based on Professional Tetris for MS-DOS,\n"
+                   "Copyright 1993 by Michael Grossniklaus, Basel",
+                   "About Tetris", MB_OK | MB_ICONINFORMATION);
+        return 0;
+    }
+    break;
+```
+
+</details>
+
+### Step 7: The bitmaps
+
+Load the two bitmaps in `WM_CREATE` and delete them in `WM_DESTROY`. Write `DrawBitmap(HDC hdc, HBITMAP hbm, int x, int y)`, which copies a bitmap to the window at its own size, as described in the section "Bitmaps". `GetObject` tells you the size of a bitmap: it fills a `BITMAP` structure, whose fields `bmWidth` and `bmHeight` you need. Draw the title centred at the top, 10 pixels from the edge, and the score panel at `SCORE_X`, `SCORE_Y`.
+
+**Check:** the red title and the yellow panel appear.
+
+<details>
+<summary>Solution</summary>
+
+```cpp
+static HBITMAP hbmTitle;
+static HBITMAP hbmScore;
+
+static void DrawBitmap(HDC hdc, HBITMAP hbm, int x, int y)
+{
+    BITMAP bm;
+    GetObject(hbm, sizeof(bm), &bm);
+
+    HDC hdcMem = CreateCompatibleDC(hdc);
+    HBITMAP hbmOld = (HBITMAP)SelectObject(hdcMem, hbm);
+    BitBlt(hdc, x, y, bm.bmWidth, bm.bmHeight, hdcMem, 0, 0, SRCCOPY);
+    SelectObject(hdcMem, hbmOld);
+    DeleteDC(hdcMem);
+}
+
+// In WM_CREATE:
+hbmTitle = LoadBitmap(ghInstance, MAKEINTRESOURCE(IDB_TITLE));
+hbmScore = LoadBitmap(ghInstance, MAKEINTRESOURCE(IDB_SCORE));
+
+// In WM_PAINT:
+DrawBitmap(hdc, hbmTitle, (CLIENT_CX - 360) / 2, 10);
+DrawBitmap(hdc, hbmScore, SCORE_X, SCORE_Y);
+
+// In WM_DESTROY:
+DeleteObject(hbmTitle);
+DeleteObject(hbmScore);
+```
+
+</details>
+
+### Step 8: The numbers
+
+Write `DrawScore(HDC hdc, int nLines, int nPoints, int nLevel)`, which writes the three numbers into the right half of the yellow boxes, right-aligned, in black, without a white background behind them. Create the font in `WM_CREATE`: Arial, 28 pixels high, normal weight. Delete it in `WM_DESTROY`. The boxes are 50 pixels apart. A right edge 8 pixels inside the panel and a top 8 pixels below each box's top looks right. Draw 0 lines, 0 points and level 1.
+
+**Check:** the window looks like the picture below.
+
+<details>
+<summary>Solution</summary>
+
+```cpp
+static HFONT hfontScore;
+
+static void DrawScore(HDC hdc, int nLines, int nPoints, int nLevel)
+{
+    HFONT hfontOld = (HFONT)SelectObject(hdc, hfontScore);
+    SetTextColor(hdc, RGB(0, 0, 0));
+    SetBkMode(hdc, TRANSPARENT);
+    SetTextAlign(hdc, TA_RIGHT | TA_TOP);
+
+    char sz[16];
+    int  an[3];
+    an[0] = nLines;
+    an[1] = nPoints;
+    an[2] = nLevel;
+    for (int i = 0; i < 3; i++)
+    {
+        wsprintf(sz, "%d", an[i]);
+        TextOut(hdc, SCORE_X + 192, SCORE_Y + 8 + 50 * i, sz, lstrlen(sz));
+    }
+
+    SelectObject(hdc, hfontOld);
+}
+
+// In WM_CREATE:
+hfontScore = CreateFont(-28, 0, 0, 0, FW_NORMAL,
+                        FALSE, FALSE, FALSE, ANSI_CHARSET,
+                        OUT_TT_PRECIS, CLIP_DEFAULT_PRECIS,
+                        PROOF_QUALITY, VARIABLE_PITCH | FF_SWISS,
+                        "Arial");
+
+// In WM_PAINT, after drawing the score bitmap:
+DrawScore(hdc, 0, 0, 1);
+
+// In WM_DESTROY:
+DeleteObject(hfontScore);
+```
+
+In the complete solution, `DrawScore` also draws the score bitmap itself, so the panel and its numbers are always drawn together.
+
+</details>
+
+### The result
+
+This is what the client area should look like. The picture is a rendering of what the solution draws, not a screenshot.
 
 <Zoomable src={preview} alt="A black window area with the red TETRIS title at the top, a board with a double white frame on the left containing a stack of coloured pieces at the bottom and a falling L piece in light green, and on the right the yellow score panel with Lines 0, Points 0 and Level 1." />
 
-Choose **Help > About Tetris...**, and minimize the window to see the icon.
+Compare your program with the complete solution. Where did you decide differently, and why?
 
-### The code
+<details>
+<summary>The complete solution</summary>
 
-<Code code={tetrisCpp} lang="cpp" title="TETRIS.CPP" />
+<Code code={tetrisCpp} lang="cpp" title="SOLUTION\TETRIS.CPP" />
 
-A few things to note:
-
-- **The data comes first.** `aPieces` holds the pieces in the original notation, with the colour mapped as in the table above. `aszBoard` is the position to draw, one character per cell. `WM_PAINT` draws everything from this data.
-- **Objects live as long as the window.** The brushes, the font and the bitmaps are created in `WM_CREATE` and deleted in `WM_DESTROY`. Creating them in every `WM_PAINT` would work too, but would be slower. Exercise 4 shows what happens if the deleting is forgotten.
-- **Every helper restores what it selects.** `DrawCell`, `DrawFrame`, `DrawBitmap` and `DrawScore` each put back the pen, brush, font or bitmap they replaced.
-- **`DrawCell` follows the original.** `FillRect` paints the cell, and a black `Rectangle` with `NULL_BRUSH`, one pixel smaller on each side, draws the outline. Compare it with `ElementZeichnen` in `TETRDRAW.INC`.
+</details>
 
 ## Check your understanding
 
@@ -335,19 +622,19 @@ A few things to note:
 
 2. **Dithering.** Change the colour of the I piece to the BGI's original red, `RGB(170, 0, 0)`, rebuild and look closely, if necessary with **ZoomIn** from the program group. Then do the same for the text colour of the score. What is the difference, and why?
 
-3. **A menu item in App Studio.** Open `TETRIS.RC` in App Studio. Add an item **How to &Play...** to the **Help** menu, with the identifier `IDM_HOWTOPLAY`. Save, rebuild, and handle it in `WM_COMMAND` with a message box that lists the keys of the original: the arrow keys to move, the space bar to rotate, and <kbd>S</kbd> to switch the music on and off. Then look at `TETRIS.RC` and `RESOURCE.H` in the editor. What did App Studio change?
+3. **One more menu item.** Open your `TETRIS.RC` in App Studio again. Add an item **How to &Play...** to the **Help** menu, with the identifier `IDM_HOWTOPLAY`. Save, rebuild, and handle it in `WM_COMMAND` with a message box that lists the keys of the original: the arrow keys to move, the space bar to rotate, and <kbd>S</kbd> to switch the music on and off. Then look at the resource script and the header in the editor. What did App Studio change?
 
 4. **A GDI leak.** Temporarily make the window resizable by adding `WS_THICKFRAME` to its style, and the class style `CS_HREDRAW | CS_VREDRAW`. In `DrawCell`, create a new brush with `CreateSolidBrush` for every cell and do not delete it. Before you start the program, note the **System Resources** in Program Manager's **Help > About Program Manager**. Resize the window a few dozen times, then check again. Close the program. Do the resources come back? Then undo all changes and restart Windows.
 
 ## Report back
 
 <Win31Window title="Feedback for Lesson 3" gray buttons={false} width="min(36rem, 100%)">
-1. A screenshot of the program's window, and one of the About box.
-2. The colour depth of your Windows display driver. **Windows Setup** in the Main group shows the display driver.
-3. Exercise 2: screenshots of the dithered I piece and of the red score text, both enlarged with ZoomIn.
-4. Exercise 3: screenshots of App Studio, in particular the menu editor, and what it changed in the two files.
+1. A screenshot of your program's window, and one of the About box.
+2. Step 6: how you created the resource script, brought in the icon and bitmaps, and built the menu in App Studio, with screenshots of the important windows and dialogs. And what App Studio wrote into `TETRIS.RC` and the header.
+3. The colour depth of your Windows display driver. **Windows Setup** in the Main group shows the display driver.
+4. Exercise 2: screenshots of the dithered I piece and of the red score text, both enlarged with ZoomIn.
 5. Exercise 4: the System Resources before and after, and after closing the program.
-6. Anything that was wrong, unclear, too slow or too fast.
+6. Anything that was wrong, unclear, too slow or too fast. In particular: was the size of the steps right?
 </Win31Window>
 
 ## Next
