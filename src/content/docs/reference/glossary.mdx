@@ -11,15 +11,25 @@ This glossary grows with the course. Each entry gives the lesson where the term 
 
 **AppWizard.** The tool that generates the skeleton of a new MFC application. (Lesson 5)
 
+**BGI.** The Borland Graphics Interface, the graphics library of Turbo Pascal and Turbo C under MS-DOS. The 1993 Tetris original uses it. (Lesson 3)
+
+**BitBlt.** "Bit block transfer": the GDI function that copies a rectangle of pixels from one device context to another. (Lesson 3)
+
 **ClassWizard.** The tool that adds classes, message handlers and member variables to an MFC application and maintains its message maps. (Lesson 6)
 
 **CodeView.** Microsoft's standalone debugger. The Professional Edition includes a version for Windows. (Lesson 13)
 
+**Device context.** A handle (`HDC`) that connects GDI calls to a device, such as a window, a printer or a bitmap, and holds the current pen, brush, font and other drawing attributes. (Lesson 3)
+
 **DGROUP.** The default data segment of a program. It holds a task header, the static data, the stack and the local heap, and is limited to 64 KB. (Lesson 2)
+
+**Dithering.** Showing a colour that the display cannot show as a pattern of colours that it can. Windows dithers brushes on 16-colour displays. (Lesson 3)
 
 **DOS extender.** A program that lets a DOS program run in protected mode and use more than 640 KB of memory. The Visual C++ command-line tools run under one. (Lesson 0)
 
 **Far pointer.** A 32-bit pointer made of a selector and an offset. It can point into any segment. (Lesson 2)
+
+**GDI object.** A pen, brush, font, bitmap, palette or region. Stock objects are predefined; all others must be deleted with `DeleteObject`. (Lesson 3)
 
 **GDI.** The Graphics Device Interface, the part of Windows that draws on screens and printers. (Lesson 3)
 
@@ -37,6 +47,8 @@ This glossary grows with the course. Each entry gives the lesson where the term 
 
 **Local heap.** The heap inside a program's data segment, used by `LocalAlloc` and, in the small and medium models, by `malloc` and `new`. (Lesson 2)
 
+**Memory device context.** A device context for a bitmap in memory, made with `CreateCompatibleDC`. Used to copy bitmaps to the screen. (Lesson 3)
+
 **Memory model.** The compiler setting that decides whether code and data pointers are near or far by default: small, medium, compact, large or huge. (Lesson 2)
 
 **MFC.** The Microsoft Foundation Class Library, a C++ framework over the Windows API. Visual C++ 1.0 ships version 2.0. (Lesson 4)
@@ -53,14 +65,22 @@ This glossary grows with the course. Each entry gives the lesson where the term 
 
 **Real mode.** The mode of the 8086, used by MS-DOS, in which an address is simply segment times 16 plus offset. (Lesson 2)
 
-**Resource.** Data such as menus, dialogs, icons and strings, described in an .RC file and stored in the executable. (Lesson 3)
+**Resource script.** A text file (.RC) that describes a program's resources. The resource compiler turns it into a .RES file. (Lesson 3)
+
+**Resource.** Data such as menus, dialogs, icons, bitmaps and strings, described in an .RC file and stored in the executable. (Lesson 3)
 
 **Segment.** A block of memory of up to 64 KB, addressed through a segment register. (Lesson 2)
 
 **Selector.** In protected mode, the value in a segment register: an index into a table of descriptors that hold the segment's base, limit and access rights. (Lesson 2)
 
+**Stock object.** A GDI object predefined by Windows, obtained with `GetStockObject`. Never deleted. (Lesson 3)
+
 **Stub.** The small MS-DOS program at the start of every Windows executable. It prints a message if you run the program outside Windows. (Lesson 0, Lesson 1)
+
+**TrueType.** The scalable font technology introduced with Windows 3.1. (Lesson 3)
 
 **USER.** The part of Windows that manages windows, menus, the keyboard and the mouse. (Lesson 0)
 
 **Visual Workbench.** The integrated development environment of Visual C++ 1.0. (Lesson 0)
+
+**WM_COMMAND.** The message a window receives when the user chooses a menu item. On Win16, `wParam` holds the item's identifier. (Lesson 3)

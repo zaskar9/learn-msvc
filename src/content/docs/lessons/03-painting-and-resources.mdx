@@ -1,0 +1,349 @@
+---
+title: '3. Painting and resources'
+description: Device contexts, coordinates, pens, brushes, colours, fonts and bitmaps with GDI, and the first resources made in App Studio. A static Tetris board from the 1993 MS-DOS original.
+---
+
+import { Steps, Code } from '@astrojs/starlight/components';
+import ModernCpp from '../../../components/ModernCpp.astro';
+import Quiz from '../../../components/Quiz.astro';
+import Win31Window from '../../../components/Win31Window.astro';
+import Zoomable from '../../../components/Zoomable.astro';
+import RectPixels from '../../../components/RectPixels.astro';
+import PieceNotation from '../../../components/PieceNotation.astro';
+import tetrisCpp from '../../../../code/lesson03/TETRIS.CPP?raw';
+import tetrisRc from '../../../../code/lesson03/TETRIS.RC?raw';
+import resourceH from '../../../../code/lesson03/RESOURCE.H?raw';
+import origTitle from '../../../assets/lesson03/original-title.png';
+import origScore from '../../../assets/lesson03/original-score.png';
+import origIcon from '../../../assets/lesson03/original-icon.png';
+import preview from '../../../assets/lesson03/preview.png';
+
+<div class="lesson-meta">
+	<span><strong>Part I</strong> Windows without MFC</span>
+	<span><strong>Time</strong> about 2 to 3 hours</span>
+	<span><strong>Disk</strong> <a href="/learn-msvc/disks/lesson03.img" download>lesson03.img</a></span>
+</div>
+
+## Goals
+
+After this lesson you will be able to:
+
+- explain what a device context is and how to get one,
+- draw lines, rectangles and text with pens, brushes and fonts, and clean up after yourself,
+- avoid the off-by-one traps of GDI coordinates,
+- choose colours that look right on a 16-colour display,
+- copy a bitmap to the screen,
+- describe a program's icon, menu and bitmaps in a resource script, and use them from code,
+- react to menu commands.
+
+From this lesson on, we work toward the course project: a Windows version of a Tetris game written in Turbo Pascal 6.0 for MS-DOS in 1993. At the end of this lesson, its playing field appears in a window. Nothing moves yet. That comes in Part II.
+
+## The 1993 original
+
+The MS-DOS version, *Professional Tetris*, uses Turbo Pascal's graphics library, the **BGI** (Borland Graphics Interface), on a 640 × 480 VGA screen with 16 colours. Three of its pictures were drawn in a paint program and saved as PCX files:
+
+<Zoomable src={origTitle} alt="The title TETRIS in light red serif letters on black, with a mirrored R." caption="TETRIS.PCX, the title. The R is mirrored on purpose." />
+
+<Zoomable src={origScore} alt="A yellow panel with three framed boxes labelled Lines, Points and Level." caption="SCORE.PCX, the score panel. The program writes the numbers into the right half of each box." />
+
+And there is an icon in Windows format, which now becomes the icon of the Windows version:
+
+<Zoomable src={origIcon} alt="A 32 by 32 pixel icon: a small Tetris board with coloured pieces and the word TETRIS written vertically in yellow on red." caption="TETRIS.ICO, shown four times enlarged." zoom={2} />
+
+From the Pascal source we take the playing field:
+
+- The board is **10 cells wide and 15 high**. Each cell is **20 × 20 pixels**.
+- A **double white line** frames it on the left, the right and the bottom. The top is open.
+- Each cell is a filled square with a **black outline one pixel inside** its edge.
+- There are seven pieces, each with a colour and a number of points.
+
+The pieces are stored in a notation of their own. Each of the four rotations is a string of eight digits: four pairs of x and y coordinates in a 4 × 4 box, from 1 to 4. For example `T[1] := '11122213'` means cells at (1,1), (1,2), (2,2) and (1,3). Click through the pieces and rotations:
+
+<PieceNotation />
+
+We keep this notation in the C++ version for now. It is a good example of porting faithfully first, and improving later. In Lesson 5 we revisit it.
+
+### Drawing on demand
+
+The biggest change is not a function name. The MS-DOS program owns the screen. It draws a piece when the piece moves, erases it by drawing it again in black, and when a line is complete, it copies the screen contents above it one row down with `GetImage` and `PutImage`. The screen itself is part of the game's memory.
+
+A Windows program does not own the screen. Other windows may cover it, the user may minimize it, and Windows may ask it at any time to draw itself again with `WM_PAINT`. So a Windows program must be able to redraw its whole window **from its data alone**. The board must live in an array, not on the screen. In this lesson that array holds a fixed position. In Part II it changes as the game runs.
+
+## Device contexts
+
+Every GDI drawing function takes a **device context** as its first argument, a handle of type `HDC`. A device context connects your drawing calls to a device: a window on the screen, a printer, or a bitmap in memory. It also holds the current drawing **attributes**, so that you do not have to pass them with every call:
+
+| Attribute | Default | Set with |
+| --- | --- | --- |
+| Pen, for lines and outlines | Black, 1 pixel | `SelectObject` |
+| Brush, for filling | White | `SelectObject` |
+| Font | System font | `SelectObject` |
+| Text colour | Black | `SetTextColor` |
+| Background colour and mode | White, opaque | `SetBkColor`, `SetBkMode` |
+| Text alignment | Top left | `SetTextAlign` |
+| Mapping mode | `MM_TEXT`: 1 unit = 1 pixel, y grows downward | `SetMapMode` |
+
+There are two ways to get a device context for your window:
+
+- **In `WM_PAINT`**, always use `BeginPaint` and `EndPaint`. `BeginPaint` also marks the window as valid again, so Windows stops sending `WM_PAINT`.
+- **Anywhere else**, use `GetDC` and `ReleaseDC`. A game might use them to draw immediately when a piece moves, instead of waiting for the next `WM_PAINT`. We will look at that choice in Part II.
+
+Windows 3.1 keeps only **five** device contexts for all windows of all programs. So a device context is something you borrow briefly and give back in the same message, never something you keep.
+
+## Coordinates and rectangles
+
+In the default mapping mode, coordinates are pixels, counted from the top left corner of the window's **client area**, the part inside the border, caption and menu.
+
+The one trap that catches every BGI programmer: GDI rectangles **exclude** their right and bottom edges. The BGI includes them. `Bar(0, 0, 19, 19)` fills a 20 × 20 square in Turbo Pascal. In GDI, the same square is `left = 0, top = 0, right = 20, bottom = 20`. The advantage of the GDI way is that width and height are simply `right - left` and `bottom - top`. Try both:
+
+<RectPixels />
+
+The same rule applies to lines: `LineTo` draws up to its end point, but **not** the end point itself. You will see the `+ 1` that this rule requires in the code that draws the frame.
+
+## Pens, brushes and other GDI objects
+
+Pens, brushes, fonts and bitmaps are **GDI objects**. There are two kinds:
+
+- **Stock objects** are predefined by Windows: `BLACK_PEN`, `WHITE_PEN`, `NULL_PEN`, `BLACK_BRUSH`, `WHITE_BRUSH`, `NULL_BRUSH` (which fills nothing), `SYSTEM_FONT` and a few more. You get them with `GetStockObject`. They always exist and are never deleted.
+- **Your own objects** are made with functions such as `CreatePen`, `CreateSolidBrush`, `CreateFont` and `LoadBitmap`. They live in GDI's local heap, which, as you saw in Lesson 2, shares 64 KB among all programs.
+
+To use an object, you **select** it into the device context. `SelectObject` returns the object that was selected before, and you put that one back when you are done. Three rules follow:
+
+1. **Restore** the old object before you release the device context.
+2. **Delete** every object you created, with `DeleteObject`, when you no longer need it.
+3. **Never delete** an object while it is selected into a device context, and never delete a stock object.
+
+A program that forgets rule 2 **leaks** GDI memory. It is not freed when the program ends. Every leaked brush lowers the **System Resources** percentage in Program Manager's About dialog until Windows is restarted. Exercise 4 lets you watch this happen.
+
+<ModernCpp>
+This is a textbook case for RAII: acquire in the constructor, release in the destructor. In 1993 you do it by hand. MFC offers classes such as `CPen`, `CBrush` and `CFont` whose destructors call `DeleteObject`, and in Lesson 7 you will see what they do and do not solve. The rule "never delete what is still selected" remains your job even then.
+</ModernCpp>
+
+## Colours
+
+Colours are given as `COLORREF` values, made with the macro `RGB(r, g, b)`, each part from 0 to 255.
+
+Most PCs of 1993 ran Windows with a **16-colour** display driver. Such a display can show exactly sixteen colours: black, white, light grey (192), dark grey (128), and the full (255) and half (128) intensities of red, green, blue, yellow, cyan and magenta. When you ask for a colour that is not among them, Windows does one of two things:
+
+- **Pens and text** get the **nearest** of the sixteen colours.
+- **Brushes** get a **dithered** pattern: a checkerboard of two or more colours that looks like the requested colour from a distance. Up close, it looks noisy.
+
+The BGI's 16 colours were not the same as Windows' sixteen. The BGI's red, for example, is `RGB(170, 0, 0)`, and its light green is `RGB(85, 255, 85)`. Used as they are, they would turn into dithered patterns. So we map each BGI colour to the nearest pure Windows colour:
+
+| Piece | Original BGI colour | Windows colour |
+| --- | --- | --- |
+| O | `LightGray` | `RGB(192, 192, 192)` |
+| S | `Cyan` | `RGB(0, 128, 128)` |
+| Z | `Blue` | `RGB(0, 0, 128)` |
+| I | `Red` | `RGB(128, 0, 0)` |
+| T | `DarkGray` | `RGB(128, 128, 128)` |
+| L | `LightGreen` | `RGB(0, 255, 0)` |
+| J | `Green` | `RGB(0, 128, 0)` |
+
+On a display driver with 256 colours, the difference disappears, but a program of the time could not count on that.
+
+## Text and fonts
+
+`TextOut(hdc, x, y, lpsz, len)` writes a string at a position. Where the text appears relative to `(x, y)` depends on the **text alignment**: with `TA_RIGHT | TA_TOP`, the point is the top right corner of the text, which right-aligns numbers in a column, like `SetTextJustify` in the BGI.
+
+By default, text has an opaque white background. `SetBkMode(hdc, TRANSPARENT)` lets whatever is behind it show through. `SetTextColor` sets the colour of the letters.
+
+Fonts are made with `CreateFont`, which has fourteen parameters. Most can stay at their defaults. The ones that matter here are the height (negative means "character height in pixels"), the weight (`FW_BOLD`), the output precision (`OUT_TT_PRECIS` prefers a TrueType font), and the face name. **TrueType** was new in Windows 3.1. Before, fonts were bitmaps in a few fixed sizes, and scaled versions looked jagged. *Times New Roman* is the TrueType font closest to the BGI's *Triplex* font in the original.
+
+## Bitmaps
+
+A **bitmap** is a picture stored pixel by pixel. To copy one to the screen, you need a second device context, a **memory device context**, made with `CreateCompatibleDC`. You select the bitmap into it, and then `BitBlt` ("bit block transfer") copies a rectangle of pixels from the memory device context to the window. `SRCCOPY` means "copy as is". Other raster operations combine source and destination, for example with XOR. Lesson 7 uses them.
+
+The title and score bitmaps on the lesson disk were converted from the PCX files of the original. In 1993 you would have done that with **Paintbrush** from Windows' Accessories group, which can open PCX files and save them as BMP.
+
+## Resources
+
+The icon, the menu and the two bitmaps are **resources**: data that a program needs but that is not code. They are described in a **resource script** (.RC), compiled by the resource compiler, and bound into the .EXE, as you saw in Lesson 0.
+
+<Code code={tetrisRc} lang="c" title="TETRIS.RC" />
+
+Each resource has an **identifier**, a number, and a **type**: `ICON`, `BITMAP`, `MENU`, and others you will meet later, such as `DIALOG`, `STRINGTABLE` and `ACCELERATORS`. The numbers are defined in a header file, so that both the resource script and the C++ code can use the same names:
+
+<Code code={resourceH} lang="c" title="RESOURCE.H" />
+
+Functions such as `LoadIcon` and `LoadBitmap` take the name of a resource as a string. To pass a number instead, you wrap it in `MAKEINTRESOURCE`. The menu is attached to the window class: `lpszMenuName = MAKEINTRESOURCE(IDR_MAINMENU)`.
+
+### Menus and WM_COMMAND
+
+In the menu script, an ampersand marks the underlined letter that selects the item with the keyboard, for example **&Game** for <kbd>Alt</kbd>+<kbd>G</kbd>. `GRAYED` disables an item. **New Game** stays gray until the game can actually start, in Part II.
+
+When the user chooses a menu item, Windows posts `WM_COMMAND` to the window. On Win16, `wParam` is the identifier of the item. The program compares it with the identifiers from `RESOURCE.H`:
+
+```cpp
+case WM_COMMAND:
+    switch (wParam)
+    {
+    case IDM_EXIT:
+        SendMessage(hwnd, WM_CLOSE, 0, 0);
+        return 0;
+    // ...
+    }
+    break;
+```
+
+**Exit** sends `WM_CLOSE`, the same message as Alt+F4, so the program ends the same way as in Lesson 1.
+
+### App Studio
+
+You could write every resource script by hand. App Studio is the tool that draws icons, edits menus and dialogs, and writes the script for you. You will use it more and more from Part II on. In this lesson you open the script from the disk and add a menu item (Exercise 3).
+
+## Fitting the window to the board
+
+The board and the score panel need a client area of exactly 520 × 420 pixels. But `CreateWindow` takes the size of the **whole** window, including border, caption and menu bar. `AdjustWindowRect` computes one from the other:
+
+```cpp
+DWORD dwStyle = WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX;
+RECT rect;
+SetRect(&rect, 0, 0, CLIENT_CX, CLIENT_CY);
+AdjustWindowRect(&rect, dwStyle, TRUE);     // TRUE: the window has a menu
+```
+
+The style leaves out `WS_THICKFRAME` and `WS_MAXIMIZEBOX`, so the window cannot be resized. A game board does not grow.
+
+## The program
+
+### From BGI to GDI
+
+This table shows the BGI calls of the original and what replaces them:
+
+| Turbo Pascal BGI | Windows GDI |
+| --- | --- |
+| `InitGraph` | Nothing. Windows is always in graphics mode. |
+| `SetFillStyle(SolidFill, c)` + `Bar(l, t, r, b)` | `FillRect(hdc, &rc, hbr)` with a brush, and `r + 1`, `b + 1` |
+| `SetColor(c)` + `Rectangle(l, t, r, b)` | Select a pen and `NULL_BRUSH`, then `Rectangle(hdc, l, t, r + 1, b + 1)` |
+| `Line(x1, y1, x2, y2)` | `MoveTo(hdc, x1, y1)` + `LineTo(hdc, x2, y2)`, one pixel longer |
+| `SetTextStyle` + `SetTextJustify` + `OutTextXY` | `CreateFont` + `SetTextAlign` + `TextOut` |
+| `PutImage(x, y, p^, 0)` | `BitBlt(..., SRCCOPY)` from a memory device context |
+| `ClearDevice` | The class background brush, painted by `DefWindowProc` |
+
+### New functions in this program
+
+| Function | What it does |
+| --- | --- |
+| `FillRect(hdc, &rc, hbr)` | Fills a rectangle with a brush. Needs no selected objects. |
+| `Rectangle(hdc, l, t, r, b)` | Draws a rectangle with the current pen and fills it with the current brush. |
+| `MoveTo(hdc, x, y)`, `LineTo(hdc, x, y)` | Set the current position, and draw a line from it. |
+| `SetRect(&rc, l, t, r, b)` | Fills a `RECT` in one call. |
+| `CreateSolidBrush(rgb)` | Creates a brush of one colour. |
+| `CreateFont(...)` | Creates a font. |
+| `SetTextColor`, `SetBkMode`, `SetTextAlign` | Text attributes of the device context. |
+| `LoadIcon(hInstance, id)`, `LoadBitmap(hInstance, id)` | Load resources from the program's .EXE. |
+| `GetObject(hobj, size, &buf)` | Fills a structure with information about a GDI object, here the size of a bitmap. |
+| `CreateCompatibleDC`, `DeleteDC` | Create and delete a memory device context. |
+| `BitBlt(...)` | Copies pixels from one device context to another. |
+| `AdjustWindowRect(&rc, style, bMenu)` | Computes the window size for a given client area size. |
+| `MAKEINTRESOURCE(id)` | Turns a resource number into the form that `Load...` functions expect. |
+
+<ModernCpp title="Gone in 32-bit Windows">
+`MoveTo` returns the old position packed into a `DWORD`, two 16-bit coordinates. That no longer fits when coordinates are 32 bits wide, so Win32 replaced it with `MoveToEx`, which returns the old position in a `POINT`. Windows 3.1 already has `MoveToEx`, but programs of the time used `MoveTo`. For the same reason, Win32 moved the menu identifier in `WM_COMMAND` to `LOWORD(wParam)`.
+</ModernCpp>
+
+### Build it
+
+<Steps>
+
+1. Download [lesson03.img](/learn-msvc/disks/lesson03.img) and copy its files to `C:\LEARN\TETRIS3`.
+
+2. Create a project `C:\LEARN\TETRIS3\TETRIS.MAK`: **Windows application (.EXE)**, without MFC.
+
+3. Add `TETRIS.CPP`, `TETRIS.DEF` and `TETRIS.RC`. For the .RC file, choose the entry for resource scripts in **List Files of Type**. The other files (`RESOURCE.H`, the icon and the bitmaps) are found through the script, so you do not add them.
+
+4. Build and run.
+
+</Steps>
+
+This is what the client area should look like. The picture is a rendering of what the program draws, not a screenshot. Only the numbers' font differs.
+
+<Zoomable src={preview} alt="A black window area with the red TETRIS title at the top, a board with a double white frame on the left containing a stack of coloured pieces at the bottom and a falling L piece in light green, and on the right the yellow score panel with Lines 0, Points 0 and Level 1." />
+
+Choose **Help > About Tetris...**, and minimize the window to see the icon.
+
+### The code
+
+<Code code={tetrisCpp} lang="cpp" title="TETRIS.CPP" />
+
+A few things to note:
+
+- **The data comes first.** `aPieces` holds the pieces in the original notation, with the colour mapped as in the table above. `aszBoard` is the position to draw, one character per cell. `WM_PAINT` draws everything from this data.
+- **Objects live as long as the window.** The brushes, the font and the bitmaps are created in `WM_CREATE` and deleted in `WM_DESTROY`. Creating them in every `WM_PAINT` would work too, but would be slower. Exercise 4 shows what happens if the deleting is forgotten.
+- **Every helper restores what it selects.** `DrawCell`, `DrawFrame`, `DrawBitmap` and `DrawScore` each put back the pen, brush, font or bitmap they replaced.
+- **`DrawCell` follows the original.** `FillRect` paints the cell, and a black `Rectangle` with `NULL_BRUSH`, one pixel smaller on each side, draws the outline. Compare it with `ElementZeichnen` in `TETRDRAW.INC`.
+
+## Check your understanding
+
+<Quiz
+	questions={[
+		{
+			q: 'A BGI program calls Bar(100, 125, 119, 144). Which GDI rectangle covers the same pixels?',
+			options: ['left 100, top 125, right 119, bottom 144', 'left 100, top 125, right 120, bottom 145', 'left 101, top 126, right 120, bottom 145'],
+			answer: 1,
+			explain: 'GDI excludes the right and bottom edges, so both must be one larger than the BGI values.',
+		},
+		{
+			q: 'Your program creates a brush in every WM_PAINT and never deletes it. What happens?',
+			options: [
+				'Nothing, Windows frees it when the window procedure returns.',
+				'GDI memory leaks with every repaint, and System Resources drop until Windows is restarted.',
+				'The brush is freed when the program ends.',
+			],
+			answer: 1,
+			explain: 'GDI objects live in GDI\'s own heap, shared by all programs. Windows 3.1 does not clean them up when a program ends.',
+		},
+		{
+			q: 'Why does the program select NULL_BRUSH before drawing the outline of a cell with Rectangle?',
+			options: [
+				'Because Rectangle would otherwise also fill the inside with the current brush and cover the cell colour.',
+				'Because Rectangle requires a brush to draw lines.',
+				'Because the stock black pen only works with the null brush.',
+			],
+			answer: 0,
+			explain: 'Rectangle always outlines with the pen and fills with the brush. NULL_BRUSH fills nothing, so only the outline appears.',
+		},
+		{
+			q: 'You create a brush with RGB(170, 0, 0) on a 16-colour display. What do you see?',
+			options: ['Pure dark red', 'A dithered pattern of several colours', 'Black'],
+			answer: 1,
+			explain: 'Brushes in colours that the display cannot show are dithered. Pens and text get the nearest pure colour instead.',
+		},
+		{
+			q: 'How does the program learn that the user chose Help > About Tetris...?',
+			options: [
+				'Windows calls a function named in the menu resource.',
+				'The window procedure receives WM_COMMAND with wParam equal to IDM_ABOUT.',
+				'GetMessage returns the menu identifier.',
+			],
+			answer: 1,
+			explain: 'Menu choices arrive as WM_COMMAND. On Win16 the identifier is in wParam.',
+		},
+	]}
+/>
+
+## Exercises
+
+1. **The grid.** `TETRFELD.INC` of the original contains a commented-out loop that draws a grid of lines over the board. Add it to `DrawFrame`, with a pen of your own: `CreatePen(PS_DOT, 1, RGB(128, 128, 128))`. Remember to select it, restore the old pen, and delete it. Do you like it better with or without?
+
+2. **Dithering.** Change the colour of the I piece to the BGI's original red, `RGB(170, 0, 0)`, rebuild and look closely, if necessary with **ZoomIn** from the program group. Then do the same for the text colour of the score. What is the difference, and why?
+
+3. **A menu item in App Studio.** Open `TETRIS.RC` in App Studio. Add an item **How to &Play...** to the **Help** menu, with the identifier `IDM_HOWTOPLAY`. Save, rebuild, and handle it in `WM_COMMAND` with a message box that lists the keys of the original: the arrow keys to move, the space bar to rotate, and <kbd>S</kbd> to switch the music on and off. Then look at `TETRIS.RC` and `RESOURCE.H` in the editor. What did App Studio change?
+
+4. **A GDI leak.** Temporarily make the window resizable by adding `WS_THICKFRAME` to its style, and the class style `CS_HREDRAW | CS_VREDRAW`. In `DrawCell`, create a new brush with `CreateSolidBrush` for every cell and do not delete it. Before you start the program, note the **System Resources** in Program Manager's **Help > About Program Manager**. Resize the window a few dozen times, then check again. Close the program. Do the resources come back? Then undo all changes and restart Windows.
+
+## Report back
+
+<Win31Window title="Feedback for Lesson 3" gray buttons={false} width="min(36rem, 100%)">
+1. A screenshot of the program's window, and one of the About box.
+2. The colour depth of your Windows display driver. **Windows Setup** in the Main group shows the display driver.
+3. Exercise 2: screenshots of the dithered I piece and of the red score text, both enlarged with ZoomIn.
+4. Exercise 3: screenshots of App Studio, in particular the menu editor, and what it changed in the two files.
+5. Exercise 4: the System Resources before and after, and after closing the program.
+6. Anything that was wrong, unclear, too slow or too fast.
+</Win31Window>
+
+## Next
+
+Part I ends here. In **Lesson 4** we start with MFC, and the board from this lesson comes along: you will rebuild this program with `CWinApp` and `CFrameWnd`, and see how a message map replaces the `switch` statement.

@@ -39,6 +39,7 @@ export default defineConfig({
 					items: [
 						{ label: '1. Hello, Windows', slug: 'lessons/01-hello-windows' },
 						{ label: '2. Living in 16 bits', slug: 'lessons/02-living-in-16-bits' },
+						{ label: '3. Painting and resources', slug: 'lessons/03-painting-and-resources' },
 					],
 				},
 				{

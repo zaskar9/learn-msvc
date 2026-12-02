@@ -1,0 +1,22 @@
+// tetris.rc : Resources for Lesson 3.
+
+#include <windows.h>
+#include "resource.h"
+
+IDI_TETRIS      ICON    TETRIS.ICO
+IDB_TITLE       BITMAP  TITLE.BMP
+IDB_SCORE       BITMAP  SCORE.BMP
+
+IDR_MAINMENU MENU
+BEGIN
+    POPUP "&Game"
+    BEGIN
+        MENUITEM "&New Game",           IDM_NEWGAME, GRAYED
+        MENUITEM SEPARATOR
+        MENUITEM "E&xit",               IDM_EXIT
+    END
+    POPUP "&Help"
+    BEGIN
+        MENUITEM "&About Tetris...",    IDM_ABOUT
+    END
+END

@@ -1,0 +1,155 @@
+---
+/**
+ * Which pixels does a rectangle call cover? Compares the inclusive
+ * coordinates of Turbo Pascal's BGI with the exclusive right and
+ * bottom edges of Windows GDI.
+ */
+---
+
+<div class="rp not-content" data-rectpixels>
+	<div class="rp-controls">
+		<label>Call
+			<select data-in="fn">
+				<option value="bgiBar">BGI: Bar(left, top, right, bottom)</option>
+				<option value="bgiRect">BGI: Rectangle(left, top, right, bottom)</option>
+				<option value="gdiFill" selected>GDI: FillRect(hdc, &amp;rect, hbr)</option>
+				<option value="gdiRect">GDI: Rectangle(hdc, left, top, right, bottom)</option>
+			</select>
+		</label>
+		<label>left <input type="number" data-in="l" value="2" min="0" max="13" /></label>
+		<label>top <input type="number" data-in="t" value="1" min="0" max="9" /></label>
+		<label>right <input type="number" data-in="r" value="8" min="0" max="14" /></label>
+		<label>bottom <input type="number" data-in="b" value="6" min="0" max="10" /></label>
+	</div>
+	<div class="rp-grid" aria-hidden="true"></div>
+	<p class="rp-note" aria-live="polite"></p>
+</div>
+
+<script>
+	const W = 14;
+	const H = 10;
+	for (const root of document.querySelectorAll<HTMLElement>('[data-rectpixels]')) {
+		const grid = root.querySelector<HTMLElement>('.rp-grid')!;
+		const note = root.querySelector<HTMLElement>('.rp-note')!;
+		const v = (k: string) => root.querySelector<HTMLInputElement | HTMLSelectElement>(`[data-in="${k}"]`)!;
+		const cells: HTMLElement[] = [];
+		for (let y = -1; y < H; y++) {
+			for (let x = -1; x < W; x++) {
+				const c = document.createElement('div');
+				if (y < 0 && x >= 0) {
+					c.className = 'rp-axis';
+					c.textContent = String(x);
+				} else if (x < 0 && y >= 0) {
+					c.className = 'rp-axis';
+					c.textContent = String(y);
+				} else if (x < 0 && y < 0) {
+					c.className = 'rp-axis';
+				} else {
+					c.className = 'rp-px';
+					c.dataset.x = String(x);
+					c.dataset.y = String(y);
+					cells.push(c);
+				}
+				grid.append(c);
+			}
+		}
+		const render = () => {
+			const fn = v('fn').value;
+			const l = Number(v('l').value);
+			const t = Number(v('t').value);
+			const r = Number(v('r').value);
+			const b = Number(v('b').value);
+			// Inclusive BGI rectangles end at r and b, exclusive GDI ones at r-1 and b-1.
+			const incl = fn.startsWith('bgi');
+			const r2 = incl ? r : r - 1;
+			const b2 = incl ? b : b - 1;
+			const outlineOnly = fn === 'bgiRect';
+			const withOutline = fn === 'gdiRect';
+			let n = 0;
+			for (const c of cells) {
+				const x = Number(c.dataset.x);
+				const y = Number(c.dataset.y);
+				const inside = x >= l && x <= r2 && y >= t && y <= b2;
+				const edge = inside && (x === l || x === r2 || y === t || y === b2);
+				c.className = 'rp-px';
+				if (outlineOnly ? edge : inside) {
+					c.classList.add(edge && (outlineOnly || withOutline) ? 'pen' : 'fill');
+					n++;
+				}
+			}
+			const w = Math.max(0, r2 - l + 1);
+			const h = Math.max(0, b2 - t + 1);
+			note.innerHTML = incl
+				? `BGI counts <strong>both</strong> corners as part of the rectangle: ${w} × ${h} pixels, from (${l}, ${t}) to (${r}, ${b}) inclusive.`
+				: `GDI stops <strong>before</strong> right and bottom: ${w} × ${h} pixels, so the width is simply right minus left. ` +
+					(withOutline ? 'Rectangle draws the outline with the current pen, one pixel wide, and fills the inside with the current brush.' : 'FillRect fills with the given brush and draws no outline.');
+		};
+		for (const k of ['fn', 'l', 't', 'r', 'b']) v(k).addEventListener('input', render);
+		render();
+	}
+</script>
+
+<style>
+	.rp {
+		margin-block: 1.5rem;
+		border: 1px solid var(--sl-color-gray-5);
+		border-radius: 0.5rem;
+		padding: 1rem;
+	}
+	.rp-controls {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.5rem 0.9rem;
+		align-items: flex-end;
+		margin-bottom: 0.9rem;
+	}
+	.rp-controls label {
+		display: flex;
+		flex-direction: column;
+		gap: 0.2rem;
+		font-size: var(--sl-text-xs);
+		color: var(--sl-color-gray-3);
+	}
+	.rp-controls select,
+	.rp-controls input {
+		font-family: var(--sl-font-mono);
+		font-size: var(--sl-text-sm);
+		padding: 0.2rem 0.35rem;
+		color: var(--sl-color-white);
+		background: var(--sl-color-gray-6);
+		border: 1px solid var(--sl-color-gray-4);
+		border-radius: 0.25rem;
+	}
+	.rp-controls input {
+		width: 4rem;
+	}
+	.rp-grid {
+		display: grid;
+		grid-template-columns: repeat(15, 1.6rem);
+		grid-auto-rows: 1.6rem;
+		gap: 1px;
+		width: max-content;
+		max-width: 100%;
+		overflow-x: auto;
+	}
+	.rp-grid :global(.rp-axis) {
+		font-family: var(--sl-font-mono);
+		font-size: 0.65rem;
+		color: var(--sl-color-gray-3);
+		display: grid;
+		place-items: center;
+	}
+	.rp-grid :global(.rp-px) {
+		background: var(--sl-color-gray-6);
+	}
+	.rp-grid :global(.rp-px.fill) {
+		background: #e8a33d;
+	}
+	.rp-grid :global(.rp-px.pen) {
+		background: var(--sl-color-white);
+	}
+	.rp-note {
+		margin: 0.8rem 0 0 0;
+		font-size: var(--sl-text-sm);
+	}
+</style>
