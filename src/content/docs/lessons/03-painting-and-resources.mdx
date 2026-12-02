@@ -13,6 +13,7 @@ import PieceNotation from '../../../components/PieceNotation.astro';
 import tetrisCpp from '../../../../code/lesson03/TETRIS.CPP?raw';
 import tetrisRc from '../../../../code/lesson03/TETRIS.RC?raw';
 import resourceH from '../../../../code/lesson03/RESOURCE.H?raw';
+import origDos from '../../../assets/lesson03/original-dos.png';
 import origTitle from '../../../assets/lesson03/original-title.png';
 import origScore from '../../../assets/lesson03/original-score.png';
 import origIcon from '../../../assets/lesson03/original-icon.png';
@@ -40,7 +41,11 @@ From this lesson on, we work toward the course project: a Windows version of a T
 
 ## The 1993 original
 
-The MS-DOS version, *Professional Tetris*, uses Turbo Pascal's graphics library, the **BGI** (Borland Graphics Interface), on a 640 × 480 VGA screen with 16 colours. Three of its pictures were drawn in a paint program and saved as PCX files:
+The MS-DOS version, *Professional Tetris*, uses Turbo Pascal's graphics library, the **BGI** (Borland Graphics Interface), on a 640 × 480 VGA screen with 16 colours. Here it is, compiled with Turbo Pascal 6.0 and running under MS-DOS in 86Box:
+
+<Zoomable src={origDos} alt="The MS-DOS Tetris on a black 640 by 480 screen. At the top the red title TETRIS with a mirrored R, flanked by two red, white and blue onion domes on fluted grey pillars. On the left the board with a double white frame, a light green L piece falling, and a few blue, green and grey pieces at the bottom. On the right the yellow score panel: Lines 4, Points 173, Level 1." caption="The 1993 original. The onion domes on the pillars come from KUPPEL.PRW. The pillars are drawn with lines." />
+
+The title and the score panel were drawn in a paint program and saved as PCX files:
 
 <Zoomable src={origTitle} alt="The title TETRIS in light red serif letters on black, with a mirrored R." caption="TETRIS.PCX, the title. The R is mirrored on purpose." />
 
@@ -54,6 +59,7 @@ From the Pascal source we take the playing field:
 
 - The board is **10 cells wide and 15 high**. Each cell is **20 × 20 pixels**.
 - A **double white line** frames it on the left, the right and the bottom. The top is open.
+- The decoration around it, the pillars and the onion domes, stays out for now. It returns in Lesson 11.
 - Each cell is a filled square with a **black outline one pixel inside** its edge.
 - There are seven pieces, each with a colour and a number of points.
 
@@ -148,7 +154,7 @@ On a display driver with 256 colours, the difference disappears, but a program o
 
 By default, text has an opaque white background. `SetBkMode(hdc, TRANSPARENT)` lets whatever is behind it show through. `SetTextColor` sets the colour of the letters.
 
-Fonts are made with `CreateFont`, which has fourteen parameters. Most can stay at their defaults. The ones that matter here are the height (negative means "character height in pixels"), the weight (`FW_BOLD`), the output precision (`OUT_TT_PRECIS` prefers a TrueType font), and the face name. **TrueType** was new in Windows 3.1. Before, fonts were bitmaps in a few fixed sizes, and scaled versions looked jagged. *Times New Roman* is the TrueType font closest to the BGI's *Triplex* font in the original.
+Fonts are made with `CreateFont`, which has fourteen parameters. Most can stay at their defaults. The ones that matter here are the height (negative means "character height in pixels"), the weight (`FW_BOLD`), the output precision (`OUT_TT_PRECIS` prefers a TrueType font), and the face name. **TrueType** was new in Windows 3.1. Before, fonts were bitmaps in a few fixed sizes, and scaled versions looked jagged. The original writes its numbers with `SetTextStyle(3, 0, 0)`. Font 3 is the BGI's *SansSerif* font, a thin stroked font. Its closest TrueType match is *Arial*.
 
 ## Bitmaps
 

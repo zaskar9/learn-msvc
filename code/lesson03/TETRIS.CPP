@@ -252,11 +252,11 @@ LRESULT CALLBACK _export MainWndProc(HWND hwnd, UINT msg,
             for (int i = 0; i < 7; i++)
                 ahbrPiece[i] = CreateSolidBrush(aPieces[i].rgb);
 
-            hfontScore = CreateFont(-28, 0, 0, 0, FW_BOLD,
+            hfontScore = CreateFont(-28, 0, 0, 0, FW_NORMAL,
                                     FALSE, FALSE, FALSE, ANSI_CHARSET,
                                     OUT_TT_PRECIS, CLIP_DEFAULT_PRECIS,
-                                    PROOF_QUALITY, VARIABLE_PITCH | FF_ROMAN,
-                                    "Times New Roman");
+                                    PROOF_QUALITY, VARIABLE_PITCH | FF_SWISS,
+                                    "Arial");
 
             hbmTitle = LoadBitmap(ghInstance, MAKEINTRESOURCE(IDB_TITLE));
             hbmScore = LoadBitmap(ghInstance, MAKEINTRESOURCE(IDB_SCORE));
