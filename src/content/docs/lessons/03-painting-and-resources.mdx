@@ -7,6 +7,8 @@ import { Steps, Code } from '@astrojs/starlight/components';
 import ModernCpp from '../../../components/ModernCpp.astro';
 import Quiz from '../../../components/Quiz.astro';
 import Api from '../../../components/Api.astro';
+import ApiLink from '../../../components/ApiLink.astro';
+import BitBltSteps from '../../../components/BitBltSteps.astro';
 import Zoomable from '../../../components/Zoomable.astro';
 import RectPixels from '../../../components/RectPixels.astro';
 import PieceNotation from '../../../components/PieceNotation.astro';
@@ -89,9 +91,9 @@ A Windows program does not own the screen. Other windows may cover it, the user 
 The lesson has two halves:
 
 - **The concepts** come first: device contexts, coordinates, GDI objects, colours, text, bitmaps and resources. These sections explain ideas and name the functions involved, but they do not explain the functions one by one.
-- **The steps** follow: you build the program yourself, one piece at a time. Each step starts with a box for every function it needs for the first time, with the prototype from the Windows 3.1 SDK and what each parameter means. So when you write the code, everything you need is in the step you are working on.
+- **The steps** follow: you build the program yourself, one piece at a time. Each step starts with a box for every function it needs for the first time. Click a box to see the prototype from the Windows 3.1 SDK and what each parameter means. So when you write the code, everything you need is in the step you are working on.
 
-All boxes of all lessons are also collected in the [Win16 API reference](/learn-msvc/reference/api/). For anything beyond them, use the online help of Visual Workbench: put the cursor on a function name and press <kbd>F1</kbd>. It describes the Windows 3.1 version. A web search usually finds the Win32 version, which often differs.
+Functions you know from earlier lessons, and helpers you may want but do not need, are linked to the [Win16 API reference](/learn-msvc/reference/api/), which collects the boxes of all lessons. For anything beyond them, use the online help of Visual Workbench: put the cursor on a function name and press <kbd>F1</kbd>. It describes the Windows 3.1 version. A web search usually finds the Win32 version, which often differs.
 
 ## Device contexts
 
@@ -178,14 +180,7 @@ A font made with `CreateFont` is a **logical font**: a description of the font y
 
 A **bitmap** is a picture stored pixel by pixel. Bitmaps are GDI objects, like pens and brushes. But you cannot copy a bitmap to the screen directly: the function that copies pixels, `BitBlt` ("bit block transfer"), copies from one **device context** to another, never from a bitmap.
 
-So you need a second device context whose drawing surface **is** the bitmap. That is a **memory device context**. You make one with `CreateCompatibleDC`, which gives it the same pixel format as the screen. A new memory device context draws onto a tiny 1 × 1 bitmap. When you select your bitmap into it with `SelectObject`, your bitmap becomes its drawing surface. Now `BitBlt` can copy from the memory device context to the window.
-
-```
-   window DC                     memory DC
-  ┌───────────────┐   BitBlt    ┌──────────────┐
-  │               │ ◄────────── │ your bitmap  │ ◄── selected with SelectObject
-  └───────────────┘             └──────────────┘
-```
+So you need a second device context whose drawing surface **is** the bitmap. That is a **memory device context**. You make one with `CreateCompatibleDC`, which gives it the same pixel format as the screen. A new memory device context draws onto a tiny 1 × 1 bitmap. When you select your bitmap into it with `SelectObject`, your bitmap becomes its drawing surface. Now `BitBlt` can copy from the memory device context to the window. Step 7 walks through the calls.
 
 `BitBlt` can also combine the source pixels with the destination, for example with XOR. `SRCCOPY` simply copies. Lesson 7 uses the other raster operations.
 
@@ -241,20 +236,6 @@ The board and the score panel need a client area of exactly 520 × 420 pixels. B
 
 The style `WS_OVERLAPPEDWINDOW` from Lesson 1 is a combination of `WS_OVERLAPPED`, `WS_CAPTION`, `WS_SYSMENU`, `WS_THICKFRAME`, `WS_MINIMIZEBOX` and `WS_MAXIMIZEBOX`. Without `WS_THICKFRAME` and `WS_MAXIMIZEBOX`, the window cannot be resized. A game board does not grow.
 
-## From BGI to GDI
-
-This table shows the BGI calls of the original and what replaces them:
-
-| Turbo Pascal BGI | Windows GDI |
-| --- | --- |
-| `InitGraph` | Nothing. Windows is always in graphics mode. |
-| `SetFillStyle(SolidFill, c)` + `Bar(l, t, r, b)` | `FillRect(hdc, &rc, hbr)` with a brush, and `r + 1`, `b + 1` |
-| `SetColor(c)` + `Rectangle(l, t, r, b)` | Select a pen and `NULL_BRUSH`, then `Rectangle(hdc, l, t, r + 1, b + 1)` |
-| `Line(x1, y1, x2, y2)` | `MoveTo(hdc, x1, y1)` + `LineTo(hdc, x2, y2)`, one pixel longer |
-| `SetTextStyle` + `SetTextJustify` + `OutTextXY` | `CreateFont` + `SetTextAlign` + `TextOut` |
-| `PutImage(x, y, p^, 0)` | `BitBlt(..., SRCCOPY)` from a memory device context |
-| `ClearDevice` | The class background brush, painted by `DefWindowProc` |
-
 ## Build it step by step
 
 Now you write the program yourself. You start from a small skeleton and add one piece at a time, building and running after each step. Each step lists the functions it needs, says what to do, and what you should see. If you get stuck, open the solution below the step. The `SOLUTION` folder on the disk contains the complete program.
@@ -270,12 +251,11 @@ Open `TETRIS.CPP`. It contains the data of the original, the framework from Less
 Make the window as large as the board and the score panel need, and no larger: a client area of `CLIENT_CX` × `CLIENT_CY` pixels, and a window that cannot be resized or maximized.
 
 <Api name="AdjustWindowRect" />
-<Api name="SetRect" />
 
 What to do:
 
 1. Choose a window style made of the parts of `WS_OVERLAPPEDWINDOW` you want to keep.
-2. Fill a `RECT` with the size of the client area, and let `AdjustWindowRect` enlarge it. The menu does not exist yet, but it will in step 6, so tell `AdjustWindowRect` already that there is one.
+2. Fill a `RECT` with the size of the client area, with an initializer or <ApiLink name="SetRect" />, and let `AdjustWindowRect` enlarge it. The menu does not exist yet, but it will in step 6, so tell `AdjustWindowRect` already that there is one.
 3. Pass the style and the enlarged width and height to `CreateWindow`.
 
 **Check:** the window has no maximize button, and its border cannot be dragged.
@@ -455,7 +435,7 @@ Create the program's resources in App Studio and use them in the program.
 <Api name="LoadIcon" />
 <Api name="MAKEINTRESOURCE" />
 
-`MessageBox` and `SendMessage` are in the [reference](/learn-msvc/reference/api/), from Lesson 1.
+From Lesson 1, you also need <ApiLink name="MessageBox" /> and <ApiLink name="SendMessage" />.
 
 **Create the resource script.** Start App Studio from the **Tools** menu of Visual Workbench and create a new resource script with **File > New**. App Studio shows an empty resource script called *APP1*. On the left are the resource types it contains, on the right the resources of the selected type.
 
@@ -549,12 +529,9 @@ Compared with the hand-written script above, three things stand out:
 Load the two bitmaps in `WM_CREATE`, delete them in `WM_DESTROY`, and draw them in `WM_PAINT`: the title centred at the top, 10 pixels from the edge, and the score panel at `SCORE_X`, `SCORE_Y`. For the drawing, write a function `DrawBitmap(HDC hdc, HBITMAP hbm, int x, int y)`, which copies a bitmap to the window at its own size.
 
 <Api name="LoadBitmap" />
-<Api name="GetObject" />
-<Api name="CreateCompatibleDC" />
-<Api name="BitBlt" />
-<Api name="DeleteDC" />
+<Api name="GetObject">
 
-For a bitmap, `GetObject` fills this structure:
+For a bitmap, the structure is a `BITMAP`:
 
 ```cpp
 typedef struct tagBITMAP
@@ -569,16 +546,16 @@ typedef struct tagBITMAP
 } BITMAP;
 ```
 
-`DrawBitmap` follows a pattern you will use for every bitmap. As described in the section "Bitmaps":
+</Api>
+<Api name="CreateCompatibleDC" />
+<Api name="BitBlt" />
+<Api name="DeleteDC" />
 
-1. Ask the bitmap for its size, with `GetObject` and a `BITMAP` structure.
-2. Create a memory device context compatible with the window's device context.
-3. Select the bitmap into it, and keep the bitmap that was selected before.
-4. Copy the whole bitmap with `BitBlt` from the memory device context, at (0, 0), to the window, at (x, y).
-5. Select the old bitmap again, so that yours is no longer selected.
-6. Delete the memory device context.
+`DrawBitmap` follows a pattern you will use for every bitmap. Step through it:
 
-Step 5 matters because of the rules for GDI objects: a bitmap can be selected into only one device context at a time, and it must not be selected anywhere when you delete it in `WM_DESTROY`.
+<BitBltSteps />
+
+Call 5 matters because of the rules for GDI objects: a bitmap can be selected into only one device context at a time, and it must not be selected anywhere when you delete it in `WM_DESTROY`.
 
 **Check:** the red title and the yellow panel appear.
 
@@ -622,14 +599,12 @@ DeleteObject(hbmScore);
 Write `DrawScore(HDC hdc, int nLines, int nPoints, int nLevel)`, which writes the three numbers into the right half of the yellow boxes, right-aligned, in black, without a white background behind them. Create the font in `WM_CREATE`: Arial, 28 pixels high, normal weight. Delete it in `WM_DESTROY`.
 
 <Api name="CreateFont" />
-<Api name="CreateFontIndirect" />
 <Api name="SetTextColor" />
 <Api name="SetBkMode" />
 <Api name="SetTextAlign" />
 <Api name="TextOut" />
-<Api name="lstrlen" />
 
-`wsprintf` turns the numbers into strings. It is in the [reference](/learn-msvc/reference/api/), from Lesson 1.
+From Lesson 1, you also need <ApiLink name="wsprintf" /> to turn the numbers into strings. For the length of a string, Windows has <ApiLink name="lstrlen" />.
 
 What to do:
 
@@ -690,7 +665,7 @@ DeleteObject(hfontScore);
 
 `FF_SWISS` is the family of sans serif fonts with variable width, named after typefaces such as Helvetica. If Arial were not installed, the font mapper would pick another font of that family instead of, say, a serif font.
 
-With `CreateFontIndirect`, the same font takes fewer arguments to get right, because zero means "default" in every field:
+With <ApiLink name="CreateFontIndirect" />, the same font takes fewer arguments to get right, because zero means "default" in every field:
 
 ```cpp
 LOGFONT lf;

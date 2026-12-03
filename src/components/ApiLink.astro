@@ -1,0 +1,15 @@
+---
+/**
+ * A link to a function's box on the Win16 API reference page, for
+ * functions a lesson uses but does not introduce.
+ */
+import { byName } from '../data/win16api';
+
+interface Props {
+	name: string;
+}
+const { name } = Astro.props;
+if (!byName.has(name)) throw new Error(`ApiLink: unknown function ${name}`);
+---
+
+<a href={`/learn-msvc/reference/api/#api-${name.toLowerCase()}`}><code>{name}</code></a>

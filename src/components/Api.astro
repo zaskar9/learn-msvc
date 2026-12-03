@@ -23,8 +23,8 @@ const lessonSlug = [
 ][e.lesson];
 ---
 
-<div class="api" id={showLesson ? id : undefined}>
-	<div class="api-head">
+<details class="api" id={showLesson ? id : undefined}>
+	<summary class="api-head">
 		<code class="api-name">{e.name}</code>
 		{
 			showLesson && lessonSlug && (
@@ -33,7 +33,7 @@ const lessonSlug = [
 				</a>
 			)
 		}
-	</div>
+	</summary>
 	<pre class="api-proto">{e.proto}</pre>
 	<p class="api-desc" set:html={e.desc} />
 	{
@@ -51,25 +51,58 @@ const lessonSlug = [
 		)
 	}
 	{Astro.slots.has('default') && <div class="api-extra"><slot /></div>}
-</div>
+</details>
+
+<script>
+	// Open a box when a link points to it, for example from a lesson to
+	// the reference page.
+	function openTarget() {
+		const id = decodeURIComponent(location.hash.slice(1));
+		const el = id && document.getElementById(id);
+		if (el instanceof HTMLDetailsElement) {
+			el.open = true;
+			el.scrollIntoView();
+		}
+	}
+	openTarget();
+	window.addEventListener('hashchange', openTarget);
+</script>
 
 <style>
 	.api {
 		border: 1px solid var(--sl-color-gray-5);
 		border-inline-start: 4px solid #1f6fb2;
 		background: color-mix(in srgb, #1f6fb2 6%, transparent);
-		padding: 0.6rem 0.9rem;
-		margin-block: 1rem;
+		padding: 0.3rem 0.9rem;
+		margin-block: 0.4rem;
 		scroll-margin-top: 5rem;
 	}
 	.api-head {
 		display: flex;
-		justify-content: space-between;
-		align-items: baseline;
+		align-items: center;
+		gap: 0.5rem;
+		cursor: pointer;
+		list-style: none;
+	}
+	.api-head::-webkit-details-marker {
+		display: none;
+	}
+	.api-head::before {
+		content: '▸';
+		color: var(--sl-color-gray-3);
+		transition: transform 0.15s;
+		display: inline-block;
+		width: 0.8em;
+	}
+	.api[open] > .api-head::before {
+		transform: rotate(90deg);
+	}
+	.api-lesson {
+		margin-inline-start: auto;
 	}
 	.api-name {
 		font-weight: 700;
-		font-size: 1.05em;
+		font-size: 0.95em;
 		background: none;
 		padding: 0;
 	}
@@ -77,7 +110,7 @@ const lessonSlug = [
 		font-size: 0.8em;
 	}
 	.api-proto {
-		margin: 0.4rem 0;
+		margin: 0.6rem 0 0.4rem;
 		padding: 0.4rem 0.6rem;
 		background: var(--sl-color-gray-6);
 		font-size: 0.85em;
