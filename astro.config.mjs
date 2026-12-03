@@ -46,6 +46,7 @@ export default defineConfig({
 					label: 'Reference',
 					items: [
 						{ label: 'Glossary', slug: 'reference/glossary' },
+						{ label: 'Win16 API', slug: 'reference/api' },
 						{ label: 'Period manuals and sources', slug: 'reference/sources' },
 					],
 				},

@@ -1,0 +1,480 @@
+/**
+ * The Win16 API functions used in the course, as declared in the
+ * Windows 3.1 SDK. One source for the Api boxes in the lessons and for
+ * the reference page.
+ *
+ * All functions are WINAPI (_far _pascal) unless noted. Descriptions are
+ * HTML, because they are rendered with set:html.
+ */
+
+export interface ApiParam {
+	name: string;
+	text: string;
+}
+
+export interface ApiEntry {
+	name: string;
+	group: string;
+	lesson: number;
+	proto: string;
+	desc: string;
+	params?: ApiParam[];
+}
+
+export const groups = [
+	'Windows and the message loop',
+	'Messages',
+	'Device contexts and painting',
+	'Lines and shapes',
+	'GDI objects',
+	'Text and fonts',
+	'Bitmaps',
+	'Resources',
+	'Memory',
+	'Strings and other helpers',
+];
+
+export const api: ApiEntry[] = [
+	// Windows and the message loop
+	{
+		name: 'RegisterClass',
+		group: 'Windows and the message loop',
+		lesson: 1,
+		proto: 'ATOM RegisterClass(const WNDCLASS FAR* lpwc);',
+		desc: 'Registers a window class: its window procedure, icon, cursor, background brush and menu. Returns 0 on failure. On Win16 a class is shared by all instances, so only the first instance registers it.',
+	},
+	{
+		name: 'CreateWindow',
+		group: 'Windows and the message loop',
+		lesson: 1,
+		proto: `HWND CreateWindow(LPCSTR lpszClassName, LPCSTR lpszWindowName,
+                  DWORD dwStyle, int x, int y,
+                  int nWidth, int nHeight, HWND hwndParent,
+                  HMENU hmenu, HINSTANCE hinst, void FAR* lpvParam);`,
+		desc: 'Creates a window of a registered class. The size is that of the <em>whole</em> window, including border, caption and menu. <code>CW_USEDEFAULT</code> lets Windows choose the position. Sends <code>WM_CREATE</code> before it returns.',
+	},
+	{
+		name: 'ShowWindow',
+		group: 'Windows and the message loop',
+		lesson: 1,
+		proto: 'BOOL ShowWindow(HWND hwnd, int nCmdShow);',
+		desc: 'Shows, hides, minimizes or maximizes a window. The first call passes the <code>nCmdShow</code> of <code>WinMain</code>.',
+	},
+	{
+		name: 'UpdateWindow',
+		group: 'Windows and the message loop',
+		lesson: 1,
+		proto: 'void UpdateWindow(HWND hwnd);',
+		desc: 'Sends <code>WM_PAINT</code> right away if part of the window is invalid, instead of waiting for the message queue to become empty.',
+	},
+	{
+		name: 'DestroyWindow',
+		group: 'Windows and the message loop',
+		lesson: 1,
+		proto: 'BOOL DestroyWindow(HWND hwnd);',
+		desc: 'Destroys a window. Sends <code>WM_DESTROY</code>. <code>DefWindowProc</code> calls it when it receives <code>WM_CLOSE</code>.',
+	},
+	{
+		name: 'GetClientRect',
+		group: 'Windows and the message loop',
+		lesson: 1,
+		proto: 'void GetClientRect(HWND hwnd, RECT FAR* lprc);',
+		desc: 'Gets the size of the client area. <code>left</code> and <code>top</code> are always 0, so <code>right</code> and <code>bottom</code> are the width and height.',
+	},
+	{
+		name: 'AdjustWindowRect',
+		group: 'Windows and the message loop',
+		lesson: 3,
+		proto: 'void AdjustWindowRect(RECT FAR* lprc, DWORD dwStyle, BOOL fMenu);',
+		desc: 'Enlarges a rectangle of client area size to the size of the whole window, for a given window style and with or without a menu bar. Pass the result to <code>CreateWindow</code> as <code>right - left</code> and <code>bottom - top</code>.',
+	},
+
+	// Messages
+	{
+		name: 'GetMessage',
+		group: 'Messages',
+		lesson: 1,
+		proto: 'BOOL GetMessage(MSG FAR* lpmsg, HWND hwnd, UINT uMsgFilterMin, UINT uMsgFilterMax);',
+		desc: 'Takes the next message from the queue and waits if there is none. Returns <code>FALSE</code> for <code>WM_QUIT</code>, which ends the message loop. Pass <code>NULL, 0, 0</code> to get all messages.',
+	},
+	{
+		name: 'TranslateMessage',
+		group: 'Messages',
+		lesson: 1,
+		proto: 'BOOL TranslateMessage(const MSG FAR* lpmsg);',
+		desc: 'Turns key presses (<code>WM_KEYDOWN</code>) into character messages (<code>WM_CHAR</code>) and posts them.',
+	},
+	{
+		name: 'DispatchMessage',
+		group: 'Messages',
+		lesson: 1,
+		proto: 'LONG DispatchMessage(const MSG FAR* lpmsg);',
+		desc: 'Calls the window procedure of the window the message is for.',
+	},
+	{
+		name: 'DefWindowProc',
+		group: 'Messages',
+		lesson: 1,
+		proto: 'LRESULT DefWindowProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam);',
+		desc: 'The default handling for every message a window procedure does not handle itself.',
+	},
+	{
+		name: 'PostQuitMessage',
+		group: 'Messages',
+		lesson: 1,
+		proto: 'void PostQuitMessage(int nExitCode);',
+		desc: 'Posts <code>WM_QUIT</code>, so that the message loop ends. Called in <code>WM_DESTROY</code> of the main window.',
+	},
+	{
+		name: 'SendMessage',
+		group: 'Messages',
+		lesson: 1,
+		proto: 'LRESULT SendMessage(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam);',
+		desc: 'Calls the window procedure directly and returns its result. The message does not go through the queue.',
+	},
+	{
+		name: 'PostMessage',
+		group: 'Messages',
+		lesson: 1,
+		proto: 'BOOL PostMessage(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam);',
+		desc: 'Puts a message into the queue and returns at once.',
+	},
+
+	// Device contexts and painting
+	{
+		name: 'BeginPaint',
+		group: 'Device contexts and painting',
+		lesson: 1,
+		proto: 'HDC BeginPaint(HWND hwnd, PAINTSTRUCT FAR* lpps);',
+		desc: 'Gets the device context for <code>WM_PAINT</code> and marks the window valid again. Every attribute of the device context starts at its default.',
+	},
+	{
+		name: 'EndPaint',
+		group: 'Device contexts and painting',
+		lesson: 1,
+		proto: 'void EndPaint(HWND hwnd, const PAINTSTRUCT FAR* lpps);',
+		desc: 'Gives back the device context of <code>BeginPaint</code>. Restore the objects you selected before you call it.',
+	},
+	{
+		name: 'GetDC',
+		group: 'Device contexts and painting',
+		lesson: 1,
+		proto: 'HDC GetDC(HWND hwnd);',
+		desc: 'Gets a device context for the client area outside of <code>WM_PAINT</code>. Windows 3.1 has only five for all programs, so give it back in the same message.',
+	},
+	{
+		name: 'ReleaseDC',
+		group: 'Device contexts and painting',
+		lesson: 1,
+		proto: 'int ReleaseDC(HWND hwnd, HDC hdc);',
+		desc: 'Gives back a device context of <code>GetDC</code>.',
+	},
+
+	// Lines and shapes
+	{
+		name: 'MoveTo',
+		group: 'Lines and shapes',
+		lesson: 3,
+		proto: 'DWORD MoveTo(HDC hdc, int x, int y);',
+		desc: 'Sets the current position. Returns the old one, with x in the low word and y in the high word. Win32 replaced it with <code>MoveToEx</code>.',
+	},
+	{
+		name: 'LineTo',
+		group: 'Lines and shapes',
+		lesson: 3,
+		proto: 'BOOL LineTo(HDC hdc, int x, int y);',
+		desc: 'Draws a line with the current pen from the current position to (x, y), <em>without</em> the end point, and makes (x, y) the current position. A chain of <code>LineTo</code> calls draws a connected polyline.',
+	},
+	{
+		name: 'Rectangle',
+		group: 'Lines and shapes',
+		lesson: 3,
+		proto: 'BOOL Rectangle(HDC hdc, int nLeft, int nTop, int nRight, int nBottom);',
+		desc: 'Outlines a rectangle with the current pen and fills it with the current brush. Right and bottom are excluded. Select <code>NULL_BRUSH</code> for an outline only.',
+	},
+	{
+		name: 'FillRect',
+		group: 'Lines and shapes',
+		lesson: 3,
+		proto: 'int FillRect(HDC hdc, const RECT FAR* lprc, HBRUSH hbr);',
+		desc: 'Fills a rectangle with a brush, without an outline. The brush is passed directly, so nothing needs to be selected.',
+	},
+	{
+		name: 'SetRect',
+		group: 'Lines and shapes',
+		lesson: 3,
+		proto: 'void SetRect(RECT FAR* lprc, int nLeft, int nTop, int nRight, int nBottom);',
+		desc: 'Fills the four fields of a <code>RECT</code>. An aggregate initializer <code>RECT rc = { l, t, r, b };</code> does the same for a new variable.',
+	},
+
+	// GDI objects
+	{
+		name: 'GetStockObject',
+		group: 'GDI objects',
+		lesson: 1,
+		proto: 'HGDIOBJ GetStockObject(int fnObject);',
+		desc: 'Gets a predefined object: <code>BLACK_PEN</code>, <code>WHITE_PEN</code>, <code>NULL_PEN</code>, <code>BLACK_BRUSH</code>, <code>WHITE_BRUSH</code>, <code>NULL_BRUSH</code>, <code>SYSTEM_FONT</code> and others. Stock objects are never deleted. Cast the result to the type you need, for example <code>(HBRUSH)</code>.',
+	},
+	{
+		name: 'SelectObject',
+		group: 'GDI objects',
+		lesson: 1,
+		proto: 'HGDIOBJ SelectObject(HDC hdc, HGDIOBJ hgdiobj);',
+		desc: 'Makes a pen, brush, font or bitmap the current one of its kind in the device context. Returns the object of the same kind that was selected before. Keep it and select it again when you are done.',
+	},
+	{
+		name: 'DeleteObject',
+		group: 'GDI objects',
+		lesson: 3,
+		proto: 'BOOL DeleteObject(HGDIOBJ hgdiobj);',
+		desc: 'Deletes a pen, brush, font or bitmap that you created or loaded. Never delete an object that is still selected into a device context, and never a stock object.',
+	},
+	{
+		name: 'CreateSolidBrush',
+		group: 'GDI objects',
+		lesson: 3,
+		proto: 'HBRUSH CreateSolidBrush(COLORREF clrref);',
+		desc: 'Creates a brush of one colour. On a display that cannot show the colour, the brush is dithered.',
+	},
+	{
+		name: 'CreatePen',
+		group: 'GDI objects',
+		lesson: 3,
+		proto: 'HPEN CreatePen(int fnPenStyle, int nWidth, COLORREF clrref);',
+		desc: 'Creates a pen. Styles include <code>PS_SOLID</code>, <code>PS_DASH</code>, <code>PS_DOT</code> and <code>PS_NULL</code>. Dashed and dotted styles work only with a width of 1.',
+	},
+	{
+		name: 'GetObject',
+		group: 'GDI objects',
+		lesson: 3,
+		proto: 'int GetObject(HGDIOBJ hgdiobj, int cbBuffer, void FAR* lpvObject);',
+		desc: 'Copies the description of a GDI object into a structure that matches its kind: <code>BITMAP</code> for a bitmap, <code>LOGFONT</code> for a font, <code>LOGPEN</code> for a pen, <code>LOGBRUSH</code> for a brush. Returns the number of bytes copied, or 0 on failure.',
+	},
+
+	// Text and fonts
+	{
+		name: 'TextOut',
+		group: 'Text and fonts',
+		lesson: 1,
+		proto: 'BOOL TextOut(HDC hdc, int nXStart, int nYStart, LPCSTR lpszString, int cbString);',
+		desc: 'Writes a string with the current font, text colour, background mode and text alignment. The string needs no terminating zero, because its length is passed.',
+	},
+	{
+		name: 'DrawText',
+		group: 'Text and fonts',
+		lesson: 1,
+		proto: 'int DrawText(HDC hdc, LPCSTR lpsz, int cb, RECT FAR* lprc, UINT fuFormat);',
+		desc: 'Writes text formatted into a rectangle, for example centred with <code>DT_CENTER | DT_VCENTER | DT_SINGLELINE</code>. A length of -1 means "up to the terminating zero".',
+	},
+	{
+		name: 'GetTextMetrics',
+		group: 'Text and fonts',
+		lesson: 1,
+		proto: 'BOOL GetTextMetrics(HDC hdc, TEXTMETRIC FAR* lptm);',
+		desc: 'Gets the measurements of the current font, for example <code>tmHeight</code> and <code>tmExternalLeading</code> for the line spacing.',
+	},
+	{
+		name: 'SetTextColor',
+		group: 'Text and fonts',
+		lesson: 3,
+		proto: 'COLORREF SetTextColor(HDC hdc, COLORREF clrref);',
+		desc: 'Sets the colour of the letters. Returns the previous colour. Text gets the nearest colour the display can show, it is never dithered.',
+	},
+	{
+		name: 'SetBkMode',
+		group: 'Text and fonts',
+		lesson: 3,
+		proto: 'int SetBkMode(HDC hdc, int fnBkMode);',
+		desc: '<code>OPAQUE</code>, the default, fills the background of text with the background colour. <code>TRANSPARENT</code> leaves it alone. Also applies to the gaps of dashed pens. Returns the previous mode.',
+	},
+	{
+		name: 'SetTextAlign',
+		group: 'Text and fonts',
+		lesson: 3,
+		proto: 'UINT SetTextAlign(HDC hdc, UINT fuAlign);',
+		desc: 'Sets which point of the text lies at the position passed to <code>TextOut</code>. Combine one of <code>TA_LEFT</code>, <code>TA_CENTER</code>, <code>TA_RIGHT</code> with one of <code>TA_TOP</code>, <code>TA_BASELINE</code>, <code>TA_BOTTOM</code>. Returns the previous alignment.',
+	},
+	{
+		name: 'CreateFont',
+		group: 'Text and fonts',
+		lesson: 3,
+		proto: `HFONT CreateFont(int nHeight, int nWidth,
+                 int nEscapement, int nOrientation, int fnWeight,
+                 BYTE fbItalic, BYTE fbUnderline, BYTE fbStrikeOut,
+                 BYTE fbCharSet, BYTE fbOutputPrecision,
+                 BYTE fbClipPrecision, BYTE fbQuality,
+                 BYTE fbPitchAndFamily, LPCSTR lpszFace);`,
+		desc: 'Creates a logical font: a description of the font you want. When you select it, the <em>font mapper</em> picks the closest font that is installed. Delete it with <code>DeleteObject</code>.',
+		params: [
+			{ name: 'nHeight', text: 'Negative: the height of the characters in pixels. Positive: the height of the character cell, including internal leading. 0: a default size.' },
+			{ name: 'nWidth', text: 'Average character width. 0: matching the height.' },
+			{ name: 'nEscapement, nOrientation', text: 'Angle of the text line and of each character, in tenths of a degree. 0 for horizontal text.' },
+			{ name: 'fnWeight', text: '0 to 1000. <code>FW_DONTCARE</code> (0), <code>FW_NORMAL</code> (400), <code>FW_BOLD</code> (700).' },
+			{ name: 'fbItalic, fbUnderline, fbStrikeOut', text: '<code>TRUE</code> or <code>FALSE</code>.' },
+			{ name: 'fbCharSet', text: '<code>ANSI_CHARSET</code> for Windows text, <code>OEM_CHARSET</code> for the MS-DOS character set, <code>SYMBOL_CHARSET</code> for fonts such as Symbol.' },
+			{ name: 'fbOutputPrecision', text: 'How closely the result must match. <code>OUT_DEFAULT_PRECIS</code>, or <code>OUT_TT_PRECIS</code> to prefer a TrueType font when there are several with the same name.' },
+			{ name: 'fbClipPrecision', text: 'How characters are clipped at the edge of the clipping region. <code>CLIP_DEFAULT_PRECIS</code>.' },
+			{ name: 'fbQuality', text: '<code>DEFAULT_QUALITY</code>, <code>DRAFT_QUALITY</code> (bitmap fonts may be scaled), or <code>PROOF_QUALITY</code> (bitmap fonts are never scaled). Matters for bitmap fonts only.' },
+			{ name: 'fbPitchAndFamily', text: 'Two values combined with <code>|</code>. The low bits are the pitch: <code>DEFAULT_PITCH</code>, <code>FIXED_PITCH</code> or <code>VARIABLE_PITCH</code>. The high bits are the family: <code>FF_DONTCARE</code>, <code>FF_ROMAN</code> (serif), <code>FF_SWISS</code> (sans serif), <code>FF_MODERN</code> (fixed width), <code>FF_SCRIPT</code> or <code>FF_DECORATIVE</code>. The font mapper uses them when no font has the requested face name.' },
+			{ name: 'lpszFace', text: 'The face name, for example <code>"Arial"</code>, at most 31 characters. <code>NULL</code>: let the font mapper choose by the other values.' },
+		],
+	},
+	{
+		name: 'CreateFontIndirect',
+		group: 'Text and fonts',
+		lesson: 3,
+		proto: 'HFONT CreateFontIndirect(const LOGFONT FAR* lplf);',
+		desc: 'Like <code>CreateFont</code>, but takes a <code>LOGFONT</code> structure whose fields are the fourteen parameters. Fields that are 0 mean "default", so you can clear the structure and set only what matters.',
+	},
+
+	// Bitmaps
+	{
+		name: 'CreateCompatibleDC',
+		group: 'Bitmaps',
+		lesson: 3,
+		proto: 'HDC CreateCompatibleDC(HDC hdc);',
+		desc: 'Creates a memory device context with the same pixel format as <code>hdc</code>. Its drawing surface is the bitmap selected into it, at first a 1 × 1 monochrome bitmap. Delete it with <code>DeleteDC</code>.',
+	},
+	{
+		name: 'DeleteDC',
+		group: 'Bitmaps',
+		lesson: 3,
+		proto: 'BOOL DeleteDC(HDC hdc);',
+		desc: 'Deletes a device context made with <code>CreateCompatibleDC</code>. Never use it for one from <code>GetDC</code> or <code>BeginPaint</code>.',
+	},
+	{
+		name: 'BitBlt',
+		group: 'Bitmaps',
+		lesson: 3,
+		proto: `BOOL BitBlt(HDC hdcDest, int nXDest, int nYDest,
+            int nWidth, int nHeight,
+            HDC hdcSrc, int nXSrc, int nYSrc, DWORD dwRop);`,
+		desc: 'Copies a rectangle of pixels from one device context to another. Both are device contexts, never bitmaps.',
+		params: [
+			{ name: 'hdcDest, nXDest, nYDest', text: 'Where the pixels go: the destination device context and the top left corner there.' },
+			{ name: 'nWidth, nHeight', text: 'The size of the rectangle, the same at source and destination.' },
+			{ name: 'hdcSrc, nXSrc, nYSrc', text: 'Where the pixels come from. For a whole bitmap, (0, 0) in the memory device context it is selected into.' },
+			{ name: 'dwRop', text: 'The raster operation: how source and destination combine. <code>SRCCOPY</code> copies, <code>SRCINVERT</code> combines with XOR, <code>SRCAND</code> with AND.' },
+		],
+	},
+
+	// Resources
+	{
+		name: 'LoadIcon',
+		group: 'Resources',
+		lesson: 1,
+		proto: 'HICON LoadIcon(HINSTANCE hinst, LPCSTR lpszIcon);',
+		desc: 'Loads an icon resource of the program. With <code>NULL</code> as <code>hinst</code>, loads a predefined icon such as <code>IDI_APPLICATION</code>. Use <code>MAKEINTRESOURCE</code> for a numeric identifier. Icons are not deleted.',
+	},
+	{
+		name: 'LoadCursor',
+		group: 'Resources',
+		lesson: 1,
+		proto: 'HCURSOR LoadCursor(HINSTANCE hinst, LPCSTR lpszCursor);',
+		desc: 'Loads a cursor resource, or a predefined cursor such as <code>IDC_ARROW</code> with <code>NULL</code> as <code>hinst</code>.',
+	},
+	{
+		name: 'LoadBitmap',
+		group: 'Resources',
+		lesson: 3,
+		proto: 'HBITMAP LoadBitmap(HINSTANCE hinst, LPCSTR lpszBitmap);',
+		desc: 'Loads a bitmap resource and converts it to a GDI bitmap in the format of the display. Returns <code>NULL</code> if it is not found. Delete the bitmap with <code>DeleteObject</code>.',
+	},
+	{
+		name: 'MAKEINTRESOURCE',
+		group: 'Resources',
+		lesson: 3,
+		proto: '#define MAKEINTRESOURCE(i)  ((LPCSTR)MAKELP(0, (i)))',
+		desc: 'A macro, not a function. Turns a resource number into a far pointer whose selector is 0, so that <code>Load...</code> functions can tell a number from a string name.',
+	},
+
+	// Memory
+	{
+		name: 'LocalAlloc',
+		group: 'Memory',
+		lesson: 2,
+		proto: 'HLOCAL LocalAlloc(UINT fuAllocFlags, UINT fuAlloc);',
+		desc: 'Allocates a block in the local heap, inside DGROUP. <code>LMEM_FIXED</code> returns a near pointer as the handle. <code>LMEM_MOVEABLE</code> returns a handle that must be locked.',
+	},
+	{
+		name: 'LocalLock',
+		group: 'Memory',
+		lesson: 2,
+		proto: 'void NEAR* LocalLock(HLOCAL hloc);',
+		desc: 'Locks a moveable local block and returns its near address.',
+	},
+	{
+		name: 'LocalUnlock',
+		group: 'Memory',
+		lesson: 2,
+		proto: 'BOOL LocalUnlock(HLOCAL hloc);',
+		desc: 'Unlocks a local block, so that it may move again.',
+	},
+	{
+		name: 'LocalFree',
+		group: 'Memory',
+		lesson: 2,
+		proto: 'HLOCAL LocalFree(HLOCAL hloc);',
+		desc: 'Frees a local block. Returns <code>NULL</code> on success.',
+	},
+	{
+		name: 'GlobalAlloc',
+		group: 'Memory',
+		lesson: 2,
+		proto: 'HGLOBAL GlobalAlloc(UINT fuAlloc, DWORD cbAlloc);',
+		desc: 'Allocates a block in the global heap, a segment of its own. Usually <code>GMEM_MOVEABLE</code>.',
+	},
+	{
+		name: 'GlobalLock',
+		group: 'Memory',
+		lesson: 2,
+		proto: 'void FAR* GlobalLock(HGLOBAL hglb);',
+		desc: 'Locks a global block and returns a far pointer to it.',
+	},
+	{
+		name: 'GlobalUnlock',
+		group: 'Memory',
+		lesson: 2,
+		proto: 'BOOL GlobalUnlock(HGLOBAL hglb);',
+		desc: 'Unlocks a global block.',
+	},
+	{
+		name: 'GlobalFree',
+		group: 'Memory',
+		lesson: 2,
+		proto: 'HGLOBAL GlobalFree(HGLOBAL hglb);',
+		desc: 'Frees a global block. Returns <code>NULL</code> on success.',
+	},
+
+	// Strings and other helpers
+	{
+		name: 'MessageBox',
+		group: 'Strings and other helpers',
+		lesson: 1,
+		proto: 'int MessageBox(HWND hwndParent, LPCSTR lpszText, LPCSTR lpszTitle, UINT fuStyle);',
+		desc: 'Shows a modal message box and returns the button that was pressed, for example <code>IDOK</code>. Combine buttons such as <code>MB_OK</code> or <code>MB_YESNO</code> with an icon such as <code>MB_ICONINFORMATION</code>.',
+	},
+	{
+		name: 'wsprintf',
+		group: 'Strings and other helpers',
+		lesson: 1,
+		proto: 'int _cdecl wsprintf(LPSTR lpszOutput, LPCSTR lpszFormat, ...);',
+		desc: 'Formats into a buffer like <code>sprintf</code>, but lives in Windows instead of the C library. Not <code>WINAPI</code>, because of the variable arguments. Strings for <code>%s</code> must be far pointers: cast them with <code>(LPSTR)</code>. No floating point.',
+	},
+	{
+		name: 'lstrlen',
+		group: 'Strings and other helpers',
+		lesson: 3,
+		proto: 'int lstrlen(LPCSTR lpszString);',
+		desc: 'The length of a string, like <code>strlen</code>, but with a far pointer in every memory model. Windows also has <code>lstrcpy</code>, <code>lstrcat</code> and <code>lstrcmp</code>.',
+	},
+	{
+		name: 'GetTickCount',
+		group: 'Strings and other helpers',
+		lesson: 1,
+		proto: 'DWORD GetTickCount(void);',
+		desc: 'Milliseconds since Windows started. On Windows 3.1, it advances in steps of about 55 ms, the period of the PC timer.',
+	},
+];
+
+export const byName = new Map(api.map((e) => [e.name, e]));

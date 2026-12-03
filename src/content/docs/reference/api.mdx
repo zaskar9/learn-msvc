@@ -1,0 +1,57 @@
+---
+title: Win16 API reference
+description: The Windows 3.1 functions used in the course so far, with their prototypes as the Windows 3.1 SDK declares them.
+---
+
+import { api } from '../../../data/win16api';
+import Api from '../../../components/Api.astro';
+
+This page lists every Windows function the course has used so far, grouped by topic. Each lesson shows the same boxes in the step where you first need them. The link in each box leads to that lesson.
+
+Some notes on reading the prototypes:
+
+- Every function is declared `WINAPI`, which in Windows 3.1 means `_far _pascal`. The exception is `wsprintf`, which is `_cdecl` because it takes a variable number of arguments. The prototypes here leave `WINAPI` out.
+- `FAR*` parameters are far pointers. In the small and medium models, the compiler converts your near pointers to them automatically, because the prototype tells it to.
+- `LPCSTR` is `const char FAR*` and `LPSTR` is `char FAR*`.
+- The full documentation is in the online help of Visual Workbench, which contains the complete Windows 3.1 API reference. Put the cursor on a function name in the editor and press <kbd>F1</kbd>. Web searches tend to find the Win32 versions, which often differ. See also [Period manuals and sources](/learn-msvc/reference/sources/).
+
+## Windows and the message loop
+
+{api.filter((e) => e.group === 'Windows and the message loop').map((e) => <Api name={e.name} showLesson />)}
+
+## Messages
+
+{api.filter((e) => e.group === 'Messages').map((e) => <Api name={e.name} showLesson />)}
+
+## Device contexts and painting
+
+{api.filter((e) => e.group === 'Device contexts and painting').map((e) => <Api name={e.name} showLesson />)}
+
+## Lines and shapes
+
+{api.filter((e) => e.group === 'Lines and shapes').map((e) => <Api name={e.name} showLesson />)}
+
+## GDI objects
+
+{api.filter((e) => e.group === 'GDI objects').map((e) => <Api name={e.name} showLesson />)}
+
+## Text and fonts
+
+{api.filter((e) => e.group === 'Text and fonts').map((e) => <Api name={e.name} showLesson />)}
+
+## Bitmaps
+
+{api.filter((e) => e.group === 'Bitmaps').map((e) => <Api name={e.name} showLesson />)}
+
+## Resources
+
+{api.filter((e) => e.group === 'Resources').map((e) => <Api name={e.name} showLesson />)}
+
+## Memory
+
+{api.filter((e) => e.group === 'Memory').map((e) => <Api name={e.name} showLesson />)}
+
+## Strings and other helpers
+
+{api.filter((e) => e.group === 'Strings and other helpers').map((e) => <Api name={e.name} showLesson />)}
+

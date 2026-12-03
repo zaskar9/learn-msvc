@@ -11,7 +11,7 @@ START       What you build on, step by step:
 
 SOLUTION    The finished program, for comparison:
   TETRIS.CPP, TETRIS.RC, RESOURCE.H, and the same DEF, ICO and BMP
-  files. Your own TETRIS.RC, written by App Studio, will look
-  different. That is fine.
+  files. TETRIS.RC and RESOURCE.H were written by App Studio. Yours
+  may use other numbers. That is fine as long as the names match.
 
 Copy the START files to C:\LEARN\TETRIS3 and follow the lesson.

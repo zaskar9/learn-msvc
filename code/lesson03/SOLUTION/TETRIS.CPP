@@ -184,20 +184,20 @@ static void DrawFrame(HDC hdc)
 
     HPEN hpenOld = (HPEN)SelectObject(hdc, GetStockObject(WHITE_PEN));
 
-    MoveTo(hdc, l - 1, t);              // inner line
+    // One closed line: down the inside, across the bottom, up the
+    // inside on the right, over the right cap, down the outside, across
+    // the bottom, up the outside on the left, and over the left cap back
+    // to the start. LineTo leaves out each end point, but the next line
+    // starts there, and the last one ends at the first point.
+    MoveTo(hdc, l - 1, t);
     LineTo(hdc, l - 1, b);
     LineTo(hdc, r + 1, b);
-    LineTo(hdc, r + 1, t - 1);
-
-    MoveTo(hdc, l - 3, t);              // outer line
-    LineTo(hdc, l - 3, b + 2);
+    LineTo(hdc, r + 1, t);
+    LineTo(hdc, r + 3, t);
     LineTo(hdc, r + 3, b + 2);
-    LineTo(hdc, r + 3, t - 1);
-
-    MoveTo(hdc, l - 3, t);              // the two short caps at the top
-    LineTo(hdc, l, t);
-    MoveTo(hdc, r + 1, t);
-    LineTo(hdc, r + 4, t);
+    LineTo(hdc, l - 3, b + 2);
+    LineTo(hdc, l - 3, t);
+    LineTo(hdc, l - 1, t);
 
     SelectObject(hdc, hpenOld);
 }

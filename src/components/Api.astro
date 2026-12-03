@@ -1,0 +1,100 @@
+---
+/**
+ * One Win16 API function: prototype, description and parameters, taken
+ * from src/data/win16api.ts. Text in the slot is added below, for notes
+ * that belong to the place where the box is used.
+ */
+import { byName } from '../data/win16api';
+
+interface Props {
+	name: string;
+	/** Show the lesson that introduces the function (reference page). */
+	showLesson?: boolean;
+}
+const { name, showLesson = false } = Astro.props;
+const e = byName.get(name);
+if (!e) throw new Error(`Api: unknown function ${name}`);
+const id = `api-${name.toLowerCase()}`;
+const lessonSlug = [
+	'',
+	'01-hello-windows',
+	'02-living-in-16-bits',
+	'03-painting-and-resources',
+][e.lesson];
+---
+
+<div class="api" id={showLesson ? id : undefined}>
+	<div class="api-head">
+		<code class="api-name">{e.name}</code>
+		{
+			showLesson && lessonSlug && (
+				<a class="api-lesson" href={`/learn-msvc/lessons/${lessonSlug}/`}>
+					Lesson {e.lesson}
+				</a>
+			)
+		}
+	</div>
+	<pre class="api-proto">{e.proto}</pre>
+	<p class="api-desc" set:html={e.desc} />
+	{
+		e.params && (
+			<dl class="api-params">
+				{e.params.map((p) => (
+					<>
+						<dt>
+							<code>{p.name}</code>
+						</dt>
+						<dd set:html={p.text} />
+					</>
+				))}
+			</dl>
+		)
+	}
+	{Astro.slots.has('default') && <div class="api-extra"><slot /></div>}
+</div>
+
+<style>
+	.api {
+		border: 1px solid var(--sl-color-gray-5);
+		border-inline-start: 4px solid #1f6fb2;
+		background: color-mix(in srgb, #1f6fb2 6%, transparent);
+		padding: 0.6rem 0.9rem;
+		margin-block: 1rem;
+		scroll-margin-top: 5rem;
+	}
+	.api-head {
+		display: flex;
+		justify-content: space-between;
+		align-items: baseline;
+	}
+	.api-name {
+		font-weight: 700;
+		font-size: 1.05em;
+		background: none;
+		padding: 0;
+	}
+	.api-lesson {
+		font-size: 0.8em;
+	}
+	.api-proto {
+		margin: 0.4rem 0;
+		padding: 0.4rem 0.6rem;
+		background: var(--sl-color-gray-6);
+		font-size: 0.85em;
+		overflow-x: auto;
+		white-space: pre;
+	}
+	.api-desc {
+		margin: 0.3rem 0 0;
+	}
+	.api-params {
+		margin: 0.6rem 0 0;
+		font-size: 0.92em;
+	}
+	.api-params dt {
+		margin: 0.4rem 0 0;
+	}
+	.api-params dd {
+		margin: 0.1rem 0 0 1.2rem;
+	}
+</style>
