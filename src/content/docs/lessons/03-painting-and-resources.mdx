@@ -8,7 +8,7 @@ import ModernCpp from '../../../components/ModernCpp.astro';
 import Quiz from '../../../components/Quiz.astro';
 import Api from '../../../components/Api.astro';
 import ApiLink from '../../../components/ApiLink.astro';
-import BitBltSteps from '../../../components/BitBltSteps.astro';
+import BitBltFigure from '../../../components/BitBltFigure.astro';
 import Zoomable from '../../../components/Zoomable.astro';
 import RectPixels from '../../../components/RectPixels.astro';
 import PieceNotation from '../../../components/PieceNotation.astro';
@@ -180,7 +180,9 @@ A font made with `CreateFont` is a **logical font**: a description of the font y
 
 A **bitmap** is a picture stored pixel by pixel. Bitmaps are GDI objects, like pens and brushes. But you cannot copy a bitmap to the screen directly: the function that copies pixels, `BitBlt` ("bit block transfer"), copies from one **device context** to another, never from a bitmap.
 
-So you need a second device context whose drawing surface **is** the bitmap. That is a **memory device context**. You make one with `CreateCompatibleDC`, which gives it the same pixel format as the screen. A new memory device context draws onto a tiny 1 × 1 bitmap. When you select your bitmap into it with `SelectObject`, your bitmap becomes its drawing surface. Now `BitBlt` can copy from the memory device context to the window. Step 7 walks through the calls.
+So you need a second device context whose drawing surface **is** the bitmap. That is a **memory device context**. You make one with `CreateCompatibleDC`, which gives it the same pixel format as the screen. A new memory device context draws onto a tiny 1 × 1 bitmap. When you select your bitmap into it with `SelectObject`, your bitmap becomes its drawing surface. Now `BitBlt` can copy from the memory device context to the window.
+
+<BitBltFigure />
 
 `BitBlt` can also combine the source pixels with the destination, for example with XOR. `SRCCOPY` simply copies. Lesson 7 uses the other raster operations.
 
@@ -551,11 +553,16 @@ typedef struct tagBITMAP
 <Api name="BitBlt" />
 <Api name="DeleteDC" />
 
-`DrawBitmap` follows a pattern you will use for every bitmap. Step through it:
+`DrawBitmap` follows a pattern you will use for every bitmap, as described in the section "Bitmaps":
 
-<BitBltSteps />
+1. Ask the bitmap for its size, with `GetObject` and a `BITMAP` structure.
+2. Create a memory device context compatible with the window's device context.
+3. Select the bitmap into it, and keep the bitmap that was selected before.
+4. Copy the whole bitmap with `BitBlt` from the memory device context, at (0, 0), to the window, at (x, y).
+5. Select the old bitmap again, so that yours is no longer selected.
+6. Delete the memory device context.
 
-Call 5 matters because of the rules for GDI objects: a bitmap can be selected into only one device context at a time, and it must not be selected anywhere when you delete it in `WM_DESTROY`.
+Point 5 matters because of the rules for GDI objects: a bitmap can be selected into only one device context at a time, and it must not be selected anywhere when you delete it in `WM_DESTROY`.
 
 **Check:** the red title and the yellow panel appear.
 

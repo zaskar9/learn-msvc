@@ -1,0 +1,144 @@
+---
+/**
+ * Static figure: BitBlt copies from a memory device context, whose drawing
+ * surface is the selected bitmap, to the window's device context. Same
+ * visual language as BuildPipeline: device contexts in orange, bitmaps in
+ * blue.
+ */
+---
+
+<figure class="bf not-content">
+	<div class="bf-scene">
+		<div class="bf-dc">
+			<div class="bf-dc-name">window device context</div>
+			<div class="bf-surface bf-window">
+				<span class="bf-copied">TETЯIS</span>
+			</div>
+			<div class="bf-note">from <code>BeginPaint</code></div>
+		</div>
+		<div class="bf-arrow">
+			<span>BitBlt</span>
+			<svg viewBox="0 0 100 12" preserveAspectRatio="none" aria-hidden="true">
+				<path d="M100 6 H3 M11 1 L2 6 L11 11" vector-effect="non-scaling-stroke"></path>
+			</svg>
+		</div>
+		<div class="bf-dc">
+			<div class="bf-dc-name">memory device context</div>
+			<div class="bf-surface">
+				<span class="bf-bmp">your bitmap</span>
+			</div>
+			<div class="bf-note">bitmap selected with <code>SelectObject</code></div>
+		</div>
+	</div>
+	<p class="bf-legend">
+		<span class="bf-tag bf-tag-dc">device context</span>
+		<span class="bf-tag bf-tag-bmp">bitmap</span>
+	</p>
+</figure>
+
+<style>
+	.bf {
+		margin-block: 1.5rem;
+		border: 1px solid var(--sl-color-gray-5);
+		border-radius: 0.5rem;
+		padding: 1rem;
+		font-size: var(--sl-text-sm);
+	}
+	.bf-scene {
+		display: grid;
+		grid-template-columns: 1fr 6rem 1fr;
+		align-items: center;
+		max-width: 34rem;
+		margin-inline: auto;
+	}
+	.bf-dc {
+		border: 1px solid #e8a33d;
+		background: color-mix(in srgb, #e8a33d 18%, transparent);
+		border-radius: 0.3rem;
+		padding: 0.4rem 0.5rem 0.5rem;
+	}
+	.bf-dc-name {
+		color: var(--sl-color-white);
+		margin-bottom: 0.35rem;
+		text-align: center;
+	}
+	.bf-surface {
+		height: 3.2rem;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		border: 1px dashed var(--sl-color-gray-4);
+		border-radius: 0.2rem;
+	}
+	.bf-window {
+		background: #000;
+	}
+	.bf-copied {
+		color: #ff5555;
+		font-family: Georgia, 'Times New Roman', serif;
+		font-weight: 700;
+		letter-spacing: 0.05em;
+		font-size: 1.1rem;
+	}
+	.bf-bmp {
+		color: var(--sl-color-white);
+		border: 1px solid #4c8bf5;
+		background: color-mix(in srgb, #4c8bf5 15%, transparent);
+		border-radius: 0.3rem;
+		padding: 0.25rem 0.6rem;
+		font-family: var(--sl-font-mono);
+		white-space: nowrap;
+	}
+	.bf-note {
+		margin-top: 0.35rem;
+		text-align: center;
+		color: var(--sl-color-gray-3);
+		font-size: 0.85em;
+	}
+	.bf-note code {
+		font-size: 1em;
+	}
+	.bf-arrow {
+		text-align: center;
+		color: var(--sl-color-white);
+		font-family: var(--sl-font-mono);
+		padding-inline: 0.4rem;
+	}
+	.bf-arrow svg {
+		display: block;
+		width: 100%;
+		height: 0.8rem;
+		overflow: visible;
+	}
+	.bf-arrow path {
+		fill: none;
+		stroke: var(--sl-color-white);
+		stroke-width: 1.5;
+	}
+	.bf-legend {
+		display: flex;
+		gap: 0.5rem;
+		justify-content: flex-end;
+		margin: 0.5rem 0 0 0;
+	}
+	.bf-tag {
+		font-size: 0.7rem;
+		padding: 0.1rem 0.4rem;
+		border-radius: 0.3rem;
+		border: 1px solid;
+		color: var(--sl-color-white);
+	}
+	.bf-tag-dc {
+		border-color: #e8a33d;
+		background: color-mix(in srgb, #e8a33d 18%, transparent);
+	}
+	.bf-tag-bmp {
+		border-color: #4c8bf5;
+		background: color-mix(in srgb, #4c8bf5 15%, transparent);
+	}
+	@media (max-width: 36rem) {
+		.bf-scene {
+			grid-template-columns: 1fr 4rem 1fr;
+		}
+	}
+</style>
