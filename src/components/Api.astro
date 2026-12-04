@@ -4,7 +4,7 @@
  * from src/data/win16api.ts. Text in the slot is added below, for notes
  * that belong to the place where the box is used.
  */
-import { byName } from '../data/win16api';
+import { byName, anchor } from '../data/win16api';
 
 interface Props {
 	name: string;
@@ -14,12 +14,13 @@ interface Props {
 const { name, showLesson = false } = Astro.props;
 const e = byName.get(name);
 if (!e) throw new Error(`Api: unknown function ${name}`);
-const id = `api-${name.toLowerCase()}`;
+const id = anchor(name);
 const lessonSlug = [
 	'',
 	'01-hello-windows',
 	'02-living-in-16-bits',
 	'03-painting-and-resources',
+	'04-mfc-by-hand',
 ][e.lesson];
 ---
 

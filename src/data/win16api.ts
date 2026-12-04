@@ -14,6 +14,8 @@ export interface ApiParam {
 
 export interface ApiEntry {
 	name: string;
+	/** 'mfc' for MFC classes and members, otherwise the Windows API. */
+	lib?: 'mfc';
 	group: string;
 	lesson: number;
 	proto: string;
@@ -477,4 +479,288 @@ export const api: ApiEntry[] = [
 	},
 ];
 
+export const mfcGroups = [
+	'The application',
+	'Windows',
+	'Message maps',
+	'Device contexts',
+	'GDI objects',
+	'Helper classes',
+];
+
+const mfc: ApiEntry[] = [
+	// The application
+	{
+		name: 'CWinApp',
+		group: 'The application',
+		lesson: 4,
+		proto: `class CWinApp : public CCmdTarget
+{
+public:
+    CWinApp(const char* pszAppName = NULL);
+
+    HINSTANCE m_hInstance;      // as passed to WinMain
+    int       m_nCmdShow;       // as passed to WinMain
+    CWnd*     m_pMainWnd;       // the main window
+
+    HICON   LoadIcon(UINT nIDResource) const;
+    HCURSOR LoadStandardCursor(LPCSTR lpszCursorName) const;
+
+    virtual BOOL InitInstance();
+    virtual int  Run();
+    virtual int  ExitInstance();
+    ...
+};`,
+		desc: 'The base class of the application. A program has exactly one object of a class derived from it, usually a global variable called <code>theApp</code>. MFC\'s <code>WinMain</code> calls <code>InitInstance</code>, and then <code>Run</code>, which is the message loop.',
+		params: [
+			{ name: 'InitInstance', text: 'Override it to create the main window. Return <code>TRUE</code> to continue, or <code>FALSE</code> to end the program at once.' },
+			{ name: 'm_pMainWnd', text: 'Set it to the main window in <code>InitInstance</code>. When this window is destroyed, MFC ends the message loop. If it is <code>NULL</code>, <code>Run</code> ends the program right away.' },
+			{ name: 'LoadIcon', text: 'Loads an icon from the program\'s resources, by number.' },
+			{ name: 'LoadStandardCursor', text: 'Loads a predefined cursor, such as <code>IDC_ARROW</code>.' },
+		],
+	},
+	{
+		name: 'AfxGetApp',
+		group: 'The application',
+		lesson: 4,
+		proto: 'CWinApp* AfxGetApp();',
+		desc: 'Returns the application object, from anywhere in the program. The <code>CWinApp</code> constructor stores <code>this</code> in a global variable for it.',
+	},
+
+	// Windows
+	{
+		name: 'CWnd',
+		group: 'Windows',
+		lesson: 4,
+		proto: `class CWnd : public CCmdTarget
+{
+public:
+    HWND m_hWnd;                // the window, or NULL
+
+    BOOL    ShowWindow(int nCmdShow);
+    void    UpdateWindow();
+    LRESULT SendMessage(UINT message, WPARAM wParam = 0, LPARAM lParam = 0);
+    int     MessageBox(LPCSTR lpszText, LPCSTR lpszCaption = NULL,
+                       UINT nType = MB_OK);
+    virtual BOOL DestroyWindow();
+    ...
+protected:
+    virtual void PostNcDestroy();
+};`,
+		desc: 'The base class of all windows. A <code>CWnd</code> object holds the window handle in <code>m_hWnd</code>. Most member functions are the API functions of the same name, with the <code>HWND</code> parameter left out. <code>MessageBox</code> without a caption uses the application\'s name.',
+		params: [
+			{ name: 'PostNcDestroy', text: 'Called after the last message to the window, <code>WM_NCDESTROY</code>. <code>CFrameWnd</code> overrides it with <code>delete this</code>.' },
+		],
+	},
+	{
+		name: 'CFrameWnd::Create',
+		group: 'Windows',
+		lesson: 4,
+		proto: `BOOL Create(LPCSTR lpszClassName,
+            LPCSTR lpszWindowName,
+            DWORD dwStyle = WS_OVERLAPPEDWINDOW,
+            const RECT& rect = rectDefault,
+            CWnd* pParentWnd = NULL,
+            LPCSTR lpszMenuName = NULL,
+            DWORD dwExStyle = 0,
+            CCreateContext* pContext = NULL);`,
+		desc: 'Creates the window for a <code>CFrameWnd</code> object, loads its menu, and stores the handle in <code>m_hWnd</code>. Returns <code>FALSE</code> on failure.',
+		params: [
+			{ name: 'lpszClassName', text: 'A registered window class, for example from <code>AfxRegisterWndClass</code>. <code>NULL</code>: MFC\'s own frame class, with a white background and MFC\'s icon.' },
+			{ name: 'lpszWindowName', text: 'The title.' },
+			{ name: 'dwStyle', text: 'The window style, as for <code>CreateWindow</code>.' },
+			{ name: 'rect', text: '<code>left</code> and <code>top</code> are the position, <code>right - left</code> and <code>bottom - top</code> the size of the whole window. <code>rectDefault</code> lets Windows choose both.' },
+			{ name: 'pParentWnd', text: '<code>NULL</code> for a main window.' },
+			{ name: 'lpszMenuName', text: 'The menu resource, for example <code>MAKEINTRESOURCE(IDR_MAINMENU)</code>.' },
+			{ name: 'dwExStyle, pContext', text: 'An extended style, and the document and view to create (Lesson 5). Leave the defaults.' },
+		],
+	},
+	{
+		name: 'AfxRegisterWndClass',
+		group: 'Windows',
+		lesson: 4,
+		proto: `const char* AfxRegisterWndClass(UINT nClassStyle,
+                                HCURSOR hCursor = 0,
+                                HBRUSH hbrBackground = 0,
+                                HICON hIcon = 0);`,
+		desc: 'Registers a window class with MFC\'s window procedure and the given class style, cursor, background brush and icon, unless such a class exists already. Returns its name, which MFC makes up from the four values. The name is in a static buffer: use it before the next call, or copy it.',
+	},
+	{
+		name: 'CFrameWnd::m_bAutoMenuEnable',
+		group: 'Windows',
+		lesson: 4,
+		proto: 'BOOL m_bAutoMenuEnable;      // TRUE by default',
+		desc: 'When <code>TRUE</code>, the frame window enables every menu item that has a handler, and disables every item without one, each time a menu opens. The <code>GRAYED</code> flag in the resource script no longer matters. When <code>FALSE</code>, menu items keep the state they have.',
+	},
+
+	// Message maps
+	{
+		name: 'BEGIN_MESSAGE_MAP',
+		group: 'Message maps',
+		lesson: 4,
+		proto: `// In the class declaration (.H), as its last line:
+    DECLARE_MESSAGE_MAP()
+
+// In the implementation (.CPP):
+BEGIN_MESSAGE_MAP(CMyClass, CBaseClass)
+    // one entry per handled message
+END_MESSAGE_MAP()`,
+		desc: 'A message map is a table of the messages a class handles, with a pointer to the table of its base class. <code>DECLARE_MESSAGE_MAP</code> declares the table and a virtual function that returns it. <code>BEGIN_MESSAGE_MAP</code> and <code>END_MESSAGE_MAP</code> define them. The base class must be the direct base class, or messages that it handles get lost.',
+	},
+	{
+		name: 'ON_WM_PAINT',
+		group: 'Message maps',
+		lesson: 4,
+		proto: `ON_WM_PAINT()       // calls  afx_msg void OnPaint();`,
+		desc: 'One entry for <code>WM_PAINT</code>. Every <code>ON_WM_...</code> macro fixes the name and the parameters of its handler, which MFC unpacks from <code>wParam</code> and <code>lParam</code>. For example, <code>ON_WM_CREATE()</code> calls <code>int OnCreate(LPCREATESTRUCT)</code>. <code>afx_msg</code> is an empty macro that marks handlers for the reader.',
+	},
+	{
+		name: 'ON_COMMAND',
+		group: 'Message maps',
+		lesson: 4,
+		proto: `ON_COMMAND(id, memberFxn)   // calls  afx_msg void memberFxn();`,
+		desc: 'One entry for <code>WM_COMMAND</code> with a menu item or control identifier. You choose the name of the handler. The macro casts the member function pointer, so the compiler does not notice a handler with the wrong parameters.',
+	},
+
+	// Device contexts
+	{
+		name: 'CPaintDC',
+		group: 'Device contexts',
+		lesson: 4,
+		proto: `class CPaintDC : public CDC
+{
+public:
+    CPaintDC(CWnd* pWnd);       // calls BeginPaint
+    virtual ~CPaintDC();        // calls EndPaint
+    PAINTSTRUCT m_ps;
+};`,
+		desc: 'The device context for <code>OnPaint</code>. Create it as a local variable: the constructor calls <code>BeginPaint</code>, and the destructor calls <code>EndPaint</code> when the handler returns.',
+	},
+	{
+		name: 'CDC: lines and shapes',
+		group: 'Device contexts',
+		lesson: 4,
+		proto: `class CDC : public CObject
+{
+public:
+    HDC m_hDC;
+
+    virtual CGdiObject* SelectStockObject(int nIndex);
+    CPen*   SelectObject(CPen* pPen);
+    CBrush* SelectObject(CBrush* pBrush);
+
+    void   FillRect(LPCRECT lpRect, CBrush* pBrush);
+    BOOL   Rectangle(int x1, int y1, int x2, int y2);
+    BOOL   Rectangle(LPCRECT lpRect);
+    CPoint MoveTo(int x, int y);
+    BOOL   LineTo(int x, int y);
+    ...
+};`,
+		desc: 'A device context. Every GDI function that takes an <code>HDC</code> is a member function of the same name, with the <code>HDC</code> left out. <code>SelectObject</code> returns the object that was selected before, as a pointer. If MFC has no object for that handle, it makes a <em>temporary</em> one, which it deletes when the program is idle again, so do not keep the pointer after the handler returns. <code>SelectStockObject</code> returns a <code>CGdiObject*</code>: cast it to the kind you selected.',
+	},
+	{
+		name: 'CDC: bitmaps',
+		group: 'Device contexts',
+		lesson: 4,
+		proto: `CDC();                          // no device context yet
+virtual ~CDC();                 // deletes it, if there is one
+BOOL     CreateCompatibleDC(CDC* pDC);
+CBitmap* SelectObject(CBitmap* pBitmap);
+BOOL     BitBlt(int x, int y, int nWidth, int nHeight,
+                CDC* pSrcDC, int xSrc, int ySrc, DWORD dwRop);`,
+		desc: 'A memory device context is a local <code>CDC</code> on which you call <code>CreateCompatibleDC</code>. Its destructor calls <code>DeleteDC</code>. The pattern from Lesson 3 stays the same, including selecting the old bitmap back.',
+	},
+	{
+		name: 'CDC: text',
+		group: 'Device contexts',
+		lesson: 4,
+		proto: `virtual CFont*   SelectObject(CFont* pFont);
+virtual COLORREF SetTextColor(COLORREF crColor);
+int              SetBkMode(int nBkMode);
+UINT             SetTextAlign(UINT nFlags);
+virtual BOOL     TextOut(int x, int y, LPCSTR lpszString, int nCount);
+BOOL             TextOut(int x, int y, const CString& str);`,
+		desc: 'The text functions of Lesson 3, as members of <code>CDC</code>.',
+	},
+
+	// GDI objects
+	{
+		name: 'CGdiObject',
+		group: 'GDI objects',
+		lesson: 4,
+		proto: `class CGdiObject : public CObject
+{
+public:
+    HGDIOBJ m_hObject;          // the GDI object, or NULL
+    BOOL DeleteObject();
+    int  GetObject(int nCount, LPVOID lpObject) const;
+    virtual ~CGdiObject();      // calls DeleteObject
+};`,
+		desc: 'The base class of <code>CPen</code>, <code>CBrush</code>, <code>CFont</code> and <code>CBitmap</code>. Constructing one creates no GDI object yet. A <code>Create...</code> or <code>Load...</code> member does that. The destructor deletes the GDI object. It must not be selected into a device context at that moment.',
+	},
+	{
+		name: 'CBrush',
+		group: 'GDI objects',
+		lesson: 4,
+		proto: `CBrush();
+CBrush(COLORREF crColor);       // a solid brush
+BOOL CreateSolidBrush(COLORREF crColor);`,
+		desc: 'A brush. An array of brushes uses the constructor without parameters, so create them with <code>CreateSolidBrush</code>.',
+	},
+	{
+		name: 'CBitmap',
+		group: 'GDI objects',
+		lesson: 4,
+		proto: `BOOL LoadBitmap(UINT nIDResource);
+BOOL LoadBitmap(LPCSTR lpszResourceName);`,
+		desc: 'A bitmap, loaded from the program\'s resources by number or name. No <code>MAKEINTRESOURCE</code> is needed for a number.',
+	},
+	{
+		name: 'CFont',
+		group: 'GDI objects',
+		lesson: 4,
+		proto: `BOOL CreateFont(int nHeight, int nWidth, int nEscapement,
+                int nOrientation, int nWeight, BYTE bItalic,
+                BYTE bUnderline, BYTE cStrikeOut, BYTE nCharSet,
+                BYTE nOutPrecision, BYTE nClipPrecision,
+                BYTE nQuality, BYTE nPitchAndFamily,
+                LPCSTR lpszFacename);
+BOOL CreateFontIndirect(const LOGFONT FAR* lpLogFont);`,
+		desc: 'A font. The parameters are those of the Windows function <a href="/learn-msvc/reference/api/#api-createfont"><code>CreateFont</code></a>.',
+	},
+
+	// Helper classes
+	{
+		name: 'CRect',
+		group: 'Helper classes',
+		lesson: 4,
+		proto: `class CRect : public tagRECT
+{
+public:
+    CRect(int l, int t, int r, int b);
+    int  Width() const;
+    int  Height() const;
+    void InflateRect(int x, int y);
+    void OffsetRect(int x, int y);
+    operator LPRECT();
+    operator LPCRECT() const;
+    ...
+};`,
+		desc: 'A <code>RECT</code> with member functions. Because of its conversion operators, you can pass a <code>CRect</code> wherever a function expects a pointer to a <code>RECT</code>. <code>InflateRect</code> with negative values shrinks the rectangle on all sides. <code>OffsetRect</code> moves it.',
+	},
+];
+
+for (const e of mfc) e.lib = 'mfc';
+api.push(...mfc);
+
 export const byName = new Map(api.map((e) => [e.name, e]));
+
+/** The anchor of an entry on its reference page. */
+export function anchor(name: string): string {
+	return 'api-' + name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/-$/, '');
+}
+
+/** The reference page of an entry. */
+export function refPage(e: ApiEntry): string {
+	return e.lib === 'mfc' ? '/learn-msvc/reference/mfc/' : '/learn-msvc/reference/api/';
+}

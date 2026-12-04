@@ -43,10 +43,15 @@ export default defineConfig({
 					],
 				},
 				{
+					label: 'Part II: MFC 2.0',
+					items: [{ label: '4. MFC by hand', slug: 'lessons/04-mfc-by-hand' }],
+				},
+				{
 					label: 'Reference',
 					items: [
 						{ label: 'Glossary', slug: 'reference/glossary' },
 						{ label: 'Win16 API', slug: 'reference/api' },
+						{ label: 'MFC 2.0', slug: 'reference/mfc' },
 						{ label: 'Period manuals and sources', slug: 'reference/sources' },
 					],
 				},

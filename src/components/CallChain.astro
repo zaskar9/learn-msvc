@@ -1,0 +1,165 @@
+---
+/**
+ * Static figure: a chain of calls or lookups from top to bottom. Each box
+ * belongs to Windows, to MFC or to your code, in the colours of the other
+ * figures (orange for tools and MFC, blue for your files and code).
+ */
+interface Step {
+	/** The function or table, shown in a monospace font. */
+	label: string;
+	who: 'windows' | 'mfc' | 'yours';
+	/** What happens there. HTML. */
+	note?: string;
+	/** Text next to the arrow that leads to this box. */
+	via?: string;
+}
+interface Props {
+	steps: Step[];
+	caption?: string;
+}
+const { steps, caption } = Astro.props;
+const whoText = { windows: 'Windows', mfc: 'MFC', yours: 'your code' };
+---
+
+<figure class="cc not-content">
+	<ol class="cc-chain">
+		{
+			steps.map((s, i) => (
+				<li class="cc-row">
+					{i > 0 && (
+						<div class="cc-arrow">
+							<svg viewBox="0 0 12 22" aria-hidden="true">
+								<path d="M6 0 V20 M1 14 L6 21 L11 14" />
+							</svg>
+							{s.via && <span class="cc-via">{s.via}</span>}
+						</div>
+					)}
+					<div class="cc-line">
+						<div class={`cc-box cc-${s.who}`}>
+							<code>{s.label}</code>
+							<span class="cc-who">{whoText[s.who]}</span>
+						</div>
+						{s.note && <p class="cc-note" set:html={s.note} />}
+					</div>
+				</li>
+			))
+		}
+	</ol>
+	{caption && <figcaption>{caption}</figcaption>}
+	<p class="cc-legend">
+		<span class="cc-tag cc-windows">Windows</span>
+		<span class="cc-tag cc-mfc">MFC</span>
+		<span class="cc-tag cc-yours">your code</span>
+	</p>
+</figure>
+
+<style>
+	.cc {
+		margin-block: 1.5rem;
+		border: 1px solid var(--sl-color-gray-5);
+		border-radius: 0.5rem;
+		padding: 1rem;
+		font-size: var(--sl-text-sm);
+	}
+	.cc-chain {
+		list-style: none;
+		margin: 0;
+		padding: 0;
+	}
+	.cc-row {
+		margin: 0;
+	}
+	.cc-line {
+		display: grid;
+		grid-template-columns: 17.5rem 1fr;
+		gap: 1rem;
+		align-items: center;
+	}
+	.cc-box {
+		border: 1px solid;
+		border-radius: 0.3rem;
+		padding: 0.35rem 0.6rem;
+		display: flex;
+		justify-content: space-between;
+		align-items: baseline;
+		gap: 0.5rem;
+	}
+	.cc-box code {
+		background: none;
+		padding: 0;
+		color: var(--sl-color-white);
+		white-space: nowrap;
+	}
+	.cc-who {
+		font-size: 0.75em;
+		color: var(--sl-color-gray-3);
+		white-space: nowrap;
+	}
+	.cc-windows {
+		border-color: var(--sl-color-gray-3);
+		background: color-mix(in srgb, var(--sl-color-gray-3) 15%, transparent);
+	}
+	.cc-mfc {
+		border-color: #e8a33d;
+		background: color-mix(in srgb, #e8a33d 18%, transparent);
+	}
+	.cc-yours {
+		border-color: #4c8bf5;
+		background: color-mix(in srgb, #4c8bf5 15%, transparent);
+	}
+	.cc-note {
+		margin: 0;
+		color: var(--sl-color-gray-2);
+	}
+	.cc-arrow {
+		width: 17.5rem;
+		display: flex;
+		justify-content: center;
+		position: relative;
+		height: 1.4rem;
+	}
+	.cc-arrow svg {
+		width: 0.75rem;
+		height: 1.4rem;
+	}
+	.cc-arrow path {
+		fill: none;
+		stroke: var(--sl-color-gray-2);
+		stroke-width: 1.5;
+	}
+	.cc-via {
+		position: absolute;
+		left: calc(50% + 0.8rem);
+		top: 50%;
+		transform: translateY(-50%);
+		font-size: 0.8em;
+		color: var(--sl-color-gray-3);
+		white-space: nowrap;
+	}
+	figcaption {
+		margin-top: 0.8rem;
+		color: var(--sl-color-gray-3);
+	}
+	.cc-legend {
+		display: flex;
+		gap: 0.5rem;
+		justify-content: flex-end;
+		margin: 0.5rem 0 0 0;
+	}
+	.cc-tag {
+		font-size: 0.7rem;
+		padding: 0.1rem 0.4rem;
+		border-radius: 0.3rem;
+		border: 1px solid;
+		color: var(--sl-color-white);
+	}
+	@media (max-width: 40rem) {
+		.cc-line {
+			grid-template-columns: 1fr;
+			gap: 0.3rem;
+		}
+		.cc-arrow {
+			width: 100%;
+		}
+	}
+</style>

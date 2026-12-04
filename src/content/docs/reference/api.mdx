@@ -17,41 +17,41 @@ Some notes on reading the prototypes:
 
 ## Windows and the message loop
 
-{api.filter((e) => e.group === 'Windows and the message loop').map((e) => <Api name={e.name} showLesson />)}
+{api.filter((e) => !e.lib && e.group === 'Windows and the message loop').map((e) => <Api name={e.name} showLesson />)}
 
 ## Messages
 
-{api.filter((e) => e.group === 'Messages').map((e) => <Api name={e.name} showLesson />)}
+{api.filter((e) => !e.lib && e.group === 'Messages').map((e) => <Api name={e.name} showLesson />)}
 
 ## Device contexts and painting
 
-{api.filter((e) => e.group === 'Device contexts and painting').map((e) => <Api name={e.name} showLesson />)}
+{api.filter((e) => !e.lib && e.group === 'Device contexts and painting').map((e) => <Api name={e.name} showLesson />)}
 
 ## Lines and shapes
 
-{api.filter((e) => e.group === 'Lines and shapes').map((e) => <Api name={e.name} showLesson />)}
+{api.filter((e) => !e.lib && e.group === 'Lines and shapes').map((e) => <Api name={e.name} showLesson />)}
 
 ## GDI objects
 
-{api.filter((e) => e.group === 'GDI objects').map((e) => <Api name={e.name} showLesson />)}
+{api.filter((e) => !e.lib && e.group === 'GDI objects').map((e) => <Api name={e.name} showLesson />)}
 
 ## Text and fonts
 
-{api.filter((e) => e.group === 'Text and fonts').map((e) => <Api name={e.name} showLesson />)}
+{api.filter((e) => !e.lib && e.group === 'Text and fonts').map((e) => <Api name={e.name} showLesson />)}
 
 ## Bitmaps
 
-{api.filter((e) => e.group === 'Bitmaps').map((e) => <Api name={e.name} showLesson />)}
+{api.filter((e) => !e.lib && e.group === 'Bitmaps').map((e) => <Api name={e.name} showLesson />)}
 
 ## Resources
 
-{api.filter((e) => e.group === 'Resources').map((e) => <Api name={e.name} showLesson />)}
+{api.filter((e) => !e.lib && e.group === 'Resources').map((e) => <Api name={e.name} showLesson />)}
 
 ## Memory
 
-{api.filter((e) => e.group === 'Memory').map((e) => <Api name={e.name} showLesson />)}
+{api.filter((e) => !e.lib && e.group === 'Memory').map((e) => <Api name={e.name} showLesson />)}
 
 ## Strings and other helpers
 
-{api.filter((e) => e.group === 'Strings and other helpers').map((e) => <Api name={e.name} showLesson />)}
+{api.filter((e) => !e.lib && e.group === 'Strings and other helpers').map((e) => <Api name={e.name} showLesson />)}
 

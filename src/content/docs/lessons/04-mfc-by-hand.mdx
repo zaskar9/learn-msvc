@@ -1,0 +1,602 @@
+---
+title: '4. MFC by hand'
+description: The Tetris board from Lesson 3, rebuilt with MFC 2.0 and without any wizard. CWinApp, CFrameWnd, message maps, and the classes that wrap device contexts and GDI objects.
+---
+
+import { Code } from '@astrojs/starlight/components';
+import ModernCpp from '../../../components/ModernCpp.astro';
+import Quiz from '../../../components/Quiz.astro';
+import Api from '../../../components/Api.astro';
+import ApiLink from '../../../components/ApiLink.astro';
+import CallChain from '../../../components/CallChain.astro';
+import Zoomable from '../../../components/Zoomable.astro';
+import tetrisH from '../../../../code/lesson04/SOLUTION/TETRIS.H?raw';
+import tetrisCpp from '../../../../code/lesson04/SOLUTION/TETRIS.CPP?raw';
+import mainfrmH from '../../../../code/lesson04/SOLUTION/MAINFRM.H?raw';
+import mainfrmCpp from '../../../../code/lesson04/SOLUTION/MAINFRM.CPP?raw';
+import winTetris from '../../../assets/lesson03/win-tetris.png';
+
+<div class="lesson-meta">
+	<span><strong>Part II</strong> MFC 2.0</span>
+	<span><strong>Time</strong> about 2 to 3 hours</span>
+	<span><strong>Disk</strong> <a href="/learn-msvc/disks/lesson04.img" download>lesson04.img</a></span>
+</div>
+
+## Goals
+
+After this lesson you will be able to:
+
+- explain where MFC hides `WinMain` and the message loop, and what is left for you to write,
+- tell a C++ window object from the window it stands for, and manage the lifetime of both,
+- handle messages and menu commands with a message map,
+- draw with `CDC` and the GDI object classes, and know what their destructors do for you,
+- find out what MFC does by reading its source code.
+
+Part II starts with MFC, but not yet with its wizards. You rebuild the program from Lesson 3 by hand, in two small classes. The picture stays the same, so you can concentrate on what MFC changes. In Lesson 5, AppWizard writes the skeleton of the real game for you, and you will recognize every piece of it.
+
+## Where did WinMain go?
+
+An MFC program has no `WinMain` of its own. MFC's library contains one, in `WINMAIN.CPP`, and the linker takes it from there. What you write instead is a class derived from `CWinApp`, and **one global object** of it:
+
+```cpp
+class CTetrisApp : public CWinApp
+{
+public:
+    virtual BOOL InitInstance();
+};
+
+CTetrisApp theApp;
+```
+
+Like every global object, `theApp` is constructed before `WinMain` runs. The `CWinApp` constructor stores its address in a global variable, and that is how MFC's `WinMain` finds your application. It then calls the virtual functions of your object in this order:
+
+<CallChain
+	steps={[
+		{ label: 'WinMain', who: 'mfc', note: 'Called by Windows. In <code>WINMAIN.CPP</code>.' },
+		{ label: 'AfxWinInit', who: 'mfc', note: 'Stores <code>hInstance</code>, <code>nCmdShow</code> and the other arguments in the application object, and registers MFC\'s window classes.' },
+		{ label: 'InitApplication', who: 'mfc', note: 'Only in the first instance, like <code>RegisterClass</code> in Lesson 1. Rarely overridden.' },
+		{ label: 'InitInstance', who: 'yours', note: 'Creates the main window and stores it in <code>m_pMainWnd</code>. Returns <code>FALSE</code> to give up.' },
+		{ label: 'Run', who: 'mfc', note: 'The message loop: <code>GetMessage</code>, <code>TranslateMessage</code>, <code>DispatchMessage</code>, until <code>WM_QUIT</code>. When the queue is empty, it calls <code>OnIdle</code>.' },
+		{ label: 'ExitInstance', who: 'mfc', note: 'Cleans up and returns the exit code.' },
+	]}
+/>
+
+So `InitInstance` is what remains of your `WinMain`: everything before the message loop. And the message loop is still there. `CWinApp::Run` in `APPCORE.CPP` is the loop from Lesson 1, with two additions: a hook for keyboard shortcuts, and **idle processing**. Whenever the queue is empty, MFC does small jobs, such as updating menus and deleting temporary objects, which you will meet below.
+
+The program ends when the main window is destroyed. MFC's frame window then calls `PostQuitMessage` for you.
+
+<ModernCpp title="A global object as the entry point">
+Relying on a global constructor to register the application is a trick that modern code avoids, because the order in which global objects of different files are constructed is undefined. MFC gets away with it because nothing else needs `theApp` before `WinMain`. A modern framework would ask you to create the application object in `main` and pass it in, as Qt does with `QApplication`.
+</ModernCpp>
+
+## Window objects and windows
+
+MFC wraps every window in a C++ object of class `CWnd` or a class derived from it. But the object and the window are two different things, with two different lifetimes:
+
+- **Constructing** a `CWnd` object creates no window. Its `m_hWnd` is `NULL`.
+- **`Create`** creates the window and stores its handle in `m_hWnd`. From now on, MFC routes the window's messages to this object.
+- **`DestroyWindow`**, or closing the window, destroys the window. The object still exists, unless someone deletes it.
+
+For frame windows, MFC decides that the object should not outlive its window. The last message a window receives is `WM_NCDESTROY`. When MFC has handled it, it calls the virtual function `PostNcDestroy`, and `CFrameWnd` overrides it with one line: `delete this`. So a frame window object deletes itself when its window is closed.
+
+That has a consequence you must never forget: **a frame window object must be created with `new`**. Never as a global, a member or a local variable, and never deleted by you.
+
+<ModernCpp title="delete this">
+`delete this` makes the object own itself. Today you would rather let the application own its main window through a `std::unique_ptr`, and let the window's destruction notify the owner. In 1993, self-ownership was the simplest rule that let MFC clean up after windows the user closed. MFC's own comment in `WINFRM.CPP` reads: never explicitly call delete on a frame window, use `DestroyWindow` instead.
+</ModernCpp>
+
+## Message maps
+
+In Lesson 1, your window procedure was one `switch` statement. MFC has a single window procedure for all windows, `AfxWndProc` in `WINCORE.CPP`. It finds the C++ object that belongs to the window handle, and passes the message on to the **message map** of the object's class.
+
+A message map is a table. Each entry says which message the class handles and which member function to call. You declare the table in the class with `DECLARE_MESSAGE_MAP()` and fill it in the .CPP file:
+
+```cpp
+BEGIN_MESSAGE_MAP(CMainFrame, CFrameWnd)
+    ON_WM_PAINT()
+    ON_COMMAND(IDM_EXIT, OnExit)
+END_MESSAGE_MAP()
+```
+
+Every table also points to the table of the base class. If MFC does not find the message in your class's table, it searches the base class's table, and so on up to `CWnd`. If no table has an entry, the message goes to `DefWindowProc`, as in Lesson 1:
+
+<CallChain
+	steps={[
+		{ label: 'DispatchMessage', who: 'windows', note: 'Called by the message loop in <code>CWinApp::Run</code>.' },
+		{ label: 'AfxWndProc', who: 'mfc', note: 'The window procedure of every MFC window. Finds the C++ object for the window handle.' },
+		{ label: 'CWnd::WindowProc', who: 'mfc', note: 'Searches the message maps, from the object\'s class upward.' },
+		{ label: 'CMainFrame::messageMap', who: 'yours', note: 'An entry for the message? Then MFC calls your handler, for example <code>OnPaint</code>.' },
+		{ label: 'CFrameWnd::messageMap', who: 'mfc', via: 'not found', note: 'The frame window handles many messages itself, for example <code>WM_CLOSE</code>.' },
+		{ label: 'CWnd::messageMap', who: 'mfc', via: 'not found', note: 'Handles a few messages for controls, and <code>WM_NCDESTROY</code>, which ends with <code>PostNcDestroy</code>. Then comes the empty map of <code>CCmdTarget</code>.' },
+		{ label: 'DefWindowProc', who: 'windows', via: 'not found', note: 'The default handling, as in Lesson 1.' },
+	]}
+/>
+
+`WM_COMMAND` takes a slightly longer route, because a command can also go to objects that are not windows. Lesson 6 follows it.
+
+There are two kinds of entries you need now:
+
+- **`ON_WM_...` macros**, one per Windows message, such as `ON_WM_PAINT()`. They fix the name and the parameters of the handler: `ON_WM_PAINT()` always calls `OnPaint()`, and `ON_WM_CREATE()` always calls `OnCreate(LPCREATESTRUCT)`. MFC unpacks `wParam` and `lParam` into these parameters for you.
+- **`ON_COMMAND(id, handler)`** handles `WM_COMMAND` from a menu item. Here you choose the name.
+
+Handlers are declared with `afx_msg`, a macro that expands to nothing. It only tells the reader, and in Lesson 6 ClassWizard, that the function is a message handler.
+
+Why a table and not a virtual function per message, as `InitInstance` is? Windows has over a hundred messages. A virtual function for each would give every window class a table of over a hundred function pointers, in memory, even if the class handles three of them. A message map has one entry per *handled* message. MFC even puts the entries into the code segment, so they cost nothing in the 64 KB of DGROUP. The price is speed: searching tables is slower than a virtual call. So MFC caches the result of the last search for each message, and the search itself is written in assembler. You can read both in `CWnd::WindowProc` in `WINCORE.CPP`.
+
+<ModernCpp>
+A message map is a static `std::unordered_map<UINT, member function pointer>` with a link to the base class's map, built at compile time with macros. Qt's signals and slots solve the same problem with a code generator, the meta-object compiler. Borland's OWL 2.0 copied MFC's approach later in 1993 with its "response tables".
+</ModernCpp>
+
+## Drawing with MFC
+
+MFC wraps device contexts and GDI objects in classes, and the rule of their member functions is simple: **every function that takes an `HDC` becomes a member function of `CDC` with the same name, and the `HDC` disappears**. `::Rectangle(hdc, l, t, r, b)` becomes `pDC->Rectangle(l, t, r, b)`. The same holds for windows: `::ShowWindow(hwnd, n)` becomes `pWnd->ShowWindow(n)`. When you need the Windows function itself inside a member function, write `::` before its name.
+
+What the classes add is **cleanup in destructors**:
+
+- `CPaintDC` calls `BeginPaint` in its constructor and `EndPaint` in its destructor. You create it as a local variable in `OnPaint`, and forgetting `EndPaint` becomes impossible.
+- `CDC` deletes a memory device context in its destructor.
+- `CPen`, `CBrush`, `CFont` and `CBitmap` delete their GDI object in their destructor. As members of your window class, they live exactly as long as the window object. The `WM_DESTROY` cleanup of Lesson 3 disappears.
+
+One rule stays yours: **an object must not be selected into a device context when it is deleted**. MFC does not restore what you selected. You still keep the old object and select it back.
+
+`SelectObject` returns the old object as a pointer, for example a `CPen*`. But the old object was usually not created by your program. It might be the device context's default pen, for which no C++ object exists. In that case, MFC creates a **temporary object** for the handle on the fly, and deletes it the next time the program is idle. A pointer to a temporary object is valid until your handler returns, and no longer. Use it to select the old object back, but never store it.
+
+## Menus that gray themselves
+
+MFC's frame window checks every menu item each time a menu opens. An item for which some message map has an `ON_COMMAND` entry is **enabled**. An item without one is **grayed**. The `GRAYED` flag in the resource script no longer decides anything. You will see this happen in step 2, and Lesson 6 shows how to control it.
+
+## The project
+
+An MFC program includes `afxwin.h` instead of `windows.h`. It includes `windows.h` itself, and declares the MFC classes. It is large: about 90 KB, plus 77 KB of inline functions. Every .CPP file that includes it takes noticeably longer to compile on a 486. Lesson 5 shows how precompiled headers solve this.
+
+The program links with an MFC library that matches the memory model: `mafxcwd.lib` for medium model with debugging support, `mafxcw.lib` without. Visual Workbench chooses it when **Use Microsoft Foundation Classes** is selected for the project, as you saw in the makefiles of Lesson 1. The .DEF file stays the same as before.
+
+## Build it step by step
+
+As in Lesson 3, you write the program yourself. Each step starts with boxes for the classes and functions it needs for the first time. Click a box to open it. All boxes are also collected in the [MFC 2.0 reference](/learn-msvc/reference/mfc/).
+
+Much of the drawing code is your code from Lesson 3, translated to the MFC classes. That is on purpose: you can compare each line with its Windows API version.
+
+### Step 1: The application object
+
+Download [lesson04.img](/learn-msvc/disks/lesson04.img). Copy the files from its `START` folder to `C:\LEARN\TETRIS4`. Create a project `C:\LEARN\TETRIS4\TETRIS.MAK`, type **Windows application (.EXE)**, and this time leave **Use Microsoft Foundation Classes** selected. Add `TETRIS.CPP`, `MAINFRM.CPP`, `TETRIS.RC` and `TETRIS.DEF`.
+
+Write the application class, and let `InitInstance` create a plain `CFrameWnd` for now.
+
+<Api name="CWinApp" />
+<Api name="CWnd" />
+<Api name="CFrameWnd::Create" />
+
+What to do:
+
+1. In `TETRIS.H`, declare `CTetrisApp`, derived from `CWinApp`, with an override of `InitInstance`.
+2. In `TETRIS.CPP`, define the global application object.
+3. Implement `InitInstance`: create a `CFrameWnd` with `new`, create its window with the title *Tetris*, store it in `m_pMainWnd`, show and update it as in Lesson 1, and return `TRUE`.
+
+**Check:** a white window titled *Tetris* appears. You can resize and maximize it. When you close it, the program ends, although you wrote no `PostQuitMessage`.
+
+<details>
+<summary>Solution</summary>
+
+```cpp
+// TETRIS.H
+class CTetrisApp : public CWinApp
+{
+public:
+    virtual BOOL InitInstance();
+};
+
+// TETRIS.CPP
+CTetrisApp theApp;
+
+BOOL CTetrisApp::InitInstance()
+{
+    CFrameWnd* pFrame = new CFrameWnd;
+    pFrame->Create(NULL, "Tetris");
+    m_pMainWnd = pFrame;
+    m_pMainWnd->ShowWindow(m_nCmdShow);
+    m_pMainWnd->UpdateWindow();
+    return TRUE;
+}
+```
+
+With `NULL` as the class name, `Create` uses MFC's own window class for frames, with a white background. Its icon is `AFX_IDI_STD_FRAME` from the program's resources, and since ours has none, Windows' standard application icon.
+
+</details>
+
+### Step 2: Your own frame window
+
+Derive `CMainFrame` from `CFrameWnd`. Its constructor creates the window with everything Lesson 3 had: the Tetris icon, a black background, the menu, and a fixed size with a client area of `CLIENT_CX` × `CLIENT_CY` pixels.
+
+<Api name="AfxGetApp" />
+<Api name="AfxRegisterWndClass" />
+<Api name="CRect" />
+
+What to do:
+
+1. In `MAINFRM.H`, declare `CMainFrame` with a public constructor.
+2. In the constructor, register a window class with `AfxRegisterWndClass`: class style 0, the arrow cursor, the stock black brush, and the icon `IDI_TETRIS`. The application object has the functions that load the cursor and the icon.
+3. Compute the size of the window with <ApiLink name="AdjustWindowRect" /> as in Lesson 3, but with a `CRect`. Inside a member function of a window class, call it as `::AdjustWindowRect`.
+4. Call `Create` with your class, the title, the style, the rectangle and the menu. To let Windows choose the position, as `CW_USEDEFAULT` did in Lesson 3, move the rectangle so that its top left corner is at (`CW_USEDEFAULT`, `CW_USEDEFAULT`). Read the description of `rect` in the `Create` box to see why that works.
+5. In `TETRIS.CPP`, include `mainfrm.h`, and let `InitInstance` create a `CMainFrame` instead. The constructor already creates the window.
+
+**Check:** the window is black, has the Tetris icon and cannot be resized. The menu is there, but **every item in it is gray**, even **Exit** and **About Tetris...**, which the resource script does not mark as grayed. That is MFC's doing, as described in "Menus that gray themselves". Close the window with <kbd>Alt</kbd>+<kbd>F4</kbd> for now.
+
+<details>
+<summary>Solution</summary>
+
+```cpp
+// MAINFRM.H
+class CMainFrame : public CFrameWnd
+{
+public:
+    CMainFrame();
+};
+
+// MAINFRM.CPP
+CMainFrame::CMainFrame()
+{
+    CWinApp* pApp = AfxGetApp();
+    const char* pszClass = AfxRegisterWndClass(0,
+        pApp->LoadStandardCursor(IDC_ARROW),
+        (HBRUSH)::GetStockObject(BLACK_BRUSH),
+        pApp->LoadIcon(IDI_TETRIS));
+
+    DWORD dwStyle = WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX;
+    CRect rect(0, 0, CLIENT_CX, CLIENT_CY);
+    ::AdjustWindowRect(rect, dwStyle, TRUE);
+    rect.OffsetRect(CW_USEDEFAULT - rect.left, CW_USEDEFAULT - rect.top);
+
+    Create(pszClass, "Tetris", dwStyle, rect, NULL,
+           MAKEINTRESOURCE(IDR_MAINMENU));
+}
+
+// TETRIS.CPP
+BOOL CTetrisApp::InitInstance()
+{
+    m_pMainWnd = new CMainFrame;
+    m_pMainWnd->ShowWindow(m_nCmdShow);
+    m_pMainWnd->UpdateWindow();
+    return TRUE;
+}
+```
+
+`Create` passes `rect.left` and `rect.top` to Windows as the position, and `rect.right - rect.left` and `rect.bottom - rect.top` as the size. After `OffsetRect`, the position is `CW_USEDEFAULT` and the size is unchanged. MFC's own `rectDefault` uses a similar trick: it is `CRect(CW_USEDEFAULT, CW_USEDEFAULT, 0, 0)`, and `0 - CW_USEDEFAULT` is again `CW_USEDEFAULT` in 16-bit arithmetic, so the size is the default too.
+
+If you prefer, `Create` with `rectDefault` followed by `SetWindowPos` with `SWP_NOMOVE | SWP_NOZORDER` gives the same result, at the cost of a second call.
+
+</details>
+
+### Step 3: Painting the board
+
+Give `CMainFrame` a message map with an `OnPaint` handler that draws the board and the falling piece, as in steps 3 and 4 of Lesson 3.
+
+<Api name="BEGIN_MESSAGE_MAP" />
+<Api name="ON_WM_PAINT" />
+<Api name="CPaintDC" />
+<Api name="CDC: lines and shapes" />
+<Api name="CGdiObject" />
+<Api name="CBrush" />
+
+What to do:
+
+1. Add `DECLARE_MESSAGE_MAP()` at the end of the class, and the declaration `afx_msg void OnPaint();`. Define the message map in `MAINFRM.CPP` with an `ON_WM_PAINT()` entry.
+2. Add the seven brushes as a member array of `CBrush`, and create them in the constructor, before `Create`. Nothing deletes them: their destructors do.
+3. Translate `DrawCell` and `DrawPiece` from Lesson 3 into member functions that take a `CDC*` instead of an `HDC`, and a `CBrush*` instead of an `HBRUSH`. Use a `CRect` for the cell.
+4. In `OnPaint`, create a `CPaintDC` for `this`, and draw the board and the falling piece. Pass `&dc` to your helpers.
+
+**Check:** the stack of pieces and the falling L appear, as in Lesson 3. The menu is still gray.
+
+<details>
+<summary>Solution</summary>
+
+```cpp
+// MAINFRM.H, in the class
+protected:
+    CBrush m_abrPiece[7];
+
+    void DrawCell(CDC* pDC, int col, int row, CBrush* pBrush);
+    void DrawPiece(CDC* pDC, int nPiece, int nRot, int col, int row);
+
+    afx_msg void OnPaint();
+
+    DECLARE_MESSAGE_MAP()
+
+// MAINFRM.CPP
+BEGIN_MESSAGE_MAP(CMainFrame, CFrameWnd)
+    ON_WM_PAINT()
+END_MESSAGE_MAP()
+
+// In the constructor, before Create:
+for (int i = 0; i < 7; i++)
+    m_abrPiece[i].CreateSolidBrush(aPieces[i].rgb);
+
+void CMainFrame::DrawCell(CDC* pDC, int col, int row, CBrush* pBrush)
+{
+    CRect rc(BOARD_X + col * CELL, BOARD_Y + row * CELL,
+             BOARD_X + (col + 1) * CELL, BOARD_Y + (row + 1) * CELL);
+    pDC->FillRect(rc, pBrush);
+
+    CPen*   pOldPen   = (CPen*)pDC->SelectStockObject(BLACK_PEN);
+    CBrush* pOldBrush = (CBrush*)pDC->SelectStockObject(NULL_BRUSH);
+    rc.InflateRect(-1, -1);
+    pDC->Rectangle(rc);
+    pDC->SelectObject(pOldBrush);
+    pDC->SelectObject(pOldPen);
+}
+
+void CMainFrame::DrawPiece(CDC* pDC, int nPiece, int nRot, int col, int row)
+{
+    const char* psz = aPieces[nPiece].szRot[nRot];
+    for (int i = 0; i < 4; i++)
+    {
+        int dx = psz[2 * i]     - '1';
+        int dy = psz[2 * i + 1] - '1';
+        DrawCell(pDC, col + dx, row + dy, &m_abrPiece[nPiece]);
+    }
+}
+
+void CMainFrame::OnPaint()
+{
+    CPaintDC dc(this);
+
+    for (int row = 0; row < ROWS; row++)
+        for (int col = 0; col < COLS; col++)
+        {
+            char c = aszBoard[row][col];
+            if (c != '.')
+                DrawCell(&dc, col, row, &m_abrPiece[c - '1']);
+        }
+
+    DrawPiece(&dc, nFallingPiece, nFallingRot, xFalling, yFalling);
+}
+```
+
+`pDC->FillRect(rc, pBrush)` passes the `CRect` where a `LPCRECT` is expected. Its conversion operator turns it into a pointer to itself.
+
+</details>
+
+### Step 4: Frame, bitmaps and score
+
+Complete the picture: translate `DrawFrame`, `DrawBitmap` and `DrawScore` from Lesson 3, and call them in `OnPaint`.
+
+<Api name="CDC: bitmaps" />
+<Api name="CBitmap" />
+<Api name="CFont" />
+<Api name="CDC: text" />
+
+What to do:
+
+1. Add two `CBitmap` members and a `CFont` member. Load the bitmaps and create the font in the constructor.
+2. In `DrawBitmap`, use a local `CDC` as the memory device context. The six calls of Lesson 3 become five, because the destructor deletes it.
+3. Translate `DrawFrame` and `DrawScore`. Select the stock white pen and your font the same way as the pens in step 3.
+
+**Check:** the window looks exactly like the result of Lesson 3.
+
+<details>
+<summary>Solution</summary>
+
+```cpp
+// MAINFRM.H, in the class
+    CBitmap m_bmTitle;
+    CBitmap m_bmScore;
+    CFont   m_fontScore;
+
+    void DrawFrame(CDC* pDC);
+    void DrawBitmap(CDC* pDC, CBitmap* pBitmap, int x, int y);
+    void DrawScore(CDC* pDC, int nLines, int nPoints, int nLevel);
+
+// In the constructor, before Create:
+m_bmTitle.LoadBitmap(IDB_TITLE);
+m_bmScore.LoadBitmap(IDB_SCORE);
+m_fontScore.CreateFont(-28, 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE,
+                       ANSI_CHARSET, OUT_TT_PRECIS, CLIP_DEFAULT_PRECIS,
+                       PROOF_QUALITY, VARIABLE_PITCH | FF_SWISS, "Arial");
+
+void CMainFrame::DrawBitmap(CDC* pDC, CBitmap* pBitmap, int x, int y)
+{
+    BITMAP bm;
+    if (!pBitmap->GetObject(sizeof(bm), &bm))
+        return;
+
+    CDC dcMem;
+    dcMem.CreateCompatibleDC(pDC);
+    CBitmap* pOldBitmap = dcMem.SelectObject(pBitmap);
+    pDC->BitBlt(x, y, bm.bmWidth, bm.bmHeight, &dcMem, 0, 0, SRCCOPY);
+    dcMem.SelectObject(pOldBitmap);
+}                                   // ~CDC deletes the memory DC
+
+// In OnPaint, before the cells:
+DrawBitmap(&dc, &m_bmTitle, (CLIENT_CX - 360) / 2, 10);
+DrawScore(&dc, 0, 0, 1);
+DrawFrame(&dc);
+```
+
+`DrawFrame` and `DrawScore` are your Lesson 3 code with `pDC->` in front of each call. They are in the complete solution below.
+
+</details>
+
+### Step 5: The menu commands
+
+Handle **Exit**, **How to Play...** and **About Tetris...** with `ON_COMMAND` entries.
+
+<Api name="ON_COMMAND" />
+
+What to do:
+
+1. Declare three handlers with `afx_msg`, and add an `ON_COMMAND` entry for each to the message map.
+2. **Exit** sends `WM_CLOSE` to the window, as in Lesson 3. The other two show a message box. Both are member functions of `CWnd`, so you call them without a handle.
+
+**Check:** the three items are enabled now, and work. **New Game** stays gray.
+
+<details>
+<summary>Solution</summary>
+
+```cpp
+// MAINFRM.H, in the class
+    afx_msg void OnExit();
+    afx_msg void OnHowToPlay();
+    afx_msg void OnAbout();
+
+// MAINFRM.CPP
+BEGIN_MESSAGE_MAP(CMainFrame, CFrameWnd)
+    ON_WM_PAINT()
+    ON_COMMAND(IDM_EXIT, OnExit)
+    ON_COMMAND(IDM_HOWTOPLAY, OnHowToPlay)
+    ON_COMMAND(IDM_ABOUT, OnAbout)
+END_MESSAGE_MAP()
+
+void CMainFrame::OnExit()
+{
+    SendMessage(WM_CLOSE);
+}
+
+void CMainFrame::OnAbout()
+{
+    MessageBox("Professional Tetris for Windows\n"
+               "(c) 1993-2026 by Michael Grossniklaus",
+               "About Tetris", MB_OK | MB_ICONINFORMATION);
+}
+```
+
+`WM_CLOSE` goes to `CFrameWnd::OnClose`, which calls `DestroyWindow`. Then `CFrameWnd` posts `WM_QUIT` because this is the main window, and `PostNcDestroy` deletes the object.
+
+</details>
+
+### The result
+
+<Zoomable src={winTetris} alt="The Tetris window in Windows 3.1, with the menu bar Game and Help, the red TETRIS title, the board with a double white frame and a stack of pieces, a falling light green L, and the yellow score panel with Lines 0, Points 0 and Level 1." caption="The same picture as in Lesson 3, now drawn by MFC classes." />
+
+Compare your program with the complete solution, and with your Lesson 3 program. What did MFC take over, and what is still your job?
+
+<details>
+<summary>The complete solution</summary>
+
+<Code code={tetrisH} lang="cpp" title="SOLUTION\TETRIS.H" />
+
+<Code code={tetrisCpp} lang="cpp" title="SOLUTION\TETRIS.CPP" />
+
+<Code code={mainfrmH} lang="cpp" title="SOLUTION\MAINFRM.H" />
+
+<Code code={mainfrmCpp} lang="cpp" title="SOLUTION\MAINFRM.CPP" />
+
+</details>
+
+## Check your understanding
+
+<Quiz
+	questions={[
+		{
+			q: 'Your MFC program contains no WinMain. Where does it come from?',
+			options: [
+				'Windows calls InitInstance directly.',
+				'From the MFC library, which calls the virtual functions of your global application object.',
+				'The compiler generates it from the message map.',
+			],
+			answer: 1,
+			explain: 'WINMAIN.CPP in the MFC library contains WinMain. It finds your application object through a global pointer that the CWinApp constructor set.',
+		},
+		{
+			q: 'Why must the frame window object be created with new?',
+			options: [
+				'Because CFrameWnd is too large for the stack.',
+				'Because PostNcDestroy deletes it with delete this when its window is destroyed.',
+				'Because Create only works for objects on the heap.',
+			],
+			answer: 1,
+			explain: 'CFrameWnd::PostNcDestroy calls delete this. Deleting an object that was not created with new corrupts memory.',
+		},
+		{
+			q: 'You misspell the handler as OnPiant in the class and in MAINFRM.CPP, but the message map still says ON_WM_PAINT(). What happens?',
+			options: [
+				'The compiler reports an error.',
+				'It compiles, but the window stays empty, because ON_WM_PAINT finds CWnd::OnPaint instead of yours.',
+				'MFC calls OnPiant, because it is the only handler.',
+			],
+			answer: 1,
+			explain: 'ON_WM_PAINT always refers to a function named OnPaint. The base class has one, so the code compiles and the base class version runs.',
+		},
+		{
+			q: 'Why does MFC use message maps instead of one virtual function per message?',
+			options: [
+				'Because the compiler of 1993 did not support virtual functions.',
+				'Because a virtual function per message would give every window class a table with over a hundred entries, while a message map only lists the handled messages.',
+				'Because message maps are faster than virtual calls.',
+			],
+			answer: 1,
+			explain: 'Message maps save memory, which mattered in 16 bits. They are slower, which is why MFC caches the search results.',
+		},
+		{
+			q: 'SelectObject returns a CPen* to the previously selected pen. How long may you use it?',
+			options: [
+				'As long as the window exists.',
+				'Until your handler returns. It may point to a temporary object that MFC deletes when the program is idle.',
+				'Until you call DeleteObject on it.',
+			],
+			answer: 1,
+			explain: 'For a handle without a C++ object, MFC makes a temporary one and deletes it in OnIdle.',
+		},
+		{
+			q: 'Your menu item About Tetris... is gray, although the resource script does not say GRAYED. Why?',
+			options: [
+				'App Studio set the flag.',
+				'No message map has an ON_COMMAND entry for it, and CFrameWnd disables such items.',
+				'MessageBox is not allowed in a frame window.',
+			],
+			answer: 1,
+			explain: 'With m_bAutoMenuEnable set, which is the default, the frame window enables items with a handler and disables all others.',
+		},
+	]}
+/>
+
+## Exercises
+
+1. **Read the source.** MFC's source code is in `C:\MSVC\MFC\SRC`. Open `WINMAIN.CPP` and `APPCORE.CPP` in Visual Workbench and find `WinMain`, `CWinApp::Run`, `CWinApp::PumpMessage` and `CWinApp::OnIdle`. Compare the message loop with the one you wrote in Lesson 1. What does MFC do when the queue is empty?
+
+	<details>
+	<summary>What you will find</summary>
+
+	`WinMain` calls `AfxWinInit`, then `InitApplication` if `hPrevInstance` is `NULL`, then `InitInstance`. Only if that returns `TRUE` does it call `Run`. `PumpMessage` contains your loop body: `GetMessage`, then `TranslateMessage` and `DispatchMessage`, unless `PreTranslateMessage` takes the message first. `Run` checks with `PeekMessage` whether a message is waiting, and if not, calls `OnIdle` with a counter. At 0, `OnIdle` updates the state of menus and toolbars. At 1, it deletes the temporary objects of the handle maps. Then the program waits in `GetMessage` again.
+
+	</details>
+
+2. **Forget the main window.** Comment out the assignment to `m_pMainWnd` in `InitInstance`, but keep creating and showing the window, for example through a local pointer. Before you try it, use `CWinApp::Run` to predict what happens. Then try it.
+
+	<details>
+	<summary>What you will see</summary>
+
+	`Run` checks `m_pMainWnd` first. If it is `NULL`, it calls `PostQuitMessage` and enters the loop, which then ends at once. The window flashes up and disappears, or you do not see it at all, and the program ends.
+
+	</details>
+
+3. **Menus that gray themselves.** Add an empty handler `OnNewGame` for `IDM_NEWGAME`, with its `ON_COMMAND` entry. What happens to **New Game**, although the resource script says `GRAYED`? Then remove it again, and set `m_bAutoMenuEnable` to `FALSE` in the constructor. What do the menus look like now?
+
+	<details>
+	<summary>What you will see</summary>
+
+	With the empty handler, **New Game** is enabled. With `m_bAutoMenuEnable` set to `FALSE`, MFC leaves the menu alone, so every item looks as the resource script says: **New Game** is gray and all others are enabled, whether they have a handler or not. You can read the code in `CFrameWnd::OnInitMenuPopup` in `WINFRM.CPP` and `CCmdUI::DoUpdate` in `CMDTARG.CPP`.
+
+	</details>
+
+4. **The made-up class name.** Use Spy to find the class name of your main window. `AfxRegisterWndClass` built it from its four arguments. Which numbers do you recognize?
+
+	<details>
+	<summary>What you will see</summary>
+
+	The name has the form `Afx:0:...:...:...`: the class style, then the handles of the cursor, the brush and the icon, in hexadecimal. A second window class with the same four values would get the same name, so MFC registers it only once.
+
+	</details>
+
+## Report back
+
+This section is temporary. It collects what I could not check without Visual C++ 1.0. Once you have reported, I will update the lesson and remove it.
+
+1. **Did every step build and run as described?** If the compiler or MFC complained, please send the messages.
+2. **Step 2:** were all menu items gray, as the check says?
+3. **Sizes and times:** the size of `TETRIS.EXE` from Lesson 3 and from this lesson, each in a Debug and a Release build if you have both, and roughly how long a .CPP file that includes `afxwin.h` takes to compile.
+4. **Exercise 4:** the class name that Spy shows.
+5. **Feedback** on the lesson, including the size of the steps.
+
+## Next
+
+In **Lesson 5**, AppWizard writes the skeleton of the real game: an application class, a frame window, and two new classes, a **document** that holds the game and a **view** that draws it. Before that, we plan the port by reading the Pascal sources of the original.

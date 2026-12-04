@@ -7,6 +7,10 @@ This glossary grows with the course. Each entry gives the lesson where the term 
 
 **386 enhanced mode.** The mode in which Windows 3.1 uses the 80386 processor to run MS-DOS programs in virtual machines and to use virtual memory. Visual C++ 1.0 requires it. (Lesson 0)
 
+**afx_msg.** An MFC macro that expands to nothing. It marks a member function as a message handler. (Lesson 4)
+
+**Application object.** The one global object of a class derived from `CWinApp` in an MFC program. MFC's `WinMain` calls its `InitInstance` and `Run`. (Lesson 4)
+
 **App Studio.** The resource editor of Visual C++ 1.0. (Lesson 0, Lesson 3)
 
 **AppWizard.** The tool that generates the skeleton of a new MFC application. (Lesson 5)
@@ -29,9 +33,9 @@ This glossary grows with the course. Each entry gives the lesson where the term 
 
 **Far pointer.** A 32-bit pointer made of a selector and an offset. It can point into any segment. (Lesson 2)
 
-**GDI object.** A pen, brush, font, bitmap, palette or region. Stock objects are predefined; all others must be deleted with `DeleteObject`. (Lesson 3)
-
 **GDI.** The Graphics Device Interface, the part of Windows that draws on screens and printers. (Lesson 3)
+
+**GDI object.** A pen, brush, font, bitmap, palette or region. Stock objects are predefined; all others must be deleted with `DeleteObject`. (Lesson 3)
 
 **General protection fault.** The processor's reaction to an invalid memory access in protected mode, for example beyond the end of a segment. Windows 3.1 reports it as an Application Error. (Lesson 2)
 
@@ -40,6 +44,8 @@ This glossary grows with the course. Each entry gives the lesson where the term 
 **Handle.** A 16-bit number that identifies an object Windows manages, such as a window, a device context or a block of memory. (Lesson 1, Lesson 2)
 
 **Huge pointer.** A far pointer for objects larger than 64 KB. The compiler handles the step from one segment to the next. (Lesson 2)
+
+**Idle processing.** Work MFC does when the message queue is empty, in `CWinApp::OnIdle`: updating menus and toolbars, and deleting temporary objects. (Lesson 4)
 
 **Instance.** One running copy of a program. Instances of a program share code, resources and window classes, but each has its own data segment. (Lesson 1)
 
@@ -51,13 +57,15 @@ This glossary grows with the course. Each entry gives the lesson where the term 
 
 **Memory model.** The compiler setting that decides whether code and data pointers are near or far by default: small, medium, compact, large or huge. (Lesson 2)
 
+**Message map.** MFC's table of the messages a class handles and the member functions that handle them, linked to the table of its base class. Replaces the `switch` of a window procedure. (Lesson 4)
+
 **MFC.** The Microsoft Foundation Class Library, a C++ framework over the Windows API. Visual C++ 1.0 ships version 2.0. (Lesson 4)
 
 **Module definition file (.DEF).** A text file that tells the linker how to build a Windows executable or DLL. (Lesson 1)
 
-**NE (New Executable).** The file format of 16-bit Windows programs and DLLs. (Lesson 0)
-
 **Near pointer.** A 16-bit pointer that holds only an offset. The segment is implied: `DS` for data, `CS` for code. (Lesson 2)
+
+**NE (New Executable).** The file format of 16-bit Windows programs and DLLs. (Lesson 0)
 
 **NMAKE.** Microsoft's make utility. Visual Workbench projects are NMAKE makefiles. (Lesson 0)
 
@@ -65,9 +73,9 @@ This glossary grows with the course. Each entry gives the lesson where the term 
 
 **Real mode.** The mode of the 8086, used by MS-DOS, in which an address is simply segment times 16 plus offset. (Lesson 2)
 
-**Resource script.** A text file (.RC) that describes a program's resources. The resource compiler turns it into a .RES file. (Lesson 3)
-
 **Resource.** Data such as menus, dialogs, icons, bitmaps and strings, described in an .RC file and stored in the executable. (Lesson 3)
+
+**Resource script.** A text file (.RC) that describes a program's resources. The resource compiler turns it into a .RES file. (Lesson 3)
 
 **Segment.** A block of memory of up to 64 KB, addressed through a segment register. (Lesson 2)
 
@@ -76,6 +84,8 @@ This glossary grows with the course. Each entry gives the lesson where the term 
 **Stock object.** A GDI object predefined by Windows, obtained with `GetStockObject`. Never deleted. (Lesson 3)
 
 **Stub.** The small MS-DOS program at the start of every Windows executable. It prints a message if you run the program outside Windows. (Lesson 0, Lesson 1)
+
+**Temporary object.** A C++ object that MFC creates for a handle that has none, for example the pen returned by `SelectObject`. MFC deletes it during idle processing. (Lesson 4)
 
 **TrueType.** The scalable font technology introduced with Windows 3.1. (Lesson 3)
 

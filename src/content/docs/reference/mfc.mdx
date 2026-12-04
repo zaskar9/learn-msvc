@@ -1,0 +1,40 @@
+---
+title: MFC 2.0 reference
+description: The MFC 2.0 classes and members used in the course so far, as declared in the headers of Visual C++ 1.0.
+---
+
+import { api } from '../../../data/win16api';
+import Api from '../../../components/Api.astro';
+
+This page lists the MFC classes, member functions and macros the course has used so far, grouped by topic. Each lesson shows the same boxes in the step where you first need them.
+
+Some notes on reading the declarations:
+
+- They are excerpts from `AFXWIN.H` of Visual C++ 1.0, in `C:\MSVC\MFC\INCLUDE`. `...` marks members left out. Short inline functions are in `AFXWIN.INL`.
+- Most member functions call the Windows function of the same name and pass the object's handle. The [Win16 API reference](/learn-msvc/reference/api/) describes those.
+- MFC comes with its full source code, in `C:\MSVC\MFC\SRC`. When you want to know exactly what a function does, read it there. The online help of Visual Workbench describes MFC 2.0 too: put the cursor on a class or function name and press <kbd>F1</kbd>.
+
+## The application
+
+{api.filter((e) => e.lib === 'mfc' && e.group === 'The application').map((e) => <Api name={e.name} showLesson />)}
+
+## Windows
+
+{api.filter((e) => e.lib === 'mfc' && e.group === 'Windows').map((e) => <Api name={e.name} showLesson />)}
+
+## Message maps
+
+{api.filter((e) => e.lib === 'mfc' && e.group === 'Message maps').map((e) => <Api name={e.name} showLesson />)}
+
+## Device contexts
+
+{api.filter((e) => e.lib === 'mfc' && e.group === 'Device contexts').map((e) => <Api name={e.name} showLesson />)}
+
+## GDI objects
+
+{api.filter((e) => e.lib === 'mfc' && e.group === 'GDI objects').map((e) => <Api name={e.name} showLesson />)}
+
+## Helper classes
+
+{api.filter((e) => e.lib === 'mfc' && e.group === 'Helper classes').map((e) => <Api name={e.name} showLesson />)}
+
