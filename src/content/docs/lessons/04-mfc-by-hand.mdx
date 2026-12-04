@@ -10,6 +10,7 @@ import Api from '../../../components/Api.astro';
 import ApiLink from '../../../components/ApiLink.astro';
 import CallChain from '../../../components/CallChain.astro';
 import Zoomable from '../../../components/Zoomable.astro';
+import Win31Window from '../../../components/Win31Window.astro';
 import tetrisH from '../../../../code/lesson04/SOLUTION/TETRIS.H?raw';
 import tetrisCpp from '../../../../code/lesson04/SOLUTION/TETRIS.CPP?raw';
 import mainfrmH from '../../../../code/lesson04/SOLUTION/MAINFRM.H?raw';
@@ -589,13 +590,13 @@ Compare your program with the complete solution, and with your Lesson 3 program.
 
 ## Report back
 
-This section is temporary. It collects what I could not check without Visual C++ 1.0. Once you have reported, I will update the lesson and remove it.
-
-1. **Did every step build and run as described?** If the compiler or MFC complained, please send the messages.
-2. **Step 2:** were all menu items gray, as the check says?
-3. **Sizes and times:** the size of `TETRIS.EXE` from Lesson 3 and from this lesson, each in a Debug and a Release build if you have both, and roughly how long a .CPP file that includes `afxwin.h` takes to compile.
-4. **Exercise 4:** the class name that Spy shows.
-5. **Feedback** on the lesson, including the size of the steps.
+<Win31Window title="Feedback for Lesson 4" gray buttons={false} width="min(36rem, 100%)">
+1. Did every step build and run as described? If the compiler or MFC complained, please send the messages.
+2. Step 2: were all menu items gray, as the check says?
+3. The size of `TETRIS.EXE` from Lesson 3 and from this lesson, each in a Debug and a Release build if you have both, and roughly how long a .CPP file that includes `afxwin.h` takes to compile.
+4. Exercise 4: the class name that Spy shows.
+5. Anything that was wrong, unclear, too slow or too fast. In particular: was the size of the steps right?
+</Win31Window>
 
 ## Next
 
