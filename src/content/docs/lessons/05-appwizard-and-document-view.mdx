@@ -1,0 +1,584 @@
+---
+title: '5. AppWizard and document/view'
+description: Plan the port by reading the 1993 Pascal sources, let AppWizard write the skeleton, and move the board into a document and a view.
+---
+
+import { Code } from '@astrojs/starlight/components';
+import ModernCpp from '../../../components/ModernCpp.astro';
+import Quiz from '../../../components/Quiz.astro';
+import Api from '../../../components/Api.astro';
+import ApiLink from '../../../components/ApiLink.astro';
+import CallChain from '../../../components/CallChain.astro';
+import Zoomable from '../../../components/Zoomable.astro';
+import Win31Window from '../../../components/Win31Window.astro';
+import tetrisH from '../../../../code/lesson05/SOLUTION/TETRIS.H?raw';
+import tetrisCpp from '../../../../code/lesson05/SOLUTION/TETRIS.CPP?raw';
+import mainfrmH from '../../../../code/lesson05/SOLUTION/MAINFRM.H?raw';
+import mainfrmCpp from '../../../../code/lesson05/SOLUTION/MAINFRM.CPP?raw';
+import tetridocH from '../../../../code/lesson05/SOLUTION/TETRIDOC.H?raw';
+import tetridocCpp from '../../../../code/lesson05/SOLUTION/TETRIDOC.CPP?raw';
+import tetrivwH from '../../../../code/lesson05/SOLUTION/TETRIVW.H?raw';
+import tetrivwCpp from '../../../../code/lesson05/SOLUTION/TETRIVW.CPP?raw';
+import winTetris from '../../../assets/lesson03/win-tetris.png';
+import wizMain from '../../../assets/lesson05/appwizard.jpg';
+import wizOptions from '../../../assets/lesson05/appwizard-options.jpg';
+import wizClasses from '../../../assets/lesson05/appwizard-classes.jpg';
+import wizSummary from '../../../assets/lesson05/appwizard-summary.jpg';
+
+<div class="lesson-meta">
+	<span><strong>Part II</strong> MFC 2.0</span>
+	<span><strong>Time</strong> about 3 hours</span>
+	<span><strong>Disk</strong> <a href="/learn-msvc/disks/lesson05.img" download>lesson05.img</a></span>
+</div>
+
+## Goals
+
+After this lesson you will be able to:
+
+- read a DOS program with the eyes of a Windows programmer, and decide where each part goes,
+- explain what a document, a view, a frame window and a document template do, and how they find each other,
+- generate a program with AppWizard, and find your way around the files it writes,
+- change windows that MFC creates for you, with `PreCreateWindow`,
+- explain what precompiled headers save, and what they do not.
+
+From this lesson on, we port the real game. Before AppWizard writes a line, we read the 1993 original and plan where each part of it goes. Then AppWizard writes the skeleton, and you move the board of Lesson 4 into it: the state of the game into a **document**, and the drawing into a **view**. The picture stays the same once more. What changes is where everything lives, and that is what the rest of the game needs.
+
+## Reading the original
+
+The 1993 program consists of `TETRIS.PAS` and thirteen include files. Its main program is short:
+
+```pascal
+Init; GrundBild; Tetrisfeld; Copyright; Randomize;
+Repeat
+      XElm:=5; YElm:=1; Nr:=1;
+      ElementWaehlen(farbe);
+      PunkteGeben;
+      Repeat
+            SetFillStyle(solidfill,farbe);
+            ElementZeichnen(ElementName[Nr],Xelm,Yelm);
+            Delay(600); Tastenabfrage;
+            SetFillStyle(solidfill,black);
+            ElementZeichnen(ElementName[Nr],OldX,OldY);
+            Tetrisfeld; Tastenabfrage;
+            ...
+            Inc(Yelm,1);
+      Until Yelm>20;
+      Inc(Points,Punkte);
+Until Ende;
+```
+
+The outer loop chooses a new piece. The inner loop draws it, waits 600 milliseconds, reads a key, erases the piece, and moves it one row down. A landed piece sets `Yelm` to 21 and ends the inner loop.
+
+This table lists the routines and where each one goes in the Windows port:
+
+| Routine (file) | What it does | In the Windows port |
+| --- | --- | --- |
+| `Init` (TETRINIT) | Empties the board, marks the walls, defines the shapes, loads the pictures | The document's board and shapes; the view's bitmaps |
+| `GrundBild` (TETRISCR) | Draws the title, the score panel, the domes and the pillars | The view. Lesson 3 brought the title and the panel, Lesson 11 brings the decoration |
+| `Tetrisfeld` (TETRFELD) | Draws the frame of the board | The view |
+| `Copyright` (TETCOPYR) | Shows the splash screen until the space bar is pressed | The About dialog, Lesson 9 |
+| `ElementWaehlen` (TEZUFALL) | Chooses a random piece, its colour and its points | The document; the colour goes to the view |
+| `ElementZeichnen` (TETRDRAW) | Draws the piece, and detects landing, blocked sides, full lines and the end of the game | Split: the drawing into the view, the rules into the document |
+| `Drehen` (TEDREHEN) | Checks whether the next rotation fits | The document |
+| `Tastenabfrage` (TETTASTE) | Reads a key, moves the piece, switches the music | Key messages to the view (Lesson 8), which asks the document to move the piece |
+| `PunkteGeben` (TETPOINT) | Writes lines, points and level | The view |
+| `InChain`, `Musik_Ein`, `Musik_Aus` (TETSOUND, TETMUSIK) | Plays the melody from the timer interrupt | Sound through MMSYSTEM, Part III |
+| `Bug` (TETRBUGS) | Logs a piece that landed in the wall | Not needed once the bug is fixed |
+
+### Three things Windows does not allow
+
+The original works because it owns the PC. A Windows program shares it, and three habits of the original have to go:
+
+- **The screen is the memory.** The board, `Spielfeld`, only records whether a cell is occupied. The colours exist only on the screen. Clearing a line moves the picture with `GetImage` and `PutImage`, and the board array follows. A Windows program cannot work like that. When another window has covered part of it, Windows sends `WM_PAINT`, and the program must draw everything again from its own data. So the port has to remember the **piece in every cell**.
+- **The rules are in the drawing code.** `ElementZeichnen` draws the piece, but it also decides whether the piece has landed, whether it may move sideways, which lines are full, and whether the game is over. Drawing and rules have to be separated, because in Windows the drawing runs whenever Windows asks for it, not when the game needs it.
+- **The game loop never returns.** `Delay(600)` waits inside the program. In Windows, that would freeze everything, as you saw with the empty `OnPaint` in Lesson 4. Windows programs do nothing until a message arrives, so a **timer message** will move the piece instead, in Lesson 8.
+
+### Three bugs
+
+Reading the code with fresh eyes also explains the problems of the original:
+
+- **Pieces in the wall.** `ElementZeichnen` computes once per tick whether the piece may move left or right, and stores it in `XChangeLeft` and `XChangeRight`. But `Tastenabfrage` runs twice per tick, once after `Delay` and once after `Tetrisfeld`. With two quick presses of <kbd>←</kbd>, or with the key held down, the second press passes the same, now outdated, check, and moves the piece into column 0, which is the wall. That is exactly what `Bug` logs in `TETRIS.BUG`: a piece that landed with a cell in column 0. The right side has the same problem, but nobody logged it.
+- **No points for lines.** Only a landed piece adds its points, in the main program. A full line just disappears.
+- **No levels.** `Level` starts at 1 and never changes, and the speed is always 600 milliseconds.
+
+The port will fix all three in Lesson 8, where the rules move into the document.
+
+## Documents and views
+
+MFC's answer to the first two problems is the **document/view architecture**. It splits a program into objects with clear jobs:
+
+| Object | Class | Job in Tetris |
+| --- | --- | --- |
+| Application | `CTetrisApp`, from `CWinApp` | Starts the program and handles commands that concern all of it, such as **Exit** |
+| Document template | `CSingleDocTemplate` | Knows which document, frame and view belong together, and creates them |
+| Frame window | `CMainFrame`, from `CFrameWnd` | The main window with its border, title and menu |
+| Document | `CTetrisDoc`, from `CDocument` | The state of the game: the board, the falling piece, the score. It never draws. |
+| View | `CTetrisView`, from `CView` | A child window in the frame's client area. It draws what the document holds, and later receives the keys. |
+
+A document can have several views. A word processor might show the same text in a page view and an outline view. Tetris has one view, but the split pays off anyway: the view can draw at any time, because everything it needs is in the document, and the rules in the document never have to think about pixels.
+
+A program with a **single document interface** (SDI) shows one document at a time, like Notepad. A program with a **multiple document interface** (MDI), like Visual Workbench, shows several documents in child windows inside its main window. Tetris is SDI.
+
+### What New Game does
+
+Nothing in your `InitInstance` creates a window any more. It registers a document template and calls `OnFileNew`, the same function that **File New**, and in our case **New Game**, calls. Follow it through MFC:
+
+<CallChain
+	steps={[
+		{ label: 'CWinApp::OnFileNew', who: 'mfc', note: 'Called by <code>InitInstance</code>, and by every <strong>New Game</strong>.' },
+		{ label: 'OpenDocumentFile', who: 'mfc', note: 'A member of <code>CSingleDocTemplate</code>, in <code>DOCSINGL.CPP</code>. The first time, it creates the document and the frame. After that, it reuses them.' },
+		{ label: 'CMainFrame::LoadFrame', who: 'mfc', note: 'First time only. Creates the frame window with the menu, icon and accelerators of <code>IDR_MAINFRAME</code>.' },
+		{ label: 'CMainFrame::PreCreateWindow', who: 'yours', note: 'Your chance to change the frame window before it exists.' },
+		{ label: 'CTetrisView::PreCreateWindow', who: 'yours', note: 'The frame creates the view as its child, in <code>OnCreateClient</code>. The same chance for the view.' },
+		{ label: 'CTetrisDoc::OnNewDocument', who: 'yours', note: 'Every time. Sets up a new game.' },
+		{ label: 'CView::OnInitialUpdate', who: 'mfc', note: 'Every time. Calls <code>OnUpdate</code>, which invalidates the view.' },
+		{ label: 'CTetrisView::OnDraw', who: 'yours', note: 'Called by <code>CView::OnPaint</code>, with the <code>CPaintDC</code> already made.' },
+	]}
+/>
+
+Two consequences follow:
+
+- **The document object is reused.** In an SDI program, the second **New Game** does not create a new `CTetrisDoc`. It calls `OnNewDocument` on the same object again. So a document initializes its data in `OnNewDocument`, never in its constructor, which runs only once.
+- **You do not create the windows yourself.** The template creates the frame and the view, so you cannot pass them a style or a size. Instead, MFC calls the virtual function `PreCreateWindow` of each window just before it creates it, with all parameters of `CreateWindowEx` in a `CREATESTRUCT`. Your override changes what it needs, and MFC uses the result.
+
+### How a template creates classes it does not know
+
+`CSingleDocTemplate` is part of MFC's library, compiled long before your classes existed. Yet it creates a `CTetrisDoc`, a `CMainFrame` and a `CTetrisView`. You pass it three pointers made with `RUNTIME_CLASS`:
+
+```cpp
+AddDocTemplate(new CSingleDocTemplate(IDR_MAINFRAME,
+        RUNTIME_CLASS(CTetrisDoc),
+        RUNTIME_CLASS(CMainFrame),     // main SDI frame window
+        RUNTIME_CLASS(CTetrisView)));
+```
+
+Each points to a `CRuntimeClass` object, which the macros `DECLARE_DYNCREATE` and `IMPLEMENT_DYNCREATE` add to a class. It holds the class name, a pointer to the base class's object, and a function that creates an object of the class with `new`. The template calls that function, and gets back an object of a class it has never seen.
+
+<ModernCpp title="Factories without templates">
+`CRuntimeClass` is a hand-made factory and a small run-time type system in one: `IsKindOf(RUNTIME_CLASS(CTetrisDoc))` does what `dynamic_cast` does today. The compiler of Visual C++ 1.0 has neither templates nor run-time type information, so MFC builds both with macros. Today you would write a template such as `CSingleDocTemplate<CTetrisDoc, CMainFrame, CTetrisView>` and let the compiler generate the factory.
+</ModernCpp>
+
+## AppWizard
+
+**AppWizard** writes the skeleton of an MFC program: the application, the frame, the document and the view, a resource script, a .DEF file and the project. It asks for the name and the folder of the project, and offers options and class names in two more dialogs:
+
+<Zoomable src={wizMain} alt="The MFC AppWizard dialog with the project name tetris, the directory tree of drive C with the folder learn, the new subdirectory field, and the buttons OK, Cancel, Help, Options and Classes." caption="AppWizard. The project path shows where the project will go." />
+
+<Zoomable src={wizOptions} alt="The AppWizard Options dialog with eight checkboxes, all cleared: Multiple Document Interface, Initial Toolbar, Printing and Print Preview, Custom VBX Controls, Context Sensitive Help, OLE Client, External Makefile and Generate Source Comments." caption="The options. For Tetris, all of them are off." />
+
+<Zoomable src={wizClasses} alt="The AppWizard Classes dialog listing CTetrisApp, CMainFrame, CTetrisDoc and CTetrisView, with fields for the class name, base class, header file and implementation file of the selected class." caption="The classes AppWizard will create, and their files." />
+
+The options decide what the skeleton contains: an MDI instead of an SDI program, a toolbar and a status bar, printing, online help, VBX controls (the controls of Visual Basic) and OLE. For Tetris, you turn all of them off. The status bar and the toolbar come back in Lesson 11, added by hand, so that you see what AppWizard would have written. Before it writes anything, AppWizard summarizes what it will create:
+
+<Zoomable src={wizSummary} alt="The New Application Information dialog: classes CTetrisApp in TETRIS.H and TETRIS.CPP, CMainFrame in MAINFRM.H and MAINFRM.CPP, CTetrisDoc in TETRIDOC.H and TETRIDOC.CPP, CTetrisView in TETRIVW.H and TETRIVW.CPP; features: Single Document Interface and an MSVC compatible project file TETRIS.MAK." caption="The summary. Note the file names." />
+
+### What AppWizard writes
+
+| File | Contents |
+| --- | --- |
+| `STDAFX.H`, `STDAFX.CPP` | The precompiled header: `afxwin.h` and `afxext.h` |
+| `TETRIS.H`, `TETRIS.CPP` | `CTetrisApp` with `InitInstance`, and the About dialog `CAboutDlg` |
+| `MAINFRM.H`, `MAINFRM.CPP` | `CMainFrame`, empty |
+| `TETRIDOC.H`, `TETRIDOC.CPP` | `CTetrisDoc`, with an empty `OnNewDocument` and `Serialize` |
+| `TETRIVW.H`, `TETRIVW.CPP` | `CTetrisView`, with an empty `OnDraw` and `GetDocument` |
+| `RESOURCE.H`, `TETRIS.RC` | The menu, icon, accelerators and strings of `IDR_MAINFRAME`, and the About dialog |
+| `RES\TETRIS.ICO`, `RES\TETRIS.RC2` | MFC's standard icon, and a resource script for resources that App Studio does not edit |
+| `TETRIS.DEF`, `TETRIS.MAK`, `TETRIS.CLW` | The module definition, the project, and ClassWizard's notes |
+
+A few things in these files are new:
+
+- **File names.** MS-DOS allows eight characters, so `CTetrisDoc` lives in `TETRIDOC.CPP` and `CTetrisView` in `TETRIVW.CPP`.
+- **Comments in braces**, such as `//{{AFX_MSG(CTetrisView)` and `//}}AFX_MSG`, mark the sections that ClassWizard maintains. Lesson 6 explains them. Until then, leave them alone.
+- **`AssertValid` and `Dump`** exist only in the Debug build. They check and print an object's state, for the debugging aids of Lesson 13. `THIS_FILE` holds the file name for the same purpose.
+- **`IDR_MAINFRAME`** is one identifier for four resources: the frame's menu, its icon, its keyboard accelerators and a string. The string has several parts, separated by `\n`. The first is the title of the main window, and the second the name of a new document.
+- **The About box** says *Copyright © 1926*. AppWizard apparently writes the current year as "19" followed by its last two digits, which in 2026 gives 1926. It was not written for a clock past 1999. Lesson 9 replaces the dialog anyway.
+
+### Precompiled headers
+
+Every .CPP file starts with `#include "stdafx.h"`. The project compiles `STDAFX.CPP` with the option `/YcSTDAFX.H`: the compiler processes `afxwin.h` once and saves its state in `STDAFX.PCH`, a file of almost 900 KB. All other files are compiled with `/YuSTDAFX.H`: the compiler loads that state instead of reading the headers again. That is also why `stdafx.h` must be the first include. The compiler skips everything up to it, and takes it from the .PCH file.
+
+On a 486, a full build of the AppWizard skeleton takes about 35 seconds. After a change to `TETRIVW.CPP` alone, the build takes about 18 seconds. The compiler is fast now, but the rest stays: linking an .EXE of more than a megabyte with debug information, binding the resources, and rebuilding the browser database. Exercise 3 measures the last one.
+
+### Commands for free
+
+The skeleton handles three menu commands without any code of yours:
+
+- **`ID_FILE_NEW`** goes to `CWinApp::OnFileNew`, through an entry AppWizard put into your application's message map.
+- **`ID_APP_EXIT`** goes to `CWinApp::OnAppExit`, which is in `CWinApp`'s own message map.
+- **`ID_APP_ABOUT`** goes to `CTetrisApp::OnAppAbout`, which AppWizard wrote.
+
+How a menu command finds its way from the frame to the application is the topic of Lesson 6. For now, it means that **New Game**, **Exit** and **About** only need the right identifiers in the menu.
+
+## Build it step by step
+
+As before, each step lists what it needs, says what to do, and what you should see. The `SOLUTION` folder on the disk has the finished files. Most of the drawing code is your code from Lesson 4, which moves from the frame window into the view.
+
+### Step 1: The skeleton
+
+Download [lesson05.img](/learn-msvc/disks/lesson05.img). It has no ready-made project this time, because AppWizard writes it.
+
+1. In Visual Workbench, start AppWizard from the **Project** menu.
+2. Name the project `tetris`. Choose the folder `C:\LEARN` and type `tetris5` as the new subdirectory.
+3. Click **Options...**, clear every checkbox, and click **OK**. Leave the classes as they are.
+4. Click **OK**, check the summary, and click **Create**.
+5. Build and run the program.
+
+**Check:** a white window appears, titled *TETRIS Windows Application* followed by the name of the document. It has the menus **File**, **Edit** and **Help**, and **Help > About TETRIS...** shows AppWizard's About box. The items of **Edit** are gray, because nothing handles them.
+
+### Step 2: The resources
+
+Give the skeleton the icon, the bitmaps and the menu of Lesson 4. All resources of the frame share the identifier `IDR_MAINFRAME`, so you edit AppWizard's resources instead of creating new ones.
+
+1. Copy `TETRIS.ICO`, `TITLE.BMP` and `SCORE.BMP` from the disk's `START` folder into `C:\LEARN\TETRIS5\RES`. Let `TETRIS.ICO` replace AppWizard's icon.
+2. Open `TETRIS.RC` in App Studio, with **Tools > App Studio**.
+3. Import the two bitmaps as in Lesson 3, and name them `IDB_TITLE` and `IDB_SCORE`.
+4. Edit the menu `IDR_MAINFRAME`. Delete the **Edit** popup. Rename **File** to **&Game**, and leave in it only **&New Game\tCtrl+N** with the identifier `ID_FILE_NEW`, a separator, and **E&xit** with `ID_APP_EXIT`. In **Help**, change the caption of the item to **&About Tetris...**, and leave its identifier `ID_APP_ABOUT`. How to Play comes back in Lesson 6.
+5. Edit the accelerator table `IDR_MAINFRAME`, and delete every entry except <kbd>Ctrl</kbd>+<kbd>N</kbd> for `ID_FILE_NEW`.
+6. Edit the string table. Change `IDR_MAINFRAME` to `Tetris\nGame\nTetris`, and `AFX_IDS_APP_TITLE` to `Tetris`. The second is the name MFC uses in message boxes.
+7. Save, and build.
+
+**Check:** the window has the Tetris icon and the menus **Game** and **Help**. **New Game**, **Exit** and **About Tetris...** work, without a line of code of yours. The title starts with *Tetris*.
+
+### Step 3: The frame window
+
+Make the frame window as large as the board needs, fixed in size, and titled just *Tetris*.
+
+<Api name="CWnd::PreCreateWindow" />
+
+What to do:
+
+1. Copy block 1 of `START\DATA.TXT`, the layout, into `TETRIS.H`, after `#include "resource.h"`. The frame and the view both include this header.
+2. In `CMainFrame`, override `PreCreateWindow`. Set `cs.style` to the style of Lesson 4. The default style of the template's frame contains `FWS_ADDTOTITLE`, which adds the document's name to the title. By assigning the style instead of changing it, you leave it out.
+3. Compute the window size with <ApiLink name="AdjustWindowRect" /> as in Lesson 4, and set `cs.cx` and `cs.cy`. Leave `cs.x` and `cs.y`, which the template sets to `CW_USEDEFAULT`.
+4. Call the base class at the end.
+
+**Check:** the window is titled *Tetris*, cannot be resized, and has the size of Lesson 4. It is still white.
+
+<details>
+<summary>Solution</summary>
+
+```cpp
+// MAINFRM.H, in the class
+public:
+	virtual BOOL PreCreateWindow(CREATESTRUCT& cs);
+
+// MAINFRM.CPP
+BOOL CMainFrame::PreCreateWindow(CREATESTRUCT& cs)
+{
+	cs.style = WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX;
+
+	CRect rect(0, 0, CLIENT_CX, CLIENT_CY);
+	::AdjustWindowRect(rect, cs.style, TRUE);
+	cs.cx = rect.Width();
+	cs.cy = rect.Height();
+
+	return CFrameWnd::PreCreateWindow(cs);
+}
+```
+
+</details>
+
+### Step 4: The document
+
+Give `CTetrisDoc` the state of the game, and set up a new game in `OnNewDocument`.
+
+<Api name="CDocument" />
+<Api name="CPoint" />
+
+What to do:
+
+1. Copy block 2 of `DATA.TXT` into `TETRIDOC.CPP`, after the `THIS_FILE` block. It contains the shapes and points of the pieces, numbered 1 to 7 as in `ElementWaehlen`, and the test position. Add `#include <stdlib.h>` above it, for `rand`.
+2. In `TETRIDOC.H`, add public constants for the size of the board and the number of pieces. The compiler of 1993 does not allow `static const int` members with a value inside the class, so use an `enum`: `enum { COLS = 10, ROWS = 15 };`.
+3. Add protected members: the board as an array of `BYTE`, one per cell, holding 0 for an empty cell or the number of the piece; the falling piece, its rotation and its position; and lines, points and level.
+4. Add public, `const` access functions for everything the view needs to draw: a cell of the board, the falling piece, the four cells it covers, and the score. Short ones can be written inline in the class.
+5. In `OnNewDocument`, after the base class, fill the board from the test position, choose a random piece with `rand`, in its first rotation, at column 4 and row 2, and reset the score to 0 lines, 0 points and level 1.
+
+The view should never need to know how a piece is stored. So let the document compute the four cells of the falling piece, from the shape string as in Lesson 3, and return them as an array of `CPoint`.
+
+**Check:** the program builds. Nothing visible has changed, because the view draws nothing yet.
+
+<details>
+<summary>Solution</summary>
+
+```cpp
+// TETRIDOC.H, in the class
+// Attributes
+public:
+	enum { COLS = 10, ROWS = 15 };      // size of the board in cells
+	enum { NUM_PIECES = 7 };            // pieces are numbered 1 to 7
+
+	int GetCell(int col, int row) const
+		{ return m_aBoard[row][col]; }
+	int GetPiece() const
+		{ return m_nPiece; }
+	void GetPieceCells(CPoint aCells[4]) const;
+	int GetLines() const
+		{ return m_nLines; }
+	int GetPoints() const
+		{ return m_nPoints; }
+	int GetLevel() const
+		{ return m_nLevel; }
+
+protected:
+	BYTE m_aBoard[ROWS][COLS];          // 0, or the piece number 1 to 7
+	int  m_nPiece;                      // the falling piece, 1 to 7
+	int  m_nRot;                        // its rotation, 0 to 3
+	int  m_xPiece;                      // its top left corner in cells
+	int  m_yPiece;
+	int  m_nLines;
+	int  m_nPoints;
+	int  m_nLevel;
+
+// TETRIDOC.CPP
+BOOL CTetrisDoc::OnNewDocument()
+{
+	if (!CDocument::OnNewDocument())
+		return FALSE;
+
+	for (int row = 0; row < ROWS; row++)
+		for (int col = 0; col < COLS; col++)
+		{
+			char c = aszTestBoard[row][col];
+			m_aBoard[row][col] = (BYTE)(c == '.' ? 0 : c - '0');
+		}
+
+	m_nPiece = rand() % NUM_PIECES + 1;
+	m_nRot   = 0;
+	m_xPiece = 4;
+	m_yPiece = 2;
+
+	m_nLines  = 0;
+	m_nPoints = 0;
+	m_nLevel  = 1;
+	return TRUE;
+}
+
+void CTetrisDoc::GetPieceCells(CPoint aCells[4]) const
+{
+	const char* psz = aszShapes[m_nPiece - 1][m_nRot];
+	for (int i = 0; i < 4; i++)
+	{
+		aCells[i].x = m_xPiece + psz[2 * i]     - '1';
+		aCells[i].y = m_yPiece + psz[2 * i + 1] - '1';
+	}
+}
+```
+
+</details>
+
+### Step 5: The view
+
+Let `CTetrisView` draw the board from the document, with a black background and without a border.
+
+<Api name="CView" />
+
+What to do:
+
+1. Copy block 3 of `DATA.TXT`, the colours of the pieces, into `TETRIVW.CPP`, after the `THIS_FILE` block. Which piece is in a cell is the document's business. How it looks is the view's.
+2. Move the GDI objects of Lesson 4 into `CTetrisView`: the seven brushes, the two bitmaps and the font, created in the view's constructor.
+3. Move the helpers of Lesson 4 into the view: `DrawFrame`, `DrawBitmap` and `DrawScore` unchanged, and `DrawCell` with a piece number instead of a brush.
+4. In `OnDraw`, draw everything from the document: the title, the score, the frame, every cell of the board, and the four cells of the falling piece. `GetDocument` returns a `CTetrisDoc*`.
+5. Override `PreCreateWindow` in the view. Views are always created with a border, which would take one pixel on each side from the client area. Remove `WS_BORDER` from `cs.style`. And register a window class with a black background with <ApiLink name="AfxRegisterWndClass" />, as in Lesson 4, and put its name into `cs.lpszClass`.
+
+**Check:** the window looks like the result of Lesson 4. Which piece falls depends on the first number `rand` returns, and it is the same piece every time you start the program.
+
+<details>
+<summary>Solution</summary>
+
+```cpp
+BOOL CTetrisView::PreCreateWindow(CREATESTRUCT& cs)
+{
+    cs.style &= ~WS_BORDER;
+    cs.lpszClass = AfxRegisterWndClass(0,
+        AfxGetApp()->LoadStandardCursor(IDC_ARROW),
+        (HBRUSH)::GetStockObject(BLACK_BRUSH));
+
+    return CView::PreCreateWindow(cs);
+}
+
+void CTetrisView::OnDraw(CDC* pDC)
+{
+    CTetrisDoc* pDoc = GetDocument();
+
+    DrawBitmap(pDC, &m_bmTitle, (CLIENT_CX - 360) / 2, 10);
+    DrawScore(pDC, pDoc->GetLines(), pDoc->GetPoints(), pDoc->GetLevel());
+    DrawFrame(pDC);
+
+    for (int row = 0; row < CTetrisDoc::ROWS; row++)
+        for (int col = 0; col < CTetrisDoc::COLS; col++)
+        {
+            int nPiece = pDoc->GetCell(col, row);
+            if (nPiece != 0)
+                DrawCell(pDC, col, row, nPiece);
+        }
+
+    CPoint aCells[4];
+    pDoc->GetPieceCells(aCells);
+    for (int i = 0; i < 4; i++)
+        DrawCell(pDC, aCells[i].x, aCells[i].y, pDoc->GetPiece());
+}
+
+void CTetrisView::DrawCell(CDC* pDC, int col, int row, int nPiece)
+{
+    CRect rc(BOARD_X + col * CELL, BOARD_Y + row * CELL,
+             BOARD_X + (col + 1) * CELL, BOARD_Y + (row + 1) * CELL);
+    pDC->FillRect(rc, &m_abrPiece[nPiece - 1]);
+    // the outline, as in Lesson 4
+}
+```
+
+The constructor and the other helpers are in the complete solution below.
+
+</details>
+
+### Step 6: New Game
+
+The program already starts a new game with **New Game**: `OnFileNew` calls your `OnNewDocument`, and `OnInitialUpdate` repaints the view. But `rand` always returns the same numbers, because nobody seeds it. The original called `Randomize`.
+
+1. In `CTetrisApp::InitInstance`, seed the random numbers with `srand`, before the call to `OnFileNew`. The time since Windows started, from <ApiLink name="GetTickCount" />, is a seed that differs from start to start.
+2. Include `<stdlib.h>` in `TETRIS.CPP`, after `stdafx.h`.
+
+**Check:** each start shows a different falling piece, and so does each **New Game**, or <kbd>Ctrl</kbd>+<kbd>N</kbd>.
+
+<details>
+<summary>Solution</summary>
+
+```cpp
+// TETRIS.CPP, in InitInstance
+	LoadStdProfileSettings();  // Load standard INI file options (including MRU)
+
+	// Seed the random numbers, as Randomize did in the original
+	srand((unsigned)GetTickCount());
+```
+
+</details>
+
+### The result
+
+<Zoomable src={winTetris} alt="The Tetris window, with the menu bar Game and Help, the red TETRIS title, the board with a double white frame and a stack of pieces, a falling piece, and the yellow score panel with Lines 0, Points 0 and Level 1." caption="The same picture again. Only the falling piece changes with every New Game." />
+
+Compare your files with the solution. The `RES` folder of the solution holds the icon and the bitmaps.
+
+<details>
+<summary>The complete solution</summary>
+
+<Code code={tetrisH} lang="cpp" title="SOLUTION\TETRIS.H" />
+
+<Code code={tetrisCpp} lang="cpp" title="SOLUTION\TETRIS.CPP" />
+
+<Code code={mainfrmH} lang="cpp" title="SOLUTION\MAINFRM.H" />
+
+<Code code={mainfrmCpp} lang="cpp" title="SOLUTION\MAINFRM.CPP" />
+
+<Code code={tetridocH} lang="cpp" title="SOLUTION\TETRIDOC.H" />
+
+<Code code={tetridocCpp} lang="cpp" title="SOLUTION\TETRIDOC.CPP" />
+
+<Code code={tetrivwH} lang="cpp" title="SOLUTION\TETRIVW.H" />
+
+<Code code={tetrivwCpp} lang="cpp" title="SOLUTION\TETRIVW.CPP" />
+
+</details>
+
+## Check your understanding
+
+<Quiz
+	questions={[
+		{
+			q: 'The original keeps the colours of the landed pieces only on the screen. Why can the Windows port not do the same?',
+			options: [
+				'Because a Windows program cannot read pixels back from the screen.',
+				'Because Windows may ask the program at any time to draw covered parts again.',
+				'Because Windows clears the screen every time it switches programs.',
+			],
+			answer: 1,
+			explain: 'When another window has covered part of the program, Windows sends WM_PAINT, and the program must draw it again from its own data.',
+		},
+		{
+			q: 'The player chooses New Game for the second time. What happens to the CTetrisDoc object?',
+			options: [
+				'MFC deletes it and creates a new one, which runs its constructor.',
+				'Nothing, because only the view is created again.',
+				'It stays, and MFC calls its OnNewDocument again.',
+			],
+			answer: 2,
+			explain: 'An SDI document template reuses its document. That is why a document initializes its data in OnNewDocument and not in its constructor.',
+		},
+		{
+			q: 'Where do you change the style of the frame window that the document template creates?',
+			options: [
+				'In CMainFrame::PreCreateWindow, which MFC calls before it creates the window.',
+				'In InitInstance, as an argument of the CSingleDocTemplate constructor.',
+				'In the resource script, in the string IDR_MAINFRAME.',
+			],
+			answer: 0,
+			explain: 'The template creates the frame itself. PreCreateWindow receives the CREATESTRUCT just before CreateWindowEx, and may change the style, size and class.',
+		},
+		{
+			q: 'Why must the document, frame and view classes use DECLARE_DYNCREATE?',
+			options: [
+				'Because MFC 2.0 saves every object of these classes to a file.',
+				'Because the classes are compiled into a separate DLL.',
+				'Because the template must create objects of classes it does not know.',
+			],
+			answer: 2,
+			explain: 'The template was compiled long before your classes existed. CRuntimeClass gives it a function that creates objects of your class.',
+		},
+		{
+			q: 'Why must #include "stdafx.h" be the first line of every .CPP file in an AppWizard project?',
+			options: [
+				'Because the compiler skips everything up to it and loads it from STDAFX.PCH.',
+				'Because STDAFX.H contains the WinMain function of the program.',
+				'Because ClassWizard refuses to open files that start differently.',
+			],
+			answer: 0,
+			explain: 'With /Yu, the compiler takes the state after stdafx.h from the precompiled header. What comes before that line is ignored.',
+		},
+		{
+			q: 'Exit works, although you wrote no handler for ID_APP_EXIT. Why?',
+			options: [
+				'Because App Studio wrote a handler when you edited the menu.',
+				'Because CWinApp handles ID_APP_EXIT in its own message map.',
+				'Because DefWindowProc closes the window for every item named Exit.',
+			],
+			answer: 1,
+			explain: 'CWinApp::OnAppExit is in the message map of CWinApp. Lesson 6 shows how a menu command reaches the application.',
+		},
+	]}
+/>
+
+## Exercises
+
+1. **New Game in the source.** Open `DOCSINGL.CPP` in `C:\MSVC\MFC\SRC` and find `CSingleDocTemplate::OpenDocumentFile`. Follow what happens when it is called for the second time. Which objects does it create, and which functions does it call?
+
+	<details>
+	<summary>What you will find</summary>
+
+	The second time, `m_pOnlyDoc` is no longer `NULL`. The function asks the document with `SaveModified` whether it may be replaced, and takes the existing frame from `m_pMainWnd`. It creates nothing. It sets the document's title and calls `OnNewDocument`. At the end, `InitialUpdateFrame` sends `WM_INITIALUPDATE` to the views, which leads to `OnInitialUpdate`, `OnUpdate`, and a repaint.
+
+	</details>
+
+2. **The document in the title.** In `CMainFrame::PreCreateWindow`, add `FWS_ADDTOTITLE` back to the style. What does the title show now, and where does it come from?
+
+	<details>
+	<summary>What you will see</summary>
+
+	The title becomes *Tetris - Game*. With `FWS_ADDTOTITLE`, the frame appends a dash and the title of the document. A new document is titled with the second part of the string `IDR_MAINFRAME`, which you set to *Game* in step 2. You can follow it in `CFrameWnd::UpdateFrameTitleForDocument` in `WINFRM.CPP`.
+
+	</details>
+
+3. **What else takes time.** AppWizard's project builds a browser database: the compiler option `/FR` writes a .SBR file for each source file, and `BSCMAKE` combines them into `TETRIS.BSC` after every build. Find the option for browser information in the project's compiler options, and turn it off. Change one character in `TETRIVW.CPP` and measure the build time again. Then turn the option back on, because Visual Workbench's browser needs it.
+
+## Report back
+
+<Win31Window title="Feedback for Lesson 5" gray buttons={false} width="min(36rem, 100%)">
+1. Step 1: from which menu did you start AppWizard? What was the title of the window, and did the About box really say 1926?
+2. Step 2: how did you edit the accelerators and the strings in App Studio? Screenshots of the important windows would help, as in Lesson 3. Please also send `TETRIS.RC`, `RESOURCE.H` and `RES\TETRIS.RC2` afterwards.
+3. Exercise 3: where is the option for browser information, and how long does the build take without it?
+4. New screenshots of the four AppWizard dialogs with `tetris5` instead of `wiztest`, if you like.
+5. Anything that was wrong, unclear, too slow or too fast. In particular: was the size of the steps right?
+</Win31Window>
+
+## Next
+
+In **Lesson 6**, ClassWizard joins in: you add handlers with it instead of by hand, bring back **How to Play**, and follow a menu command from the frame through the view and the document to the application.

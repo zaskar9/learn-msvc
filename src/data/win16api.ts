@@ -483,6 +483,7 @@ export const mfcGroups = [
 	'The application',
 	'Windows',
 	'Message maps',
+	'Documents and views',
 	'Device contexts',
 	'GDI objects',
 	'Helper classes',
@@ -729,7 +730,113 @@ BOOL CreateFontIndirect(const LOGFONT FAR* lpLogFont);`,
 		desc: 'A font. The parameters are those of the Windows function <a href="/learn-msvc/reference/api/#api-createfont"><code>CreateFont</code></a>.',
 	},
 
+	// Documents and views
+	{
+		name: 'CSingleDocTemplate',
+		group: 'Documents and views',
+		lesson: 5,
+		proto: `CSingleDocTemplate(UINT nIDResource,
+                   CRuntimeClass* pDocClass,
+                   CRuntimeClass* pFrameClass,
+                   CRuntimeClass* pViewClass);`,
+		desc: 'Ties a document class, a frame window class and a view class together, for a program that has one document at a time. <code>CWinApp::AddDocTemplate</code> registers it. When the user chooses <strong>File New</strong>, the template creates the three objects, or, after the first time, reuses them.',
+		params: [
+			{ name: 'nIDResource', text: 'The identifier of the frame\'s menu, icon, keyboard accelerators and document string. AppWizard calls it <code>IDR_MAINFRAME</code>.' },
+			{ name: 'pDocClass, pFrameClass, pViewClass', text: 'The three classes, as <code>RUNTIME_CLASS(CTetrisDoc)</code> and so on. Each must use <code>DECLARE_DYNCREATE</code>, so that the template can create objects of it.' },
+		],
+	},
+	{
+		name: 'DECLARE_DYNCREATE',
+		group: 'Documents and views',
+		lesson: 5,
+		proto: `// In the class declaration (.H):
+    DECLARE_DYNCREATE(CMyClass)
+
+// In the implementation (.CPP):
+IMPLEMENT_DYNCREATE(CMyClass, CBaseClass)
+
+// Where an object must be created:
+RUNTIME_CLASS(CMyClass)     // a CRuntimeClass*`,
+		desc: 'Gives a class a <code>CRuntimeClass</code> object with its name, its base class and a function that creates an object of it. <code>RUNTIME_CLASS</code> returns a pointer to that object, and its <code>CreateObject</code> member creates an object without the caller knowing the class. The class needs a constructor without parameters, which may be protected.',
+	},
+	{
+		name: 'CDocument',
+		group: 'Documents and views',
+		lesson: 5,
+		proto: `class CDocument : public CCmdTarget
+{
+public:
+    void SetModifiedFlag(BOOL bModified = TRUE);
+    void UpdateAllViews(CView* pSender, LPARAM lHint = 0L,
+                        CObject* pHint = NULL);
+
+    virtual void DeleteContents();
+    virtual BOOL OnNewDocument();
+    ...
+};`,
+		desc: 'The base class of a document, which holds the data of the program. A program with one document reuses the same object for every <strong>File New</strong>.',
+		params: [
+			{ name: 'OnNewDocument', text: 'Called for every new document, also when the object is reused. Override it to initialize the data, and call the base class first. The base class calls <code>DeleteContents</code>. Return <code>FALSE</code> if something failed.' },
+			{ name: 'UpdateAllViews', text: 'Calls <code>OnUpdate</code> of every view of the document, except <code>pSender</code>. Call it after you change the data.' },
+			{ name: 'SetModifiedFlag', text: 'Marks the document as changed, so that MFC asks whether to save it before it is closed.' },
+		],
+	},
+	{
+		name: 'CView',
+		group: 'Documents and views',
+		lesson: 5,
+		proto: `class CView : public CWnd
+{
+public:
+    CDocument* GetDocument() const;
+protected:
+    virtual void OnInitialUpdate();
+    virtual void OnUpdate(CView* pSender, LPARAM lHint, CObject* pHint);
+    virtual void OnDraw(CDC* pDC) = 0;
+    ...
+};`,
+		desc: 'The base class of a view: a child window in the frame\'s client area that shows a document. AppWizard gives your view a <code>GetDocument</code> that returns your document class, and checks the type in the Debug build.',
+		params: [
+			{ name: 'OnDraw', text: 'Draws the view. <code>CView::OnPaint</code> creates the <code>CPaintDC</code> and calls it, so a view handles no <code>WM_PAINT</code> itself. Take everything you draw from the document.' },
+			{ name: 'OnUpdate', text: 'Called by <code>UpdateAllViews</code>. The default invalidates the whole view, so that <code>OnDraw</code> runs again.' },
+			{ name: 'OnInitialUpdate', text: 'Called after the document is new or opened. The default calls <code>OnUpdate</code>.' },
+		],
+	},
+	{
+		name: 'CWnd::PreCreateWindow',
+		group: 'Documents and views',
+		lesson: 5,
+		proto: `virtual BOOL PreCreateWindow(CREATESTRUCT& cs);
+
+typedef struct tagCREATESTRUCT
+{
+    void FAR* lpCreateParams;
+    HINSTANCE hInstance;
+    HMENU     hMenu;
+    HWND      hwndParent;
+    int       cy, cx, y, x;
+    LONG      style;
+    LPCSTR    lpszName;
+    LPCSTR    lpszClass;
+    DWORD     dwExStyle;
+} CREATESTRUCT;`,
+		desc: 'Called by MFC just before it creates a window, with the parameters it is going to pass to <code>CreateWindowEx</code>. Override it to change them: the style, the size, the window class. Call the base class at the end, which fills in a class name if there is none. Return <code>FALSE</code> to cancel. It is how you change windows that MFC creates for you, such as the frame and the view of a document template.',
+	},
+
 	// Helper classes
+	{
+		name: 'CPoint',
+		group: 'Helper classes',
+		lesson: 5,
+		proto: `class CPoint : public tagPOINT     // int x, y;
+{
+public:
+    CPoint();
+    CPoint(int initX, int initY);
+    ...
+};`,
+		desc: 'A <code>POINT</code> with constructors and operators. Its members <code>x</code> and <code>y</code> are public.',
+	},
 	{
 		name: 'CRect',
 		group: 'Helper classes',

@@ -13,7 +13,7 @@ This glossary grows with the course. Each entry gives the lesson where the term 
 
 **App Studio.** The resource editor of Visual C++ 1.0. (Lesson 0, Lesson 3)
 
-**AppWizard.** The tool that generates the skeleton of a new MFC application. (Lesson 5)
+**AppWizard.** The tool of Visual C++ that writes the skeleton of an MFC program: application, frame, document and view classes, resources and project. (Lesson 5)
 
 **BGI.** The Borland Graphics Interface, the graphics library of Turbo Pascal and Turbo C under MS-DOS. The 1993 Tetris original uses it. (Lesson 3)
 
@@ -28,6 +28,10 @@ This glossary grows with the course. Each entry gives the lesson where the term 
 **DGROUP.** The default data segment of a program. It holds a task header, the static data, the stack and the local heap, and is limited to 64 KB. (Lesson 2)
 
 **Dithering.** Showing a colour that the display cannot show as a pattern of colours that it can. Windows dithers brushes on 16-colour displays. (Lesson 3)
+
+**Document.** In MFC, the object that holds a program's data, of a class derived from `CDocument`. It does not draw. (Lesson 5)
+
+**Document template.** The MFC object that knows which document, frame and view classes belong together, and creates them. (Lesson 5)
 
 **DOS extender.** A program that lets a DOS program run in protected mode and use more than 640 KB of memory. The Visual C++ command-line tools run under one. (Lesson 0)
 
@@ -53,6 +57,8 @@ This glossary grows with the course. Each entry gives the lesson where the term 
 
 **Local heap.** The heap inside a program's data segment, used by `LocalAlloc` and, in the small and medium models, by `malloc` and `new`. (Lesson 2)
 
+**MDI.** Multiple document interface: several documents in child windows inside one main window, like Visual Workbench. (Lesson 5)
+
 **Memory device context.** A device context for a bitmap in memory, made with `CreateCompatibleDC`. Used to copy bitmaps to the screen. (Lesson 3)
 
 **Memory model.** The compiler setting that decides whether code and data pointers are near or far by default: small, medium, compact, large or huge. (Lesson 2)
@@ -69,6 +75,8 @@ This glossary grows with the course. Each entry gives the lesson where the term 
 
 **NMAKE.** Microsoft's make utility. Visual Workbench projects are NMAKE makefiles. (Lesson 0)
 
+**Precompiled header.** The compiler's state after a set of headers, saved in a .PCH file and loaded by every source file instead of reading the headers again. AppWizard's is `STDAFX.H`. (Lesson 5)
+
 **Protected mode.** The mode of the 80286 and later processors in which segment registers hold selectors and every access is checked. Windows 3.1 always runs in it. (Lesson 2)
 
 **Real mode.** The mode of the 8086, used by MS-DOS, in which an address is simply segment times 16 plus offset. (Lesson 2)
@@ -76,6 +84,8 @@ This glossary grows with the course. Each entry gives the lesson where the term 
 **Resource.** Data such as menus, dialogs, icons, bitmaps and strings, described in an .RC file and stored in the executable. (Lesson 3)
 
 **Resource script.** A text file (.RC) that describes a program's resources. The resource compiler turns it into a .RES file. (Lesson 3)
+
+**SDI.** Single document interface: one document at a time in the main window, like Notepad. (Lesson 5)
 
 **Segment.** A block of memory of up to 64 KB, addressed through a segment register. (Lesson 2)
 
@@ -90,6 +100,8 @@ This glossary grows with the course. Each entry gives the lesson where the term 
 **TrueType.** The scalable font technology introduced with Windows 3.1. (Lesson 3)
 
 **USER.** The part of Windows that manages windows, menus, the keyboard and the mouse. (Lesson 0)
+
+**View.** In MFC, a child window that shows a document, of a class derived from `CView`. It draws in `OnDraw`. (Lesson 5)
 
 **Visual Workbench.** The integrated development environment of Visual C++ 1.0. (Lesson 0)
 

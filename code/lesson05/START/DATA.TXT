@@ -1,0 +1,84 @@
+Learn Visual C++ 1.0 - Lesson 5: Data to copy into the generated files
+
+AppWizard writes the files of the program for you, so this file holds
+the data of the 1993 original that you copy into them. Open it in
+Visual Workbench, select a block, copy it with Ctrl+C, and paste it
+with Ctrl+V where the lesson says.
+
+=========================================================================
+1. TETRIS.H, after the line #include "resource.h"   (step 3)
+=========================================================================
+
+/////////////////////////////////////////////////////////////////////////////
+// Layout of the window, in pixels of the client area
+
+#define CELL        20                          // size of one cell
+#define BOARD_X     40                          // top left corner of the board
+#define BOARD_Y     80
+#define SCORE_X     (BOARD_X + 10 * CELL + 40)  // the board is 10 cells wide
+#define SCORE_Y     BOARD_Y
+#define CLIENT_CX   (SCORE_X + 200 + 40)        // size of the client area
+#define CLIENT_CY   (BOARD_Y + 15 * CELL + 40)  // the board is 15 cells high
+
+=========================================================================
+2. TETRIDOC.CPP, after the THIS_FILE block   (step 4)
+=========================================================================
+
+/////////////////////////////////////////////////////////////////////////////
+// The rules of the 1993 original: the shape of each piece in its four
+// rotations, as (x, y) digit pairs from 1 to 4, and the points it earns.
+// The pieces are numbered 1 to 7, in the order of ElementWaehlen.
+
+static const char* aszShapes[CTetrisDoc::NUM_PIECES][4] =
+{
+	{ "11122122", "11122122", "11122122", "11122122" },     // 1: O
+	{ "11122223", "21311222", "11122223", "21311222" },     // 2: S
+	{ "13122221", "11212232", "13122221", "11212232" },     // 3: Z
+	{ "21311141", "12131114", "21311141", "12131114" },     // 4: I
+	{ "11122213", "11213122", "21221223", "21122232" },     // 5: T
+	{ "11121323", "11213112", "11212223", "12223132" },     // 6: L
+	{ "21221323", "11122232", "11211213", "11213132" }      // 7: J
+};
+
+static const int anPoints[CTetrisDoc::NUM_PIECES] =
+	{ 10, 15, 15, 17, 12, 13, 13 };
+
+// A test position, until the game can play: '.' is empty, '1' to '7'
+// is a cell of that piece.
+static const char* aszTestBoard[CTetrisDoc::ROWS] =
+{
+	"..........",
+	"..........",
+	"..........",
+	"..........",
+	"..........",
+	"..........",
+	"..........",
+	"..........",
+	"..........",
+	"..........",
+	"..........",
+	"4.........",
+	"4...5...11",
+	"4..555.211",
+	"466.33227."
+};
+
+=========================================================================
+3. TETRIVW.CPP, after the THIS_FILE block   (step 5)
+=========================================================================
+
+/////////////////////////////////////////////////////////////////////////////
+// The colour of each piece, 1 to 7. Which piece is where is the
+// document's business; how it looks is the view's.
+
+static COLORREF argbPiece[CTetrisDoc::NUM_PIECES] =
+{
+    RGB(192, 192, 192),     // 1: O, light grey
+    RGB(  0, 128, 128),     // 2: S, cyan
+    RGB(  0,   0, 128),     // 3: Z, blue
+    RGB(128,   0,   0),     // 4: I, red
+    RGB(128, 128, 128),     // 5: T, dark grey
+    RGB(  0, 255,   0),     // 6: L, light green
+    RGB(  0, 128,   0)      // 7: J, green
+};

@@ -44,7 +44,10 @@ export default defineConfig({
 				},
 				{
 					label: 'Part II: MFC 2.0',
-					items: [{ label: '4. MFC by hand', slug: 'lessons/04-mfc-by-hand' }],
+					items: [
+						{ label: '4. MFC by hand', slug: 'lessons/04-mfc-by-hand' },
+						{ label: '5. AppWizard and document/view', slug: 'lessons/05-appwizard-and-document-view' },
+					],
 				},
 				{
 					label: 'Reference',
