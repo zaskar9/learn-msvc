@@ -152,6 +152,10 @@ An MFC program includes `afxwin.h` instead of `windows.h`. It includes `windows.
 
 The program links with an MFC library that matches the memory model: `mafxcwd.lib` for medium model with debugging support, `mafxcw.lib` without. Visual Workbench chooses it when **Use Microsoft Foundation Classes** is selected for the project, as you saw in the makefiles of Lesson 1. The .DEF file stays the same as before.
 
+### When a program crashes
+
+Sooner or later, a mistake ends in a General Protection Fault, or a frozen program that you end with <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>Del</kbd>. Windows 3.1 does not always clean up after such a program. Parts of its module can stay in memory. Windows identifies a module by the name in the .DEF file, so the next start of `TETRIS.EXE` may use these leftovers together with the new .EXE file, which leads to strange crashes or to the message that there is not enough memory. HeapWalker shows such leftovers: look for blocks that belong to `TETRIS` after the program has ended. The safe habit of the time: after a crash, restart Windows before you run the rebuilt program.
+
 ## Build it step by step
 
 As in Lesson 3, you write the program yourself. Each step starts with boxes for the classes and functions it needs for the first time. Click a box to open it. All boxes are also collected in the [MFC 2.0 reference](/learn-msvc/reference/mfc/).
@@ -285,6 +289,8 @@ What to do:
 2. Add the seven brushes as a member array of `CBrush`, and create them in the constructor, before `Create`. Nothing deletes them: their destructors do.
 3. Translate `DrawCell` and `DrawPiece` from Lesson 3 into member functions that take a `CDC*` instead of an `HDC`, and a `CBrush*` instead of an `HBRUSH`. Use a `CRect` for the cell.
 4. In `OnPaint`, create a `CPaintDC` for `this`, and draw the board and the falling piece. Pass `&dc` to your helpers.
+
+Even an `OnPaint` that draws nothing must create the `CPaintDC`. Its constructor calls `BeginPaint`, which marks the window as valid. Without it, the window stays invalid, and Windows synthesizes the next `WM_PAINT` as soon as the queue is empty, as you saw in Lesson 1. The program then never waits in `GetMessage`, so it never yields to other programs, and all of Windows freezes except the mouse pointer.
 
 **Check:** the stack of pieces and the falling L appear, as in Lesson 3. The menu is still gray.
 
