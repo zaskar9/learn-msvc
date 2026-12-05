@@ -10,7 +10,6 @@ import Api from '../../../components/Api.astro';
 import ApiLink from '../../../components/ApiLink.astro';
 import CallChain from '../../../components/CallChain.astro';
 import Zoomable from '../../../components/Zoomable.astro';
-import Win31Window from '../../../components/Win31Window.astro';
 import tetrisH from '../../../../code/lesson04/SOLUTION/TETRIS.H?raw';
 import tetrisCpp from '../../../../code/lesson04/SOLUTION/TETRIS.CPP?raw';
 import mainfrmH from '../../../../code/lesson04/SOLUTION/MAINFRM.H?raw';
@@ -149,6 +148,16 @@ MFC's frame window checks every menu item each time a menu opens. An item for wh
 ## The project
 
 An MFC program includes `afxwin.h` instead of `windows.h`. It includes `windows.h` itself, and declares the MFC classes. It is large: about 90 KB, plus 77 KB of inline functions. Every .CPP file that includes it takes noticeably longer to compile on a 486. Lesson 5 shows how precompiled headers solve this.
+
+MFC also makes the program larger. Here is what the Tetris program of Lesson 3 and the one of this lesson take on a 486, for a full build:
+
+| | Lesson 3, Windows API | Lesson 4, MFC |
+| --- | --- | --- |
+| Build time | about 7 s | about 28 s |
+| `TETRIS.EXE`, Release | 32,064 bytes | 63,712 bytes |
+| `TETRIS.EXE`, Debug | 48,828 bytes | 1,109,652 bytes |
+
+In the Release build, MFC adds about 30 KB of code: the parts of the library that the program uses, such as the message loop, the message map search and the classes for windows and GDI objects. The Debug build is more than a megabyte, because the installed debug library contains full CodeView information for all its modules, so that the debugger can show MFC's source code. Almost all of the megabyte is this information, and none of it is loaded when the program runs.
 
 The program links with an MFC library that matches the memory model: `mafxcwd.lib` for medium model with debugging support, `mafxcw.lib` without. Visual Workbench chooses it when **Use Microsoft Foundation Classes** is selected for the project, as you saw in the makefiles of Lesson 1. The .DEF file stays the same as before.
 
@@ -590,19 +599,9 @@ Compare your program with the complete solution, and with your Lesson 3 program.
 	<details>
 	<summary>What you will see</summary>
 
-	The name has the form `Afx:0:...:...:...`: the class style, then the handles of the cursor, the brush and the icon, in hexadecimal. A second window class with the same four values would get the same name, so MFC registers it only once.
+	The name has the form `Afx:0:...:...:...`, for example `Afx:0:34e:ad6:11de`. These are the class style, 0, followed by the handles of the cursor, the brush and the icon, in hexadecimal. Your numbers may differ, because handles depend on what else is running. A second window class with the same four values would get the same name, so MFC registers it only once.
 
 	</details>
-
-## Report back
-
-<Win31Window title="Feedback for Lesson 4" gray buttons={false} width="min(36rem, 100%)">
-1. Did every step build and run as described? If the compiler or MFC complained, please send the messages.
-2. Step 2: were all menu items gray, as the check says?
-3. The size of `TETRIS.EXE` from Lesson 3 and from this lesson, each in a Debug and a Release build if you have both, and roughly how long a .CPP file that includes `afxwin.h` takes to compile.
-4. Exercise 4: the class name that Spy shows.
-5. Anything that was wrong, unclear, too slow or too fast. In particular: was the size of the steps right?
-</Win31Window>
 
 ## Next
 
