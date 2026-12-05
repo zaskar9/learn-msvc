@@ -305,25 +305,25 @@ You do not need to understand the code yet. The goal is to find your way around.
 		{
 			q: 'Your program runs a long calculation inside a message handler, without returning. What happens to the other Windows programs?',
 			options: [
-				'They keep running, because Windows preempts your program.',
+				'They keep running, because Windows switches between programs on every timer tick.',
+				'Windows ends your program after a few seconds, so that the others can continue.',
 				'They freeze until your handler returns, because multitasking is cooperative.',
-				'Windows terminates your program after a time-out.',
 			],
-			answer: 1,
+			answer: 2,
 			explain: 'Windows 3.1 programs only give up the processor when they ask for the next message. Only MS-DOS boxes are multitasked preemptively.',
 		},
 		{
 			q: 'What is a Visual Workbench project, on disk?',
-			options: ['A binary project database', 'An NMAKE makefile with the extension .MAK', 'A .DEF file'],
-			answer: 1,
+			options: ['An NMAKE makefile with the extension .MAK', 'A binary project database with the extension .PRJ', 'A list of source files in the .DEF file'],
+			answer: 0,
 			explain: 'The project is a real makefile. Visual Workbench owns it, so you change it through the Options menu and not by hand. The .VCW file next to it only stores the state of the workbench.',
 		},
 		{
 			q: 'How does MFC 2.0 offer type-safe containers without templates?',
 			options: [
-				'It does not; all containers store void pointers.',
+				'It does not. All its containers store void pointers, and you cast them back.',
 				'It ships one class per element type, such as CStringArray and CDWordArray.',
-				'It uses a preprocessor that generates templates.',
+				'It comes with a preprocessor that expands template code before compiling.',
 			],
 			answer: 1,
 			explain: 'MFC has a family of classes, each written for one element type. CObList and CObArray hold pointers to CObject, so any MFC object can go in them.',
@@ -337,11 +337,11 @@ You do not need to understand the code yet. The goal is to find your way around.
 		{
 			q: 'How do resources such as menus and dialogs end up in the .EXE?',
 			options: [
-				'The compiler turns them into C++ code.',
-				'The resource compiler compiles the .RC file to a .RES file and binds it into the .EXE after linking.',
-				'They are loaded at run time from the .RC file.',
+				'The resource compiler turns the .RC file into a .RES file and adds it to the .EXE.',
+				'The C++ compiler turns them into data in the code segment of the program.',
+				'Windows loads them at run time from the .RC file next to the .EXE.',
 			],
-			answer: 1,
+			answer: 0,
 			explain: 'The resource compiler runs twice: once to compile, once to bind the result into the linked executable.',
 		},
 	]}

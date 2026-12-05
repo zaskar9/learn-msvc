@@ -414,35 +414,35 @@ This is how a window can have a sizing border, a caption bar and a client area w
 		{
 			q: 'Why does only the first instance of the program call RegisterClass?',
 			options: [
-				'Because hPrevInstance is always NULL.',
-				'Because all instances of a program share its window classes, and registering the class twice would fail.',
-				'Because the second instance has no hInstance.',
+				'Because hPrevInstance is always NULL in the second instance, so it cannot register.',
+				'Because the second instance gets no hInstance of its own and cannot own a class.',
+				'Because all instances share the window class, and a second RegisterClass fails.',
 			],
-			answer: 1,
+			answer: 2,
 			explain: 'Window classes belong to the module, which all instances share. In 32-bit Windows each process is separate, and hPrevInstance is always NULL.',
 		},
 		{
 			q: 'The window procedure has no case for WM_DESTROY. What happens when the user closes the window?',
 			options: [
-				'Windows ends the program, as always.',
-				'The window disappears, but the message loop keeps waiting. The program keeps running without a window.',
-				'The window cannot be closed.',
+				'The window disappears, but the program keeps running without a window.',
+				'Windows ends the program, as it does for every closed main window.',
+				'The window cannot be closed, because nobody calls DestroyWindow.',
 			],
-			answer: 1,
+			answer: 0,
 			explain: 'Only PostQuitMessage ends the message loop. Without it, the program stays in memory with no window, and you cannot even see it in the Task List.',
 		},
 		{
 			q: 'Which message reaches the window procedure without going through the queue?',
-			options: ['WM_KEYDOWN', 'WM_LBUTTONDOWN', 'WM_SIZE', 'WM_QUIT'],
-			answer: 2,
+			options: ['WM_KEYDOWN', 'WM_LBUTTONDOWN', 'WM_QUIT', 'WM_SIZE'],
+			answer: 3,
 			explain: 'WM_SIZE is sent directly to the window procedure. Input messages and WM_QUIT are posted to the queue.',
 		},
 		{
 			q: 'When does a window get its WM_PAINT message?',
 			options: [
-				'Immediately when part of it becomes invalid.',
-				'When GetMessage finds the queue empty and the window has an invalid area, or when UpdateWindow is called.',
-				'Every 55 milliseconds, at each timer tick.',
+				'Immediately, as soon as any part of the window becomes invalid, even during another message.',
+				'When the queue is empty and part of it is invalid, or on UpdateWindow.',
+				'At every timer tick, every 55 milliseconds, while it is visible.',
 			],
 			answer: 1,
 			explain: 'Windows only remembers the invalid area. GetMessage turns it into WM_PAINT when there is nothing else to do. UpdateWindow forces it immediately.',
@@ -450,11 +450,11 @@ This is how a window can have a sizing border, a caption bar and a client area w
 		{
 			q: 'What does the line DATA PRELOAD MOVEABLE MULTIPLE in the .DEF file mean for global variables?',
 			options: [
-				'All instances share them.',
 				'Each instance has its own copy.',
+				'All instances share them.',
 				'They are stored in the code segment.',
 			],
-			answer: 1,
+			answer: 0,
 			explain: 'MULTIPLE gives each instance its own data segment, so each has its own globals and statics.',
 		},
 	]}
