@@ -144,7 +144,7 @@ int PASCAL WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance,
 // Drawing helpers
 
 // One cell: a filled square with a black outline one pixel inside it,
-// like ElementZeichnen in the original.
+// like ZeichneZelle in the original.
 static void DrawCell(HDC hdc, int col, int row, HBRUSH hbr)
 {
     RECT rc;

@@ -52,7 +52,7 @@ From this lesson on, we work toward the course project: a Windows version of a T
 
 ## The 1993 original
 
-The MS-DOS version, *Professional Tetris*, uses Turbo Pascal's graphics library, the **BGI** (Borland Graphics Interface), on a 640 × 480 VGA screen with 16 colours. Here it is, compiled with Turbo Pascal 6.0 and running under MS-DOS in 86Box:
+The MS-DOS version, *Professional Tetris*, uses Turbo Pascal's graphics library, the **BGI** (Borland Graphics Interface), on a 640 × 480 VGA screen with 16 colours. Its [sources](https://github.com/zaskar9/tp6-archive/tree/d6e700a4a801e94ecd5237c4dfe7d4ef4d1107ad/TETRIS) are on GitHub. Here it is, compiled with Turbo Pascal 6.0 and running under MS-DOS in 86Box:
 
 <Zoomable src={origDos} alt="The MS-DOS Tetris on a black 640 by 480 screen. At the top the red title TETRIS with a mirrored R, flanked by two red, white and blue onion domes on fluted grey pillars. On the left the board with a double white frame, a light green L piece falling, and a few blue, green and grey pieces at the bottom. On the right the yellow score panel: Lines 4, Points 173, Level 1." caption="The 1993 original. The onion domes on the pillars come from KUPPEL.PRW. The pillars are drawn with lines." />
 
@@ -280,7 +280,7 @@ HWND hwnd = CreateWindow(szClassName, "Tetris", dwStyle,
 
 ### Step 3: Cells and the board
 
-Write a function `DrawCell(HDC hdc, int col, int row, HBRUSH hbr)` that draws one cell like `ElementZeichnen` in the original: the cell filled with the brush, and a black outline one pixel inside its edge. Then draw every cell of `aszBoard` in `WM_PAINT`.
+Write a function `DrawCell(HDC hdc, int col, int row, HBRUSH hbr)` that draws one cell like `ZeichneZelle` in the original: the cell filled with the brush, and a black outline one pixel inside its edge. Then draw every cell of `aszBoard` in `WM_PAINT`.
 
 <Api name="CreateSolidBrush" />
 <Api name="DeleteObject" />

@@ -45,63 +45,65 @@ From this lesson on, we port the real game. Before AppWizard writes a line, we r
 
 ## Reading the original
 
-The 1993 program consists of `TETRIS.PAS` and thirteen include files. Its main program is short:
+The [sources of the MS-DOS version](https://github.com/zaskar9/tp6-archive/tree/d6e700a4a801e94ecd5237c4dfe7d4ef4d1107ad/TETRIS) are on GitHub. This is the version the course ports: the program of 1993, with one bug fixed in 2026. Quick key presses could move a piece into the wall, because the program checked a move only once per step of the falling piece. Now every move and every rotation is checked when the key is pressed. The program consists of `TETRIS.PAS` and four include files, and its main loop reads like this:
 
 ```pascal
-Init; GrundBild; Tetrisfeld; Copyright; Randomize;
 Repeat
-      XElm:=5; YElm:=1; Nr:=1;
-      ElementWaehlen(farbe);
-      PunkteGeben;
-      Repeat
-            SetFillStyle(solidfill,farbe);
-            ElementZeichnen(ElementName[Nr],Xelm,Yelm);
-            Delay(600); Tastenabfrage;
-            SetFillStyle(solidfill,black);
-            ElementZeichnen(ElementName[Nr],OldX,OldY);
-            Tetrisfeld; Tastenabfrage;
-            ...
-            Inc(Yelm,1);
-      Until Yelm>20;
-      Inc(Points,Punkte);
-Until Ende;
+    XElm:=5; YElm:=1; Nr:=1;
+    ElementWaehlen(ElementName,Farbe,Punkte);
+    PunkteGeben(Lines,Points,Level);
+    Repeat
+        Tick:=GetDosTicks;
+        TetrisFeld(Raster);
+        ZeichneElement(ElementName[Nr],XElm,YElm,Farbe);
+        Repeat
+            TastenAbfrage(Bewegt);
+            If Bewegt Then ...      { erase the piece, draw it again }
+            Delay(10);
+        Until GetDosTicks-Tick>10;
+        OldY:=YElm;
+        INC(YElm);
+        If Passt(ElementName[Nr],XElm,YElm) Then
+            ZeichneElement(ElementName[OldNr],OldX,OldY,Black)
+        Else Begin
+            Platziere(ElementName[OldNr],OldX,OldY);
+            Platziert:=True;
+            Lines:=Lines+EntferneZeilen;
+            GameOver:=IstGameOver;
+        End;
+    Until Platziert Or GameOver;
+    Inc(Points,Punkte);
+Until GameOver;
 ```
 
-The outer loop chooses a new piece. The inner loop draws it, waits 600 milliseconds, reads a key, erases the piece, and moves it one row down. A landed piece sets `Yelm` to 21 and ends the inner loop.
+The outer loop chooses a new piece. The inner loop handles the keys for 11 ticks of the PC's timer, about 600 milliseconds, and redraws the piece after every move. Then it tries to move the piece one row down. If the piece does not fit there, it lands: it becomes part of the board, full lines disappear, and the program checks whether the game is over.
 
 This table lists the routines and where each one goes in the Windows port:
 
 | Routine (file) | What it does | In the Windows port |
 | --- | --- | --- |
-| `Init` (TETRINIT) | Empties the board, marks the walls, defines the shapes, loads the pictures | The document's board and shapes; the view's bitmaps |
-| `GrundBild` (TETRISCR) | Draws the title, the score panel, the domes and the pillars | The view. Lesson 3 brought the title and the panel, Lesson 11 brings the decoration |
-| `Tetrisfeld` (TETRFELD) | Draws the frame of the board | The view |
-| `Copyright` (TETCOPYR) | Shows the splash screen until the space bar is pressed | The About dialog, Lesson 9 |
-| `ElementWaehlen` (TEZUFALL) | Chooses a random piece, its colour and its points | The document; the colour goes to the view |
-| `ElementZeichnen` (TETRDRAW) | Draws the piece, and detects landing, blocked sides, full lines and the end of the game | Split: the drawing into the view, the rules into the document |
-| `Drehen` (TEDREHEN) | Checks whether the next rotation fits | The document |
-| `Tastenabfrage` (TETTASTE) | Reads a key, moves the piece, switches the music | Key messages to the view (Lesson 8), which asks the document to move the piece |
-| `PunkteGeben` (TETPOINT) | Writes lines, points and level | The view |
-| `InChain`, `Musik_Ein`, `Musik_Aus` (TETSOUND, TETMUSIK) | Plays the melody from the timer interrupt | Sound through MMSYSTEM, Part III |
-| `Bug` (TETRBUGS) | Logs a piece that landed in the wall | Not needed once the bug is fixed |
+| `Init` (TETUTIL) | Empties the board, defines the shapes, starts the graphics mode | The document's board and shapes. Windows is always in graphics mode. |
+| `ElementWaehlen` (TETUTIL) | Chooses a random piece, its colour and its points | The document; the colour goes to the view |
+| `Passt`, `Platziere`, `IstGameOver` (TETUTIL) | Check whether a piece fits, make it part of the board, check for the end of the game | The document |
+| `TastenAbfrage` (TETUTIL) | Reads a key and moves or rotates the piece if `Passt` allows it; switches the grid and the music | Key messages to the view (Lesson 8), which asks the document to move the piece |
+| `GrundBild` (TETDRAW) | Draws the title, the score panel, the domes and the pillars | The view. Lesson 3 brought the title and the panel, Lesson 11 brings the decoration |
+| `TetrisFeld` (TETDRAW) | Draws the frame of the board, and a grid if wanted | The view |
+| `Copyright` (TETDRAW) | Shows the splash screen until a key is pressed | The About dialog, Lesson 9 |
+| `ZeichneZelle`, `ZeichneElement` (TETDRAW) | Draw a cell and a piece | The view |
+| `EntferneZeilen` (TETDRAW) | Removes full lines from the board and from the screen | Split: the board into the document, the drawing into the view |
+| `PunkteGeben` (TETDRAW) | Writes lines, points and level | The view |
+| `InChain`, `MusikUmschalten` (TETMUSIC) | Plays the melody from the timer interrupt | Sound through MMSYSTEM, Part III |
+| `ReadGraphFile` (PCXGRAPH) | Loads the pictures | Bitmap resources, as in Lesson 3 |
+
+The original gives points only for landed pieces, not for full lines, and its level never changes. Lesson 8 adds both.
 
 ### Three things Windows does not allow
 
 The original works because it owns the PC. A Windows program shares it, and three habits of the original have to go:
 
-- **The screen is the memory.** The board, `Spielfeld`, only records whether a cell is occupied. The colours exist only on the screen. Clearing a line moves the picture with `GetImage` and `PutImage`, and the board array follows. A Windows program cannot work like that. When another window has covered part of it, Windows sends `WM_PAINT`, and the program must draw everything again from its own data. So the port has to remember the **piece in every cell**.
-- **The rules are in the drawing code.** `ElementZeichnen` draws the piece, but it also decides whether the piece has landed, whether it may move sideways, which lines are full, and whether the game is over. Drawing and rules have to be separated, because in Windows the drawing runs whenever Windows asks for it, not when the game needs it.
-- **The game loop never returns.** `Delay(600)` waits inside the program. In Windows, that would freeze everything, as you saw with the empty `OnPaint` in Lesson 4. Windows programs do nothing until a message arrives, so a **timer message** will move the piece instead, in Lesson 8.
-
-### Three bugs
-
-Reading the code with fresh eyes also explains the problems of the original:
-
-- **Pieces in the wall.** `ElementZeichnen` computes once per tick whether the piece may move left or right, and stores it in `XChangeLeft` and `XChangeRight`. But `Tastenabfrage` runs twice per tick, once after `Delay` and once after `Tetrisfeld`. With two quick presses of <kbd>←</kbd>, or with the key held down, the second press passes the same, now outdated, check, and moves the piece into column 0, which is the wall. That is exactly what `Bug` logs in `TETRIS.BUG`: a piece that landed with a cell in column 0. The right side has the same problem, but nobody logged it.
-- **No points for lines.** Only a landed piece adds its points, in the main program. A full line just disappears.
-- **No levels.** `Level` starts at 1 and never changes, and the speed is always 600 milliseconds.
-
-The port will fix all three in Lesson 8, where the rules move into the document.
+- **The screen is the memory.** The board, `Spielfeld`, only records whether a cell is occupied. The colours exist only on the screen. Removing a line moves the picture with `GetImage` and `PutImage`, and the board array follows. A Windows program cannot work like that. When another window has covered part of it, Windows sends `WM_PAINT`, and the program must draw everything again from its own data. So the port has to remember the **piece in every cell**.
+- **Rules and drawing meet in one place.** Most of the program already keeps them apart: `Passt` and `Platziere` know nothing about the screen, and `ZeichneElement` knows nothing about the rules. `EntferneZeilen` still does both at once. In Windows they must be separate, because the drawing runs whenever Windows asks for it, not when the game needs it.
+- **The game loop never returns.** The loop waits with `Delay` and watches the timer. In Windows, that would freeze everything, as you saw with the empty `OnPaint` in Lesson 4. Windows programs do nothing until a message arrives, so a **timer message** will move the piece instead, in Lesson 8.
 
 ## Documents and views
 
