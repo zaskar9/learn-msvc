@@ -136,10 +136,14 @@ Nothing in your `InitInstance` creates a window any more. It registers a documen
 		{ label: 'OpenDocumentFile', who: 'mfc', note: 'A member of <code>CSingleDocTemplate</code>, in <code>DOCSINGL.CPP</code>. The first time, it creates the document and the frame. After that, it reuses them.' },
 		{ label: 'CMainFrame::LoadFrame', who: 'mfc', note: 'First time only. Creates the frame window with the menu, icon and accelerators of <code>IDR_MAINFRAME</code>.' },
 		{ label: 'CMainFrame::PreCreateWindow', who: 'yours', note: 'Your chance to change the frame window before it exists.' },
-		{ label: 'CTetrisView::PreCreateWindow', who: 'yours', note: 'The frame creates the view as its child, in <code>OnCreateClient</code>. The same chance for the view.' },
+		{ label: 'CreateWindowEx', who: 'windows', note: 'Creates the frame window, and sends it <code>WM_CREATE</code> before it returns.' },
+		{ label: 'CFrameWnd::OnCreate', who: 'mfc', via: 'WM_CREATE', note: 'Calls <code>OnCreateClient</code>, which creates the view as the frame\'s child.' },
+		{ label: 'CTetrisView::PreCreateWindow', who: 'yours', note: 'The same chance for the view.' },
+		{ label: 'CreateWindowEx', who: 'windows', note: 'Creates the view window.' },
 		{ label: 'CTetrisDoc::OnNewDocument', who: 'yours', note: 'Every time. Sets up a new game.' },
-		{ label: 'CView::OnInitialUpdate', who: 'mfc', note: 'Every time. Calls <code>OnUpdate</code>, which invalidates the view.' },
-		{ label: 'CTetrisView::OnDraw', who: 'yours', note: 'Called by <code>CView::OnPaint</code>, with the <code>CPaintDC</code> already made.' },
+		{ label: 'CView::OnInitialUpdate', who: 'mfc', note: 'Every time. Calls <code>OnUpdate</code>, which invalidates the view. Then <code>OnFileNew</code> returns.' },
+		{ label: 'GetMessage', who: 'windows', note: 'Later, in the message loop of <code>CWinApp::Run</code>. The queue is empty and the view has an update region, so Windows makes a <code>WM_PAINT</code>.' },
+		{ label: 'CTetrisView::OnDraw', who: 'yours', via: 'WM_PAINT', note: 'Called by <code>CView::OnPaint</code>, with the <code>CPaintDC</code> already made.' },
 	]}
 />
 

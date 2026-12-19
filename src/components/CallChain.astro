@@ -19,6 +19,8 @@ interface Props {
 }
 const { steps, caption } = Astro.props;
 const whoText = { windows: 'Windows', mfc: 'MFC', yours: 'your code' };
+// The legend lists only the kinds of boxes that the figure uses.
+const used = (['windows', 'mfc', 'yours'] as const).filter((w) => steps.some((s) => s.who === w));
 ---
 
 <figure class="cc not-content">
@@ -47,9 +49,7 @@ const whoText = { windows: 'Windows', mfc: 'MFC', yours: 'your code' };
 	</ol>
 	{caption && <figcaption>{caption}</figcaption>}
 	<p class="cc-legend">
-		<span class="cc-tag cc-windows">Windows</span>
-		<span class="cc-tag cc-mfc">MFC</span>
-		<span class="cc-tag cc-yours">your code</span>
+		{used.map((w) => <span class={`cc-tag cc-${w}`}>{whoText[w]}</span>)}
 	</p>
 </figure>
 
