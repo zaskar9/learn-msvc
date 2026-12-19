@@ -10,8 +10,8 @@ START       What you need besides AppWizard's files:
   SCORE.BMP   The score panel.
 
 SOLUTION    The finished program, for comparison: AppWizard's files
-            with the changes of the lesson. RES holds the icon and the
-            bitmaps.
+            with the changes of the lesson. RES holds the icon, the
+            bitmaps and TETRIS.RC2.
 
 Let AppWizard create the project in C:\LEARN\TETRIS5, then follow the
 lesson.

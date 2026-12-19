@@ -10,7 +10,6 @@ import Api from '../../../components/Api.astro';
 import ApiLink from '../../../components/ApiLink.astro';
 import CallChain from '../../../components/CallChain.astro';
 import Zoomable from '../../../components/Zoomable.astro';
-import Win31Window from '../../../components/Win31Window.astro';
 import tetrisH from '../../../../code/lesson05/SOLUTION/TETRIS.H?raw';
 import tetrisCpp from '../../../../code/lesson05/SOLUTION/TETRIS.CPP?raw';
 import mainfrmH from '../../../../code/lesson05/SOLUTION/MAINFRM.H?raw';
@@ -24,6 +23,12 @@ import wizMain from '../../../assets/lesson05/appwizard.jpg';
 import wizOptions from '../../../assets/lesson05/appwizard-options.jpg';
 import wizClasses from '../../../assets/lesson05/appwizard-classes.jpg';
 import wizSummary from '../../../assets/lesson05/appwizard-summary.jpg';
+import aboutBox from '../../../assets/lesson05/about-1926.jpg';
+import optPch from '../../../assets/lesson05/options-pch.jpg';
+import optBrowser from '../../../assets/lesson05/options-browser.jpg';
+import asStrings from '../../../assets/lesson05/appstudio-strings.jpg';
+import stringTable from '../../../assets/lesson05/string-table.jpg';
+import accelTable from '../../../assets/lesson05/accelerator-table.jpg';
 
 <div class="lesson-meta">
 	<span><strong>Part II</strong> MFC 2.0</span>
@@ -164,7 +169,7 @@ Each points to a `CRuntimeClass` object, which the macros `DECLARE_DYNCREATE` an
 
 **AppWizard** writes the skeleton of an MFC program: the application, the frame, the document and the view, a resource script, a .DEF file and the project. It asks for the name and the folder of the project, and offers options and class names in two more dialogs:
 
-<Zoomable src={wizMain} alt="The MFC AppWizard dialog with the project name tetris, the directory tree of drive C with the folder learn, the new subdirectory field, and the buttons OK, Cancel, Help, Options and Classes." caption="AppWizard. The project path shows where the project will go." />
+<Zoomable src={wizMain} alt="The MFC AppWizard dialog with the project name tetris, the directory tree of drive C with the folder learn, the new subdirectory field, and the buttons OK, Cancel, Help, Options and Classes." caption="AppWizard, started with Project > AppWizard. The project path shows where the project will go." />
 
 <Zoomable src={wizOptions} alt="The AppWizard Options dialog with eight checkboxes, all cleared: Multiple Document Interface, Initial Toolbar, Printing and Print Preview, Custom VBX Controls, Context Sensitive Help, OLE Client, External Makefile and Generate Source Comments." caption="The options. For Tetris, all of them are off." />
 
@@ -195,9 +200,15 @@ A few things in these files are new:
 - **`IDR_MAINFRAME`** is one identifier for four resources: the frame's menu, its icon, its keyboard accelerators and a string. The string has several parts, separated by `\n`. The first is the title of the main window, and the second the name of a new document.
 - **The About box** says *Copyright © 1926*. AppWizard apparently writes the current year as "19" followed by its last two digits, which in 2026 gives 1926. It was not written for a clock past 1999. Lesson 9 replaces the dialog anyway.
 
+<Zoomable src={aboutBox} alt="The About TETRIS dialog with the AFX icon, the text TETRIS Application Version 1.0, Copyright © 1926, and an OK button." caption="AppWizard's About box, run in 2026." />
+
 ### Precompiled headers
 
 Every .CPP file starts with `#include "stdafx.h"`. The project compiles `STDAFX.CPP` with the option `/YcSTDAFX.H`: the compiler processes `afxwin.h` once and saves its state in `STDAFX.PCH`, a file of almost 900 KB. All other files are compiled with `/YuSTDAFX.H`: the compiler loads that state instead of reading the headers again. That is also why `stdafx.h` must be the first include. The compiler skips everything up to it, and takes it from the .PCH file.
+
+You find these settings under **Options > Project**, with the button **Compiler...**, in the category **Precompiled Headers**. The options string at the top shows only `/Yu"STDAFX.H"`, because it is common to all files. The field **Precompile with Source** names the one file that gets `/Yc` instead.
+
+<Zoomable src={optPch} alt="The C/C++ Compiler Options dialog, Common to Both, with the options string /nologo /G2 /W3 /AM /Yu&quot;STDAFX.H&quot; /FR /GA. The category Precompiled Headers is selected: Automatic Use of Precompiled Headers is off, and for C++ files the fields say precompile through header STDAFX.H, precompile with source STDAFX.CPP." caption="The precompiled header settings of AppWizard's project." />
 
 On a 486, a full build of the AppWizard skeleton takes about 35 seconds. After a change to `TETRIVW.CPP` alone, the build takes about 18 seconds. The compiler is fast now, but the rest stays: linking an .EXE of more than a megabyte with debug information, binding the resources, and rebuilding the browser database. Exercise 3 measures the last one.
 
@@ -225,7 +236,7 @@ Download [lesson05.img](/learn-msvc/disks/lesson05.img). It has no ready-made pr
 4. Click **OK**, check the summary, and click **Create**.
 5. Build and run the program.
 
-**Check:** a white window appears, titled *TETRIS Windows Application* followed by the name of the document. It has the menus **File**, **Edit** and **Help**, and **Help > About TETRIS...** shows AppWizard's About box. The items of **Edit** are gray, because nothing handles them.
+**Check:** a white window appears, titled *TETRIS Windows Application - Tetris*. The part after the dash is the name of the document. It has the menus **File**, **Edit** and **Help**, and **Help > About TETRIS...** shows AppWizard's About box. The items of **Edit** are gray, because nothing handles them.
 
 ### Step 2: The resources
 
@@ -235,8 +246,15 @@ Give the skeleton the icon, the bitmaps and the menu of Lesson 4. All resources 
 2. Open `TETRIS.RC` in App Studio, with **Tools > App Studio**.
 3. Import the two bitmaps as in Lesson 3, and name them `IDB_TITLE` and `IDB_SCORE`.
 4. Edit the menu `IDR_MAINFRAME`. Delete the **Edit** popup. Rename **File** to **&Game**, and leave in it only **&New Game\tCtrl+N** with the identifier `ID_FILE_NEW`, a separator, and **E&xit** with `ID_APP_EXIT`. In **Help**, change the caption of the item to **&About Tetris...**, and leave its identifier `ID_APP_ABOUT`. How to Play comes back in Lesson 6.
-5. Edit the accelerator table `IDR_MAINFRAME`, and delete every entry except <kbd>Ctrl</kbd>+<kbd>N</kbd> for `ID_FILE_NEW`.
-6. Edit the string table. Change `IDR_MAINFRAME` to `Tetris\nGame\nTetris`, and `AFX_IDS_APP_TITLE` to `Tetris`. The second is the name MFC uses in message boxes.
+5. Edit the accelerator table: select the type **Accelerator**, then the resource `IDR_MAINFRAME`, and click **Open**. Delete every entry except <kbd>Ctrl</kbd>+<kbd>N</kbd> for `ID_FILE_NEW`.
+6. Edit the string table: select the type **String Table** and open any of its entries. App Studio lists the table in segments of 16 strings, because Windows loads strings in blocks of 16, but the editor shows all of them. Change `IDR_MAINFRAME` to `Tetris\nGame\nTetris`, and `AFX_IDS_APP_TITLE` to `Tetris`. The second is the name MFC uses in message boxes. To change a string, double-click it and edit its caption.
+
+<Zoomable src={asStrings} alt="App Studio's resource window for TETRIS.RC with the type String Table selected and ten resources listed as String Segment:0, String Segment:57344, String Segment:57600 and so on." caption="The string table in App Studio: one entry per segment of 16 strings." />
+
+<Zoomable src={stringTable} alt="The string table editor with the columns ID, Value and Caption: IDR_MAINFRAME 2 Tetris\nGame\nTetris, AFX_IDS_APP_TITLE 57344 Tetris, AFX_IDS_IDLEMESSAGE 57345 Ready, then ID_FILE_NEW and the other command prompts." caption="The string table after step 6." />
+
+<Zoomable src={accelTable} alt="The accelerator editor for IDR_MAINFRAME with a single entry: ID_FILE_NEW, Ctrl + N, VIRTKEY." caption="The accelerator table after step 5." />
+
 7. Save, and build.
 
 **Check:** the window has the Tetris icon and the menus **Game** and **Help**. **New Game**, **Exit** and **About Tetris...** work, without a line of code of yours. The title starts with *Tetris*.
@@ -459,7 +477,7 @@ The program already starts a new game with **New Game**: `OnFileNew` calls your 
 
 <Zoomable src={winTetris} alt="The Tetris window, with the menu bar Game and Help, the red TETRIS title, the board with a double white frame and a stack of pieces, a falling piece, and the yellow score panel with Lines 0, Points 0 and Level 1." caption="The same picture again. Only the falling piece changes with every New Game." />
 
-Compare your files with the solution. The `RES` folder of the solution holds the icon and the bitmaps.
+Compare your files with the solution. The `RES` folder of the solution holds the icon, the bitmaps and `TETRIS.RC2`.
 
 <details>
 <summary>The complete solution</summary>
@@ -569,17 +587,16 @@ Compare your files with the solution. The `RES` folder of the solution holds the
 
 	</details>
 
-3. **What else takes time.** AppWizard's project builds a browser database: the compiler option `/FR` writes a .SBR file for each source file, and `BSCMAKE` combines them into `TETRIS.BSC` after every build. Find the option for browser information in the project's compiler options, and turn it off. Change one character in `TETRIVW.CPP` and measure the build time again. Then turn the option back on, because Visual Workbench's browser needs it.
+3. **What else takes time.** AppWizard's project builds a browser database: the compiler option `/FR` writes a .SBR file for each source file, and `BSCMAKE` combines them into `TETRIS.BSC` after every build. Find the option for browser information in the project's compiler options, and turn it off. Rebuild the whole project and compare the time with the 35 seconds above. Then turn the option back on, because Visual Workbench's browser needs it.
 
-## Report back
+	<details>
+	<summary>Where it is, and what it saves</summary>
 
-<Win31Window title="Feedback for Lesson 5" gray buttons={false} width="min(36rem, 100%)">
-1. Step 1: from which menu did you start AppWizard? What was the title of the window, and did the About box really say 1926?
-2. Step 2: how did you edit the accelerators and the strings in App Studio? Screenshots of the important windows would help, as in Lesson 3. Please also send `TETRIS.RC`, `RESOURCE.H` and `RES\TETRIS.RC2` afterwards.
-3. Exercise 3: where is the option for browser information, and how long does the build take without it?
-4. New screenshots of the four AppWizard dialogs with `tetris5` instead of `wiztest`, if you like.
-5. Anything that was wrong, unclear, too slow or too fast. In particular: was the size of the steps right?
-</Win31Window>
+	The option is in **Options > Project**, **Compiler...**, category **Listing Files**: the checkbox **Browser Information**. Clearing it removes `/FR` from the options string. Without it, the full build takes about 30 seconds instead of 35. That is one seventh of the time, spent on .SBR files and `BSCMAKE`.
+
+	<Zoomable src={optBrowser} alt="The C/C++ Compiler Options dialog with the category Listing Files selected: Browser Information and Include Local Variables are checked, Don't Pack Information and Assembly are not." caption="The option for browser information." />
+
+	</details>
 
 ## Next
 
