@@ -1,0 +1,276 @@
+---
+/**
+ * Static figure: how a device context maps logical coordinates to device
+ * coordinates. Top, the logical plane with the window rectangle (window
+ * origin and extents). Bottom, a schematic Windows 3.1 window whose client
+ * area holds the viewport rectangle (viewport origin and extents). The DC
+ * maps the one rectangle onto the other, and a point P with it.
+ * Same visual language as the other figures: Windows in grey, your
+ * coordinates in blue, the device context in orange.
+ */
+---
+
+<figure class="mf not-content">
+	<svg viewBox="0 0 640 700" role="img" aria-labelledby="mf-title mf-desc">
+		<title id="mf-title">From logical to device coordinates</title>
+		<desc id="mf-desc">Top: the logical plane with its origin (0, 0). A rectangle, the window, starts at the window origin, xWindowOrg to the right of (0, 0) and yWindowOrg below it, and is xWindowExt wide and yWindowExt high. A point P lies xLogical minus xWindowOrg to the right of the window origin and yLogical minus yWindowOrg below it. An arrow labelled device context leads down to a Windows 3.1 window. Its client area has the device origin (0, 0) at the top left. A rectangle, the viewport, starts at the viewport origin, xViewportOrg and yViewportOrg from there, and is xViewportExt wide and yViewportExt high. The point P appears at the same relative place: xDevice minus xViewportOrg to the right of the viewport origin and yDevice minus yViewportOrg below it.</desc>
+		<defs>
+			<marker id="mf-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+				<path d="M0 1 L9 5 L0 9 z" class="mf-head"></path>
+			</marker>
+			<marker id="mf-o" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+				<path d="M0 1 L9 5 L0 9 z" class="mf-head-dc"></path>
+			</marker>
+		</defs>
+
+		<!-- logical coordinates -->
+		<text x="10" y="22" class="mf-title">logical coordinates</text>
+		<text x="170" y="22" class="mf-sub">what you pass to GDI</text>
+		<rect x="10" y="32" width="620" height="268" rx="6" class="mf-panel"></rect>
+		<line x1="50" y1="62" x2="612" y2="62" class="mf-axis" marker-end="url(#mf-a)"></line>
+		<line x1="50" y1="62" x2="50" y2="290" class="mf-axis" marker-end="url(#mf-a)"></line>
+		<circle cx="50" cy="62" r="3.5" class="mf-dot"></circle>
+		<text x="58" y="54" class="mf-label">(0, 0)</text>
+		<text x="604" y="54" class="mf-label">x</text>
+		<text x="58" y="288" class="mf-label">y</text>
+		<rect x="200" y="110" width="280" height="130" class="mf-rect"></rect>
+		<circle cx="200" cy="110" r="4" class="mf-dot-key"></circle>
+		<text x="208" y="128" class="mf-key">window</text>
+		<line x1="50" y1="262" x2="200" y2="262" class="mf-dim" marker-start="url(#mf-a)" marker-end="url(#mf-a)"></line>
+		<line x1="200" y1="262" x2="480" y2="262" class="mf-dim" marker-start="url(#mf-a)" marker-end="url(#mf-a)"></line>
+		<line x1="200" y1="240" x2="200" y2="270" class="mf-guide"></line>
+		<line x1="480" y1="240" x2="480" y2="270" class="mf-guide"></line>
+		<text x="125" y="280" class="mf-dimlabel">xWindowOrg</text>
+		<text x="340" y="280" class="mf-dimlabel">xWindowExt</text>
+		<line x1="515" y1="62" x2="515" y2="110" class="mf-dim" marker-start="url(#mf-a)" marker-end="url(#mf-a)"></line>
+		<line x1="515" y1="110" x2="515" y2="240" class="mf-dim" marker-start="url(#mf-a)" marker-end="url(#mf-a)"></line>
+		<line x1="480" y1="110" x2="523" y2="110" class="mf-guide"></line>
+		<line x1="480" y1="240" x2="523" y2="240" class="mf-guide"></line>
+		<text x="523" y="90" class="mf-dimlabel" text-anchor="start">yWindowOrg</text>
+		<text x="523" y="179" class="mf-dimlabel" text-anchor="start">yWindowExt</text>
+		<line x1="200" y1="205" x2="386" y2="205" class="mf-dim" marker-start="url(#mf-a)" marker-end="url(#mf-a)"></line>
+		<text x="293" y="197" class="mf-dimlabel">xLogical − xWindowOrg</text>
+		<line x1="390" y1="110" x2="390" y2="201" class="mf-dim" marker-start="url(#mf-a)" marker-end="url(#mf-a)"></line>
+		<text x="382" y="160" class="mf-dimlabel" text-anchor="end">yLogical − yWindowOrg</text>
+		<circle cx="390" cy="205" r="5" class="mf-p"></circle>
+		<text x="398" y="224" class="mf-plabel">P</text>
+		<!-- the device context -->
+		<line x1="320" y1="306" x2="320" y2="352" class="mf-map" marker-end="url(#mf-o)"></line>
+		<text x="334" y="325" class="mf-maplabel" text-anchor="start">device context</text>
+		<text x="334" y="341" class="mf-mapsub" text-anchor="start">maps the window onto the viewport</text>
+		<!-- device coordinates -->
+		<text x="10" y="378" class="mf-title">device coordinates</text>
+		<text x="168" y="378" class="mf-sub">pixels of the client area</text>
+		<rect x="10" y="388" width="620" height="306" class="mf-frame"></rect>
+		<rect x="14" y="392" width="612" height="22" class="mf-caption"></rect>
+		<rect x="14" y="392" width="22" height="22" class="mf-box"></rect>
+		<rect x="21" y="401" width="9" height="3" class="mf-boxglyph"></rect>
+		<rect x="582" y="392" width="22" height="22" class="mf-box"></rect>
+		<path d="M587 400 L593 407 L599 400 z" class="mf-boxglyph"></path>
+		<rect x="604" y="392" width="22" height="22" class="mf-box"></rect>
+		<path d="M609 407 L615 400 L621 407 z" class="mf-boxglyph"></path>
+		<text x="309" y="408" class="mf-captiontext">Tetris</text>
+		<rect x="14" y="414" width="612" height="20" class="mf-menu"></rect>
+		<text x="24" y="429" class="mf-menutext"><tspan text-decoration="underline">G</tspan>ame</text>
+		<text x="74" y="429" class="mf-menutext"><tspan text-decoration="underline">H</tspan>elp</text>
+		<line x1="14" y1="434" x2="626" y2="434" class="mf-frameline"></line>
+		<rect x="14" y="435" width="612" height="255" class="mf-client"></rect>
+		<circle cx="14" cy="435" r="3.5" class="mf-dot"></circle>
+		<text x="22" y="452" class="mf-label">(0, 0)</text>
+		<rect x="200" y="480" width="300" height="140" class="mf-rect"></rect>
+		<circle cx="200" cy="480" r="4" class="mf-dot-key"></circle>
+		<text x="208" y="498" class="mf-key">viewport</text>
+		<line x1="14" y1="646" x2="200" y2="646" class="mf-dim" marker-start="url(#mf-a)" marker-end="url(#mf-a)"></line>
+		<line x1="200" y1="646" x2="500" y2="646" class="mf-dim" marker-start="url(#mf-a)" marker-end="url(#mf-a)"></line>
+		<line x1="200" y1="620" x2="200" y2="654" class="mf-guide"></line>
+		<line x1="500" y1="620" x2="500" y2="654" class="mf-guide"></line>
+		<text x="107" y="664" class="mf-dimlabel">xViewportOrg</text>
+		<text x="350" y="664" class="mf-dimlabel">xViewportExt</text>
+		<line x1="530" y1="435" x2="530" y2="480" class="mf-dim" marker-start="url(#mf-a)" marker-end="url(#mf-a)"></line>
+		<line x1="530" y1="480" x2="530" y2="620" class="mf-dim" marker-start="url(#mf-a)" marker-end="url(#mf-a)"></line>
+		<line x1="500" y1="480" x2="538" y2="480" class="mf-guide"></line>
+		<line x1="500" y1="620" x2="538" y2="620" class="mf-guide"></line>
+		<text x="537" y="462" class="mf-dimlabel" text-anchor="start">yViewportOrg</text>
+		<text x="537" y="554" class="mf-dimlabel" text-anchor="start">yViewportExt</text>
+		<line x1="200" y1="582" x2="400" y2="582" class="mf-dim" marker-start="url(#mf-a)" marker-end="url(#mf-a)"></line>
+		<text x="300" y="574" class="mf-dimlabel">xDevice − xViewportOrg</text>
+		<line x1="404" y1="480" x2="404" y2="578" class="mf-dim" marker-start="url(#mf-a)" marker-end="url(#mf-a)"></line>
+		<text x="396" y="532" class="mf-dimlabel" text-anchor="end">yDevice − yViewportOrg</text>
+		<circle cx="404" cy="582" r="5" class="mf-p"></circle>
+		<text x="412" y="601" class="mf-plabel">P</text>
+	</svg>
+	<p class="mf-legend">
+		<span class="mf-tag mf-tag-win">Windows</span>
+		<span class="mf-tag mf-tag-dc">device context</span>
+		<span class="mf-tag mf-tag-yours">your coordinates</span>
+	</p>
+</figure>
+
+<style>
+	.mf {
+		margin-block: 1.5rem;
+		border: 1px solid var(--sl-color-gray-5);
+		border-radius: 0.5rem;
+		padding: 1rem;
+		font-size: var(--sl-text-sm);
+	}
+	.mf svg {
+		display: block;
+		width: 100%;
+		height: auto;
+		max-width: 40rem;
+		margin-inline: auto;
+		color: var(--sl-color-white);
+		font-family: var(--sl-font);
+	}
+	.mf-title {
+		fill: var(--sl-color-white);
+		font-size: 15px;
+		font-weight: 600;
+	}
+	.mf-sub {
+		fill: var(--sl-color-gray-3);
+		font-size: 13px;
+	}
+	.mf-panel {
+		fill: none;
+		stroke: var(--sl-color-gray-5);
+		stroke-dasharray: 4 4;
+	}
+	.mf-axis {
+		stroke: var(--sl-color-gray-3);
+		stroke-width: 1.2;
+	}
+	.mf-head {
+		fill: currentColor;
+	}
+	.mf-head-dc {
+		fill: #e8a33d;
+	}
+	.mf-dot {
+		fill: var(--sl-color-white);
+	}
+	.mf-label {
+		fill: var(--sl-color-gray-2);
+		font-size: 13px;
+	}
+	.mf-rect {
+		fill: color-mix(in srgb, #4c8bf5 15%, transparent);
+		stroke: #4c8bf5;
+		stroke-width: 1.5;
+		stroke-dasharray: 6 4;
+	}
+	.mf-dot-key {
+		fill: #4c8bf5;
+	}
+	.mf-key {
+		fill: var(--sl-color-white);
+		font-size: 13px;
+	}
+	.mf-dim {
+		stroke: currentColor;
+		stroke-width: 1.2;
+	}
+	.mf-guide {
+		stroke: var(--sl-color-gray-4);
+		stroke-width: 1;
+		stroke-dasharray: 3 3;
+	}
+	.mf-dimlabel {
+		fill: var(--sl-color-white);
+		font-family: var(--sl-font-mono);
+		font-size: 12.5px;
+		text-anchor: middle;
+	}
+	.mf-p {
+		fill: #e8a33d;
+		stroke: var(--sl-color-white);
+		stroke-width: 1;
+	}
+	.mf-plabel {
+		fill: var(--sl-color-white);
+		font-size: 14px;
+		font-weight: 700;
+	}
+	.mf-map {
+		stroke: #e8a33d;
+		stroke-width: 2.5;
+	}
+	.mf-maplabel {
+		fill: var(--sl-color-white);
+		font-size: 14px;
+	}
+	.mf-mapsub {
+		fill: var(--sl-color-gray-3);
+		font-size: 12.5px;
+	}
+	/* The Windows 3.1 window */
+	.mf-frame {
+		fill: #c0c0c0;
+		stroke: #000;
+		stroke-width: 1.5;
+	}
+	.mf-caption {
+		fill: #000080;
+	}
+	.mf-captiontext {
+		fill: #fff;
+		font-size: 13px;
+		font-weight: 700;
+		text-anchor: middle;
+		font-family: Arial, Helvetica, sans-serif;
+	}
+	.mf-box {
+		fill: #c0c0c0;
+		stroke: #000;
+		stroke-width: 1;
+	}
+	.mf-boxglyph {
+		fill: #000;
+	}
+	.mf-menu {
+		fill: #fff;
+	}
+	.mf-menutext {
+		fill: #000;
+		font-size: 13px;
+		font-family: Arial, Helvetica, sans-serif;
+	}
+	.mf-frameline {
+		stroke: #000;
+		stroke-width: 1;
+	}
+	.mf-client {
+		fill: color-mix(in srgb, var(--sl-color-gray-6) 70%, transparent);
+		stroke: #000;
+		stroke-width: 1;
+	}
+	:root[data-theme='light'] .mf-client {
+		fill: #fff;
+	}
+	.mf-legend {
+		display: flex;
+		gap: 0.5rem;
+		justify-content: flex-end;
+		margin: 0.5rem 0 0 0;
+	}
+	.mf-tag {
+		font-size: 0.7rem;
+		padding: 0.1rem 0.4rem;
+		border-radius: 0.3rem;
+		border: 1px solid;
+		color: var(--sl-color-white);
+	}
+	.mf-tag-win {
+		border-color: var(--sl-color-gray-4);
+		background: color-mix(in srgb, var(--sl-color-gray-4) 25%, transparent);
+	}
+	.mf-tag-dc {
+		border-color: #e8a33d;
+		background: color-mix(in srgb, #e8a33d 18%, transparent);
+	}
+	.mf-tag-yours {
+		border-color: #4c8bf5;
+		background: color-mix(in srgb, #4c8bf5 15%, transparent);
+	}
+</style>

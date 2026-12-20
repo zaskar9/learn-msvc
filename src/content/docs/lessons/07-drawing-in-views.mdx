@@ -9,6 +9,7 @@ import Quiz from '../../../components/Quiz.astro';
 import Api from '../../../components/Api.astro';
 import ApiLink from '../../../components/ApiLink.astro';
 import CallChain from '../../../components/CallChain.astro';
+import MappingFigure from '../../../components/MappingFigure.astro';
 import Win31Window from '../../../components/Win31Window.astro';
 import tetridocH from '../../../../code/lesson07/SOLUTION/TETRIDOC.H?raw';
 import tetrivwH from '../../../../code/lesson07/SOLUTION/TETRIVW.H?raw';
@@ -54,24 +55,28 @@ Flicker is the moment between the black of the erase and the last part of `OnDra
 
 ## Logical and device coordinates
 
-Every GDI function takes **logical coordinates**. The DC converts them into **device coordinates**, the pixels of the window, with its **mapping mode**:
+Every GDI function takes **logical coordinates**. The DC converts them into **device coordinates**, the pixels of the window's client area. Four values in the DC set the conversion, two on each side:
+
+<MappingFigure />
+
+- The **window** is a rectangle in logical coordinates. Its top left corner is the window origin, set with `SetWindowOrg`, and its size is the window extent, set with `SetWindowExt`.
+- The **viewport** is the matching rectangle in device coordinates, with the viewport origin and the viewport extent.
+
+Despite the names, neither is a window on the screen: the "window" is in your units, and the "viewport" in pixels. The DC maps the one rectangle onto the other, and every point keeps its place in it. A point a third into the window lands a third into the viewport. Read off the figure, that is the formula:
 
 ```text
 xDevice = (xLogical - xWindowOrg) * xViewportExt / xWindowExt + xViewportOrg
 ```
 
-The default mapping mode is `MM_TEXT`: one logical unit is one pixel, and y grows downwards. Until now, both origins were (0, 0), so logical and device coordinates were the same. The other mapping modes:
+Take the distance from the window origin, scale it by the ratio of the extents, and add the viewport origin. The same holds for y.
 
-| Mode | One logical unit | y grows |
-| --- | --- | --- |
-| `MM_TEXT` | one pixel | down |
-| `MM_LOMETRIC`, `MM_HIMETRIC` | 0.1 mm, 0.01 mm | up |
-| `MM_LOENGLISH`, `MM_HIENGLISH` | 0.01 inch, 0.001 inch | up |
-| `MM_TWIPS` | 1/1440 inch, a twentieth of a point | up |
-| `MM_ISOTROPIC` | set by you with the extents, equal in x and y | as you set it |
-| `MM_ANISOTROPIC` | set by you with the extents, independent in x and y | as you set it |
+The **mapping mode** decides which of the four values you may set:
 
-The metric and English modes draw the same size on any device, which matters for printing in Lesson 12. `MM_ISOTROPIC` scales a drawing to fit a window. In this lesson you need only the origin: with `SetViewportOrg(-40, -80)`, the logical point (40, 80) lands on the device pixel (0, 0). Some functions always take device coordinates, because they work on the window and not on a DC: `InvalidateRect` and `GetClientRect` are two of them.
+- In `MM_TEXT`, the default, both extents are fixed at 1: one logical unit is one pixel, and y grows downwards. Only the origins can move. Until now, both origins were (0, 0), so logical and device coordinates were the same.
+- `MM_LOMETRIC`, `MM_HIMETRIC`, `MM_LOENGLISH`, `MM_HIENGLISH` and `MM_TWIPS` fix the extents so that a logical unit is 0.1 mm, 0.01 mm, 0.01 inch, 0.001 inch or 1/1440 inch, and y grows upwards. They draw the same size on any device, which matters for printing in Lesson 12.
+- In `MM_ISOTROPIC` and `MM_ANISOTROPIC`, you set the extents yourself, for example to scale a drawing to the window. `MM_ISOTROPIC` keeps the same scale in x and y.
+
+In this lesson you need only the viewport origin. With `SetViewportOrg(-40, -80)`, the logical point (40, 80) lands on the device pixel (0, 0): (40 - 0) * 1 / 1 + (-40) = 0. Some functions always take device coordinates, because they work on the window and not on a DC: `InvalidateRect` and `GetClientRect` are two of them.
 
 <ModernCpp title="Retained mode">
 Today's UI frameworks mostly draw in **retained mode**: you describe a tree of elements, and the framework works out what changed, which rectangles to repaint, and draws them through a back buffer on the GPU. Win16 is **immediate mode**: you are the one who decides what to invalidate and how to avoid flicker. The ideas of this lesson are still inside every modern framework, out of sight.
