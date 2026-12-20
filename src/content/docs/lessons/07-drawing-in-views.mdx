@@ -55,25 +55,29 @@ Flicker is the moment between the black of the erase and the last part of `OnDra
 
 ## Logical and device coordinates
 
-Every GDI function takes **logical coordinates**. The DC converts them into **device coordinates**, the pixels of the window's client area. The DC stores four settings for the conversion, two on each side. Each is a pair of an x and a y value, and in the formula below they are everything except `xLogical`:
+Every GDI function takes **logical coordinates**. The DC converts them into **device coordinates**, the pixels of the window's client area. For this, the DC stores two rectangles, each as a point and a size:
 
 <MappingFigure />
 
-- The **window** is a rectangle in logical coordinates. Its top left corner is the window origin, set with `SetWindowOrg`, and its size is the window extent, set with `SetWindowExt`.
-- The **viewport** is the matching rectangle in device coordinates, with the viewport origin and the viewport extent.
+| Setting | What it is | Set with | In the formula |
+| --- | --- | --- | --- |
+| window origin | a point, in logical units | `SetWindowOrg(x, y)` | `xWindowOrg`, `yWindowOrg` |
+| window extent | a width and a height, in logical units | `SetWindowExt(cx, cy)` | `xWindowExt`, `yWindowExt` |
+| viewport origin | a point, in pixels | `SetViewportOrg(x, y)` | `xViewportOrg`, `yViewportOrg` |
+| viewport extent | a width and a height, in pixels | `SetViewportExt(cx, cy)` | `xViewportExt`, `yViewportExt` |
 
-Despite the names, neither is a window on the screen: the "window" is in your units, and the "viewport" in pixels. The DC maps the one rectangle onto the other, and every point keeps its place in it. A point a third into the window lands a third into the viewport. Read off the figure, that is the formula:
+Despite the names, neither rectangle is a window on the screen. The **window** is a rectangle in your units, the **viewport** the matching rectangle in pixels. The DC maps the one onto the other, and every point keeps its place: a point a third into the window lands a third into the viewport. Read off the figure, that is the formula:
 
 ```text
 xDevice = (xLogical - xWindowOrg) * xViewportExt / xWindowExt + xViewportOrg
 ```
 
-Take the distance from the window origin, scale it by the ratio of the extents, and add the viewport origin. The same holds for y.
+`xLogical` is what you pass to GDI, and `xDevice` is the pixel that results. In between, take the distance from the window origin, scale it by the ratio of the two widths, and add the viewport origin. The same holds for y, with the heights. Only the ratio of the extents matters: (1, 1) and (2, 2) map the same as (100, 100) and (200, 200), two pixels for every logical unit. If the two extents of an axis have different signs, that axis is flipped.
 
-The **mapping mode** decides which of the four values you may set:
+The **mapping mode** decides which of the four settings you may change:
 
-- In `MM_TEXT`, the default, both extents are fixed at 1: one logical unit is one pixel, and y grows downwards. Only the origins can move. Until now, both origins were (0, 0), so logical and device coordinates were the same.
-- `MM_LOMETRIC`, `MM_HIMETRIC`, `MM_LOENGLISH`, `MM_HIENGLISH` and `MM_TWIPS` fix the extents so that a logical unit is 0.1 mm, 0.01 mm, 0.01 inch, 0.001 inch or 1/1440 inch, and y grows upwards. They draw the same size on any device, which matters for printing in Lesson 12.
+- In `MM_TEXT`, the default, both extents are fixed at (1, 1): one logical unit is one pixel, and y grows downwards. Only the origins can move. Until now, both origins were (0, 0), so logical and device coordinates were the same.
+- `MM_LOMETRIC`, `MM_HIMETRIC`, `MM_LOENGLISH`, `MM_HIENGLISH` and `MM_TWIPS` fix the extents so that a logical unit is 0.1 mm, 0.01 mm, 0.01 inch, 0.001 inch or 1/1440 inch. Their y extents have different signs, so y grows upwards. They draw the same size on any device, which matters for printing in Lesson 12.
 - In `MM_ISOTROPIC` and `MM_ANISOTROPIC`, you set the extents yourself, for example to scale a drawing to the window. `MM_ISOTROPIC` keeps the same scale in x and y.
 
 In this lesson you need only the viewport origin. With `SetViewportOrg(-40, -80)`, the logical point (40, 80) lands on the device pixel (0, 0): (40 - 0) * 1 / 1 + (-40) = 0. Some functions always take device coordinates, because they work on the window and not on a DC: `InvalidateRect` and `GetClientRect` are two of them.
