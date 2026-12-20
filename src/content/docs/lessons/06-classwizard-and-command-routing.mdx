@@ -9,7 +9,11 @@ import Quiz from '../../../components/Quiz.astro';
 import Api from '../../../components/Api.astro';
 import ApiLink from '../../../components/ApiLink.astro';
 import CallChain from '../../../components/CallChain.astro';
-import Win31Window from '../../../components/Win31Window.astro';
+import Zoomable from '../../../components/Zoomable.astro';
+import classWizard from '../../../assets/lesson06/classwizard.jpg';
+import addMemberFunction from '../../../assets/lesson06/add-member-function.jpg';
+import deleteFunction from '../../../assets/lesson06/delete-function.jpg';
+import accelProps from '../../../assets/lesson06/accelerator-properties.jpg';
 import tetrisH from '../../../../code/lesson06/SOLUTION/TETRIS.H?raw';
 import tetrisCpp from '../../../../code/lesson06/SOLUTION/TETRIS.CPP?raw';
 import tetridocH from '../../../../code/lesson06/SOLUTION/TETRIDOC.H?raw';
@@ -95,11 +99,15 @@ Today the pattern has a name: a **chain of responsibility**, a list of objects t
 
 The comments in braces are its markers. ClassWizard reads and writes only what is between them, and keeps a summary of all classes in `TETRIS.CLW`. Entries outside the markers are invisible to it. That is why AppWizard put `ON_COMMAND(ID_FILE_NEW, CWinApp::OnFileNew)` after `//}}AFX_MSG_MAP` in `TETRIS.CPP`: ClassWizard must not offer to delete it.
 
-For a menu command, ClassWizard lists two messages: **COMMAND** adds an `ON_COMMAND` handler, and **UPDATE_COMMAND_UI** an `ON_UPDATE_COMMAND_UI` handler. It proposes a name made from the identifier, for example `OnGameGrid` for `ID_GAME_GRID`.
+For a menu command, ClassWizard lists two messages: **COMMAND** adds an `ON_COMMAND` handler, and **UPDATE_COMMAND_UI** an `ON_UPDATE_COMMAND_UI` handler. **Add Function...** proposes a name made from the identifier, for example `OnGameGrid` for `ID_GAME_GRID`. **Edit Code** opens the source file at the new function.
+
+<Zoomable src={classWizard} alt="The ClassWizard dialog. Class name CTetrisApp, files tetris.h and tetris.cpp. Object IDs: CTetrisApp, ID_APP_ABOUT, ID_APP_EXIT, ID_FILE_NEW, ID_GAME_GRID, ID_GAME_NEXTPIECE and the selected ID_HELP_HOWTOPLAY. Messages: COMMAND, marked as handled, and UPDATE_COMMAND_UI. Member functions: OnAppAbout, ON_ID_APP_ABOUT:COMMAND, and OnHelpHowtoplay, ON_ID_HELP_HOWTOPLAY:COMMAND. Buttons OK, Cancel, Add Class..., Class Info..., Help, Edit Variables..., Add Function..., Delete Function and Edit Code." caption="ClassWizard after step 1: How to Play has a handler in CTetrisApp, next to AppWizard's OnAppAbout." />
+
+<Zoomable src={addMemberFunction} alt="The Add Member Function dialog with the proposed name OnHelpHowtoplay." caption="The name ClassWizard proposes. You may change it." />
 
 ## Build it step by step
 
-This lesson continues with your project in `C:\LEARN\TETRIS5`. The project file `TETRIS.MAK` contains the full path of the folder, so the project stays where AppWizard made it. If you want to keep the state of Lesson 5, copy the folder to a backup first. The [lesson06.img](/learn-msvc/disks/lesson06.img) disk has only the `SOLUTION` folder.
+Keep the state of Lesson 5, and work on a copy: in File Manager, copy `C:\LEARN\TETRIS5` to `C:\LEARN\TETRIS6`, and open `TETRIS6\TETRIS.MAK` in Visual Workbench. The project file contains the full path of its folder, but Visual Workbench notices that the project has moved and updates the paths itself. The [lesson06.img](/learn-msvc/disks/lesson06.img) disk has only the `SOLUTION` folder.
 
 ### Step 1: How to Play
 
@@ -110,7 +118,7 @@ Bring back **How to Play** from Lesson 4, as a command of the application.
 What to do:
 
 1. Open `TETRIS.RC` in App Studio. In the menu `IDR_MAINFRAME`, insert **&How to Play...** at the top of **Help**, followed by a separator. App Studio names the identifier after the menu and the caption: `ID_HELP_HOWTOPLAY`.
-2. Save, and start ClassWizard from the **Browse** menu of Visual Workbench, or with <kbd>Ctrl</kbd>+<kbd>W</kbd>.
+2. Save, and start ClassWizard from the **Browse** menu of Visual Workbench (**Browse > ClassWizard...**), or with <kbd>Ctrl</kbd>+<kbd>W</kbd>.
 3. Choose the class `CTetrisApp`, the object identifier `ID_HELP_HOWTOPLAY` and the message **COMMAND**. Click **Add Function...**, and accept the name `OnHelpHowtoplay`.
 4. Click **Edit Code**. In the new function, show the text of Lesson 4 with an information icon. The application has no window, so it has no `MessageBox` member: use `AfxMessageBox`.
 5. Build and run.
@@ -154,7 +162,10 @@ In the original, <kbd>R</kbd> switches a grid on and off. Give the view a menu i
 What to do:
 
 1. In App Studio, insert **&Grid\tR** below **New Game** in the menu **Game**. Its identifier becomes `ID_GAME_GRID`.
-2. In the accelerator table `IDR_MAINFRAME`, add the key `R` for `ID_GAME_GRID`, as a virtual key without modifiers.
+2. In the accelerator table `IDR_MAINFRAME`, click **New**. In the properties, choose `ID_GAME_GRID` as the identifier, type `R` as the key, or click **Next Key Typed** and press it, and keep the type **VirtKey** without modifiers.
+
+<Zoomable src={accelProps} alt="App Studio's Accel Properties window: ID ID_GAME_GRID=32769, Key R, a Next Key Typed button, no modifiers checked, type VirtKey." caption="The new accelerator for the grid." />
+
 3. In `CTetrisView`, add a protected member `BOOL m_bGrid`, and set it to `FALSE` in the constructor.
 4. With ClassWizard, add a **COMMAND** handler for `ID_GAME_GRID` to `CTetrisView`. It switches `m_bGrid` and invalidates the view.
 5. Add a helper `DrawGrid`, and call it in `OnDraw` after `DrawFrame` and before the cells, if `m_bGrid` is set. Like `TetrisFeld` in the original, it draws white lines between the cells. Vertical lines go at `x = BOARD_X - 1 + col * CELL` for `col` from 1 to `COLS`, from the top to the bottom of the board. Horizontal lines go at `y = BOARD_Y + row * CELL` for `row` from 0 to `ROWS`. The cells drawn afterwards cover the lines, so the grid shows only where the board is empty.
@@ -208,6 +219,8 @@ void CTetrisView::OnGameGrid()
     Invalidate();
 }
 ```
+
+`Invalidate` repaints the whole view, so the bitmaps and the score flicker too. With `InvalidateRect` and the rectangle of the board, only the board is erased and drawn again, and it flickers less. Lesson 7 is about exactly this.
 
 </details>
 
@@ -348,7 +361,9 @@ The program now has handlers in three classes, and the menu shows the state of t
 	<details>
 	<summary>What you will see</summary>
 
-	The grid switches, and the message box never appears: the frame asks the active view first, and the view handles the command. **Delete Function** removes the declaration and the map entry. The function itself stays in `MAINFRM.CPP`, because it may contain your code, so you delete it by hand.
+	The grid switches, and the message box never appears: the frame asks the active view first, and the view handles the command. **Delete Function** removes the declaration and the map entry. The function itself stays in `MAINFRM.CPP`, because it may contain your code, so you delete it by hand. ClassWizard warns you before it deletes:
+
+	<Zoomable src={deleteFunction} alt="A ClassWizard message box: Deleting this handler will require manually removing the implementation of CMainFrame::OnGameGrid. Are you sure you want to continue? Buttons Yes and No." caption="ClassWizard's warning." />
 
 	</details>
 
@@ -376,16 +391,6 @@ The program now has handlers in three classes, and the menu shows the state of t
 	`SetText` replaces the whole caption, so it must repeat the accelerator text after the tab.
 
 	</details>
-
-## Report back
-
-<Win31Window title="Feedback for Lesson 6" gray buttons={false} width="min(36rem, 100%)">
-1. Step 1: from which menu did you start ClassWizard, and which names did it propose for the three handlers? A screenshot of ClassWizard with a handler selected would help.
-2. Step 2: how did you add the key <kbd>R</kbd> in App Studio? Please send `TETRIS.RC` and `RESOURCE.H` afterwards.
-3. Exercise 1: did **Delete Function** leave the function in `MAINFRM.CPP`, and did ClassWizard say so?
-4. Is it all right to continue in `C:\LEARN\TETRIS5` for the rest of the course, or would you rather start each lesson in a folder of its own?
-5. Anything that was wrong, unclear, too slow or too fast.
-</Win31Window>
 
 ## Next
 

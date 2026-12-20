@@ -80,7 +80,7 @@ END
 IDR_MAINFRAME ACCELERATORS PRELOAD MOVEABLE PURE 
 BEGIN
     "N",            ID_FILE_NEW,            VIRTKEY,CONTROL, NOINVERT
-    "R",            ID_GAME_GRID,           VIRTKEY, NOINVERT
+    "R",            ID_GAME_GRID,           VIRTKEY,NOINVERT
 END
 
 
@@ -100,6 +100,14 @@ BEGIN
     DEFPUSHBUTTON   "OK",IDOK,176,6,32,14,WS_GROUP
 END
 
+
+//////////////////////////////////////////////////////////////////////////////
+//
+// Bitmap
+//
+
+IDB_TITLE               BITMAP  DISCARDABLE     "RES\\TITLE.BMP"
+IDB_SCORE               BITMAP  DISCARDABLE     "RES\\SCORE.BMP"
 
 //////////////////////////////////////////////////////////////////////////////
 //
@@ -188,14 +196,6 @@ BEGIN
     AFX_IDS_SCTASKLIST      "Activate Task List"
 END
 
-
-//////////////////////////////////////////////////////////////////////////////
-//
-// Bitmap
-//
-
-IDB_TITLE               BITMAP  DISCARDABLE     "RES\\TITLE.BMP"
-IDB_SCORE               BITMAP  DISCARDABLE     "RES\\SCORE.BMP"
 
 #ifndef APSTUDIO_INVOKED
 ////////////////////////////////////////////////////////////////////////////////
