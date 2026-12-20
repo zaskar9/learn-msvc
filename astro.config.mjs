@@ -47,6 +47,7 @@ export default defineConfig({
 					items: [
 						{ label: '4. MFC by hand', slug: 'lessons/04-mfc-by-hand' },
 						{ label: '5. AppWizard and document/view', slug: 'lessons/05-appwizard-and-document-view' },
+						{ label: '6. ClassWizard and command routing', slug: 'lessons/06-classwizard-and-command-routing' },
 					],
 				},
 				{

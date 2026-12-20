@@ -1,0 +1,392 @@
+---
+title: '6. ClassWizard and command routing'
+description: Follow a menu command from the frame window through the view and the document to the application, and add handlers with ClassWizard.
+---
+
+import { Code } from '@astrojs/starlight/components';
+import ModernCpp from '../../../components/ModernCpp.astro';
+import Quiz from '../../../components/Quiz.astro';
+import Api from '../../../components/Api.astro';
+import ApiLink from '../../../components/ApiLink.astro';
+import CallChain from '../../../components/CallChain.astro';
+import Win31Window from '../../../components/Win31Window.astro';
+import tetrisH from '../../../../code/lesson06/SOLUTION/TETRIS.H?raw';
+import tetrisCpp from '../../../../code/lesson06/SOLUTION/TETRIS.CPP?raw';
+import tetridocH from '../../../../code/lesson06/SOLUTION/TETRIDOC.H?raw';
+import tetridocCpp from '../../../../code/lesson06/SOLUTION/TETRIDOC.CPP?raw';
+import tetrivwH from '../../../../code/lesson06/SOLUTION/TETRIVW.H?raw';
+import tetrivwCpp from '../../../../code/lesson06/SOLUTION/TETRIVW.CPP?raw';
+
+<div class="lesson-meta">
+	<span><strong>Part II</strong> MFC 2.0</span>
+	<span><strong>Time</strong> about 2 hours</span>
+	<span><strong>Disk</strong> <a href="/learn-msvc/disks/lesson06.img" download>lesson06.img</a></span>
+</div>
+
+## Goals
+
+After this lesson you will be able to:
+
+- follow a menu command from the frame window to the object that handles it,
+- decide which class a command belongs to,
+- gray, check and rename menu items with update handlers,
+- add handlers with ClassWizard, and know what it writes where.
+
+In Lesson 5, **New Game**, **Exit** and **About** worked without a line of your code. This lesson shows how a command finds its handler, and why that handler may sit in a class that has no window at all. You add three commands, each in a different class: **How to Play** in the application, **Grid** in the view, and a test command **Next Piece** in the document.
+
+## Commands
+
+A menu item and an accelerator key both send `WM_COMMAND` with the item's identifier. MFC calls these messages **commands**, and treats them differently from all other messages.
+
+### Where a command goes
+
+The menu and the accelerator table belong to the frame window, so Windows sends `WM_COMMAND` to the frame. In Lesson 4, the frame was the only window, and it handled every command itself. Now the frame hands the command on. It asks four objects in turn, and the first one with an entry for the command in its message map handles it:
+
+<CallChain
+	steps={[
+		{ label: 'DispatchMessage', who: 'windows', note: 'The player chose <strong>Game &gt; Grid</strong>, or pressed <kbd>R</kbd>, which <code>TranslateAccelerator</code> turned into the same message. Windows sends <code>WM_COMMAND</code> to the frame.' },
+		{ label: 'CFrameWnd::OnCommand', who: 'mfc', via: 'WM_COMMAND', note: '<code>CWnd::WindowProc</code> does not look up <code>WM_COMMAND</code> in the message map. It calls <code>OnCommand</code>, which calls <code>OnCmdMsg</code>.' },
+		{ label: 'CTetrisView', who: 'yours', note: 'First the active view: the message maps of <code>CTetrisView</code>, <code>CView</code> and <code>CWnd</code>.' },
+		{ label: 'CTetrisDoc', who: 'yours', via: 'not found', note: 'The view passes the command to its document, and the document to its template.' },
+		{ label: 'CMainFrame', who: 'yours', via: 'not found', note: 'Then the frame itself, with <code>CFrameWnd</code>.' },
+		{ label: 'CTetrisApp', who: 'yours', via: 'not found', note: 'Last the application, with <code>CWinApp</code>. <code>ID_FILE_NEW</code> and <code>ID_APP_EXIT</code> end here.' },
+	]}
+/>
+
+The route is built from virtual functions. Each of the four classes overrides <ApiLink name="CCmdTarget::OnCmdMsg" />: `CFrameWnd` asks the active view, then its own map, then the application. `CView` asks its own map, then its document. `CDocument` asks its own map, then its template. You can read all three in `WINFRM.CPP`, `VIEWCORE.CPP` and `DOCCORE.CPP`. If nobody has an entry, the command is lost. That cannot happen with a menu item, because MFC grays items without a handler.
+
+The order goes from the most specific object to the most general. So you can put each handler where the data is that it changes:
+
+| Command | Changes | Class |
+| --- | --- | --- |
+| **How to Play** | nothing, it only shows text | `CTetrisApp`, like **About** |
+| **Grid** | how the board looks | `CTetrisView` |
+| **Next Piece** | the state of the game | `CTetrisDoc` |
+
+The grid is a matter of the view. A second view of the same game could show the board without one. The falling piece belongs to the document, and every view must show the new one. Neither class needs to know about the other, or about the menu.
+
+### Updating menu items
+
+In Lesson 4, MFC grayed menu items without a handler. Now you can see how. Just before a menu opens, Windows sends `WM_INITMENUPOPUP` to the frame, and MFC asks every item of the menu for its state:
+
+<CallChain
+	steps={[
+		{ label: 'WM_INITMENUPOPUP', who: 'windows', note: 'The player opens <strong>Game</strong>. <code>TranslateAccelerator</code> sends the same message before it sends a command, so a gray item\'s key does nothing either.' },
+		{ label: 'CFrameWnd::OnInitMenuPopup', who: 'mfc', note: 'Makes a <code>CCmdUI</code> object for each item of the menu, and routes it like a command, but with the code <code>CN_UPDATE_COMMAND_UI</code>.' },
+		{ label: 'CTetrisView::OnUpdateGameGrid', who: 'yours', note: 'The first <strong>update handler</strong> on the route sets the state of the item, through the <code>CCmdUI</code>.' },
+	]}
+/>
+
+If no object has an update handler for an item, or the handler does not call `Enable`, MFC enables the item exactly when some object on the route has a command handler for it. That is <ApiLink name="CFrameWnd::m_bAutoMenuEnable" /> from Lesson 4, and the code is in `CCmdUI::DoUpdate` in `CMDTARG.CPP`.
+
+A command handler and its update handler travel the same route, so they usually live in the same class. In the message map, both are entries for the same identifier. `ON_COMMAND` stores the code `CN_COMMAND` (0), and `ON_UPDATE_COMMAND_UI` stores `CN_UPDATE_COMMAND_UI` (-1).
+
+<ModernCpp title="A chain of responsibility">
+Today the pattern has a name: a **chain of responsibility**, a list of objects that each handle a request or pass it on. MFC wires it with virtual functions and tables of member function pointers. Modern frameworks have the same idea in other forms: WPF's routed commands bubble up the tree of elements, and Qt's `QAction` holds the enabled and checked state of a command, shared by its menu item and its toolbar button.
+</ModernCpp>
+
+## ClassWizard
+
+**ClassWizard** maintains message maps for you. You choose a class, an object identifier and a message, and it writes the handler in three places:
+
+1. The **declaration** in the class, between `//{{AFX_MSG(CTetrisView)` and `//}}AFX_MSG`.
+2. The **entry** in the message map, between `//{{AFX_MSG_MAP(CTetrisView)` and `//}}AFX_MSG_MAP`.
+3. An empty **function** at the end of the .CPP file, with a `TODO` comment.
+
+The comments in braces are its markers. ClassWizard reads and writes only what is between them, and keeps a summary of all classes in `TETRIS.CLW`. Entries outside the markers are invisible to it. That is why AppWizard put `ON_COMMAND(ID_FILE_NEW, CWinApp::OnFileNew)` after `//}}AFX_MSG_MAP` in `TETRIS.CPP`: ClassWizard must not offer to delete it.
+
+For a menu command, ClassWizard lists two messages: **COMMAND** adds an `ON_COMMAND` handler, and **UPDATE_COMMAND_UI** an `ON_UPDATE_COMMAND_UI` handler. It proposes a name made from the identifier, for example `OnGameGrid` for `ID_GAME_GRID`.
+
+## Build it step by step
+
+This lesson continues with your project in `C:\LEARN\TETRIS5`. The project file `TETRIS.MAK` contains the full path of the folder, so the project stays where AppWizard made it. If you want to keep the state of Lesson 5, copy the folder to a backup first. The [lesson06.img](/learn-msvc/disks/lesson06.img) disk has only the `SOLUTION` folder.
+
+### Step 1: How to Play
+
+Bring back **How to Play** from Lesson 4, as a command of the application.
+
+<Api name="AfxMessageBox" />
+
+What to do:
+
+1. Open `TETRIS.RC` in App Studio. In the menu `IDR_MAINFRAME`, insert **&How to Play...** at the top of **Help**, followed by a separator. App Studio names the identifier after the menu and the caption: `ID_HELP_HOWTOPLAY`.
+2. Save, and start ClassWizard from the **Browse** menu of Visual Workbench, or with <kbd>Ctrl</kbd>+<kbd>W</kbd>.
+3. Choose the class `CTetrisApp`, the object identifier `ID_HELP_HOWTOPLAY` and the message **COMMAND**. Click **Add Function...**, and accept the name `OnHelpHowtoplay`.
+4. Click **Edit Code**. In the new function, show the text of Lesson 4 with an information icon. The application has no window, so it has no `MessageBox` member: use `AfxMessageBox`.
+5. Build and run.
+
+**Check:** **Help > How to Play...** shows the text in a box titled *Tetris*, the name you gave `AFX_IDS_APP_TITLE` in Lesson 5. Then look at what ClassWizard wrote in `TETRIS.H` and `TETRIS.CPP`: the three places of the previous section.
+
+<details>
+<summary>Solution</summary>
+
+```cpp
+// TETRIS.H, written by ClassWizard
+	//{{AFX_MSG(CTetrisApp)
+	afx_msg void OnAppAbout();
+	afx_msg void OnHelpHowtoplay();
+	//}}AFX_MSG
+
+// TETRIS.CPP, the map entry written by ClassWizard
+	//{{AFX_MSG_MAP(CTetrisApp)
+	ON_COMMAND(ID_APP_ABOUT, OnAppAbout)
+	ON_COMMAND(ID_HELP_HOWTOPLAY, OnHelpHowtoplay)
+	//}}AFX_MSG_MAP
+
+// TETRIS.CPP, at the end: the body is yours
+void CTetrisApp::OnHelpHowtoplay()
+{
+	AfxMessageBox("Arrow keys move the piece.\n"
+	              "The space bar rotates it.\n"
+	              "R switches the grid on and off.",
+	              MB_OK | MB_ICONINFORMATION);
+}
+```
+
+</details>
+
+### Step 2: The grid
+
+In the original, <kbd>R</kbd> switches a grid on and off. Give the view a menu item and the same key for it.
+
+<Api name="CWnd::Invalidate" />
+
+What to do:
+
+1. In App Studio, insert **&Grid\tR** below **New Game** in the menu **Game**. Its identifier becomes `ID_GAME_GRID`.
+2. In the accelerator table `IDR_MAINFRAME`, add the key `R` for `ID_GAME_GRID`, as a virtual key without modifiers.
+3. In `CTetrisView`, add a protected member `BOOL m_bGrid`, and set it to `FALSE` in the constructor.
+4. With ClassWizard, add a **COMMAND** handler for `ID_GAME_GRID` to `CTetrisView`. It switches `m_bGrid` and invalidates the view.
+5. Add a helper `DrawGrid`, and call it in `OnDraw` after `DrawFrame` and before the cells, if `m_bGrid` is set. Like `TetrisFeld` in the original, it draws white lines between the cells. Vertical lines go at `x = BOARD_X - 1 + col * CELL` for `col` from 1 to `COLS`, from the top to the bottom of the board. Horizontal lines go at `y = BOARD_Y + row * CELL` for `row` from 0 to `ROWS`. The cells drawn afterwards cover the lines, so the grid shows only where the board is empty.
+
+**Check:** **Game > Grid** and the <kbd>R</kbd> key switch the grid on and off.
+
+<details>
+<summary>Solution</summary>
+
+```cpp
+// TETRIVW.H, in the class
+protected:
+	BOOL m_bGrid;           // draw the grid, as R did in the original
+	void DrawGrid(CDC* pDC);
+
+// TETRIVW.CPP
+CTetrisView::CTetrisView()
+{
+    m_bGrid = FALSE;
+    // ... the GDI objects as before
+}
+
+// In OnDraw, after DrawFrame
+    if (m_bGrid)
+        DrawGrid(pDC);
+
+void CTetrisView::DrawGrid(CDC* pDC)
+{
+    int r = BOARD_X + CTetrisDoc::COLS * CELL;
+    int b = BOARD_Y + CTetrisDoc::ROWS * CELL;
+
+    CPen* pOldPen = (CPen*)pDC->SelectStockObject(WHITE_PEN);
+    for (int col = 1; col <= CTetrisDoc::COLS; col++)
+    {
+        int x = BOARD_X - 1 + col * CELL;
+        pDC->MoveTo(x, BOARD_Y);
+        pDC->LineTo(x, b);
+    }
+    for (int row = 0; row <= CTetrisDoc::ROWS; row++)
+    {
+        int y = BOARD_Y + row * CELL;
+        pDC->MoveTo(BOARD_X - 1, y);
+        pDC->LineTo(r - 1, y);
+    }
+    pDC->SelectObject(pOldPen);
+}
+
+void CTetrisView::OnGameGrid()
+{
+    m_bGrid = !m_bGrid;
+    Invalidate();
+}
+```
+
+</details>
+
+### Step 3: A check mark
+
+The menu should show whether the grid is on.
+
+<Api name="ON_UPDATE_COMMAND_UI" />
+<Api name="CCmdUI" />
+
+What to do:
+
+1. With ClassWizard, add an **UPDATE_COMMAND_UI** handler for `ID_GAME_GRID` to `CTetrisView`. Accept the name `OnUpdateGameGrid`.
+2. In it, set the check mark from `m_bGrid`.
+
+**Check:** **Grid** has a check mark while the grid is on.
+
+<details>
+<summary>Solution</summary>
+
+```cpp
+void CTetrisView::OnUpdateGameGrid(CCmdUI* pCmdUI)
+{
+    pCmdUI->SetCheck(m_bGrid);
+}
+```
+
+</details>
+
+### Step 4: Next Piece
+
+Until the game can play in Lesson 8, a test command shows the seven pieces one after the other. It changes the falling piece, so it belongs to the document.
+
+What to do:
+
+1. In App Studio, insert **Next &Piece** below **Grid**. Its identifier becomes `ID_GAME_NEXTPIECE`. It needs no key.
+2. With ClassWizard, add a **COMMAND** handler for it to `CTetrisDoc`.
+3. In the handler, switch to the next piece number, in its first rotation. After 7 comes 1 again. The document has no window to invalidate. Tell the views with `UpdateAllViews`, a member of <ApiLink name="CDocument" />. `CView::OnUpdate` then invalidates each view.
+
+**Check:** **Game > Next Piece** shows the next piece at the same place, in its colour. After piece 7 comes piece 1. **New Game** chooses a random one again.
+
+<details>
+<summary>Solution</summary>
+
+```cpp
+void CTetrisDoc::OnGameNextpiece()
+{
+	m_nPiece = m_nPiece % NUM_PIECES + 1;
+	m_nRot   = 0;
+	UpdateAllViews(NULL);
+}
+```
+
+</details>
+
+### The result
+
+The program now has handlers in three classes, and the menu shows the state of the grid. The changed files of the solution:
+
+<details>
+<summary>The complete solution</summary>
+
+<Code code={tetrisH} lang="cpp" title="SOLUTION\TETRIS.H" />
+
+<Code code={tetrisCpp} lang="cpp" title="SOLUTION\TETRIS.CPP" />
+
+<Code code={tetridocH} lang="cpp" title="SOLUTION\TETRIDOC.H" />
+
+<Code code={tetridocCpp} lang="cpp" title="SOLUTION\TETRIDOC.CPP" />
+
+<Code code={tetrivwH} lang="cpp" title="SOLUTION\TETRIVW.H" />
+
+<Code code={tetrivwCpp} lang="cpp" title="SOLUTION\TETRIVW.CPP" />
+
+</details>
+
+## Check your understanding
+
+<Quiz
+	questions={[
+		{
+			q: 'The player chooses Game > Grid. Which window receives the WM_COMMAND message?',
+			options: [
+				'The view, because it has the keyboard focus.',
+				'The frame window, because the menu belongs to it.',
+				'No window: MFC sends it to the application object.',
+			],
+			answer: 1,
+			explain: 'Menus and accelerator tables belong to the frame, so Windows sends WM_COMMAND there. MFC then routes it to the view, the document and the application.',
+		},
+		{
+			q: 'CTetrisView and CMainFrame both have an ON_COMMAND entry for ID_GAME_GRID. What happens?',
+			options: [
+				'Both handlers run: first the frame, then the view.',
+				'Only the frame handler runs, because the frame gets the message.',
+				'Only the view handler runs, because the frame asks the view first.',
+			],
+			answer: 2,
+			explain: 'CFrameWnd::OnCmdMsg asks the active view before its own message map, and stops at the first handler.',
+		},
+		{
+			q: 'Why does the handler for Next Piece belong in the document?',
+			options: [
+				'Because it changes the state of the game, which every view shows.',
+				'Because only documents can handle commands that have no key.',
+				'Because the view cannot call rand to choose a piece.',
+			],
+			answer: 0,
+			explain: 'The falling piece is part of the document. The handler changes it and calls UpdateAllViews, so that every view draws the new piece.',
+		},
+		{
+			q: 'What does ClassWizard need in a source file to add a handler to a class?',
+			options: [
+				'Its markers, such as //{{AFX_MSG_MAP(CTetrisView) and //}}AFX_MSG_MAP.',
+				'An empty ON_COMMAND entry for every menu item of the class.',
+				'A DECLARE_DYNCREATE line in the declaration of the class.',
+			],
+			answer: 0,
+			explain: 'ClassWizard reads and writes only between its markers. Entries outside them, like ID_FILE_NEW in TETRIS.CPP, are invisible to it.',
+		},
+		{
+			q: 'When does MFC call OnUpdateGameGrid?',
+			options: [
+				'After every call of OnGameGrid, to show the new state.',
+				'In every idle cycle, while the message queue is empty.',
+				'Just before the menu Game opens, or before the R key is sent.',
+			],
+			answer: 2,
+			explain: 'Windows sends WM_INITMENUPOPUP before a menu opens, and also before TranslateAccelerator sends the command of a key. MFC then asks every item for its state.',
+		},
+	]}
+/>
+
+## Exercises
+
+1. **Who wins?** With ClassWizard, add a **COMMAND** handler for `ID_GAME_GRID` to `CMainFrame`, which shows a message box. Choose **Game > Grid**. Then remove the handler again with **Delete Function** in ClassWizard, and look at `MAINFRM.CPP`.
+
+	<details>
+	<summary>What you will see</summary>
+
+	The grid switches, and the message box never appears: the frame asks the active view first, and the view handles the command. **Delete Function** removes the declaration and the map entry. The function itself stays in `MAINFRM.CPP`, because it may contain your code, so you delete it by hand.
+
+	</details>
+
+2. **An update without a command.** In `TETRIVW.CPP`, comment out the line `ON_COMMAND(ID_GAME_GRID, OnGameGrid)` and keep the update handler. First predict how the item **Grid** looks. Then build, run, and open **Game**.
+
+	<details>
+	<summary>What you will see</summary>
+
+	The item is gray. `SetCheck` does not count as a decision about the state, so `CCmdUI::DoUpdate` in `CMDTARG.CPP` looks for a command handler on the route, finds none, and disables the item. If the grid was on, the item is gray and checked. Only a call of `Enable` in the update handler would override this.
+
+	</details>
+
+3. **A changing caption.** Replace the check mark by a caption that says what the command will do: **Show &Grid\tR** while the grid is off, and **Hide &Grid\tR** while it is on.
+
+	<details>
+	<summary>Solution</summary>
+
+	```cpp
+	void CTetrisView::OnUpdateGameGrid(CCmdUI* pCmdUI)
+	{
+	    pCmdUI->SetText(m_bGrid ? "Hide &Grid\tR" : "Show &Grid\tR");
+	}
+	```
+
+	`SetText` replaces the whole caption, so it must repeat the accelerator text after the tab.
+
+	</details>
+
+## Report back
+
+<Win31Window title="Feedback for Lesson 6" gray buttons={false} width="min(36rem, 100%)">
+1. Step 1: from which menu did you start ClassWizard, and which names did it propose for the three handlers? A screenshot of ClassWizard with a handler selected would help.
+2. Step 2: how did you add the key <kbd>R</kbd> in App Studio? Please send `TETRIS.RC` and `RESOURCE.H` afterwards.
+3. Exercise 1: did **Delete Function** leave the function in `MAINFRM.CPP`, and did ClassWizard say so?
+4. Is it all right to continue in `C:\LEARN\TETRIS5` for the rest of the course, or would you rather start each lesson in a folder of its own?
+5. Anything that was wrong, unclear, too slow or too fast.
+</Win31Window>
+
+## Next
+
+In **Lesson 7**, we look closer at drawing in a view: mapping modes, invalidating only what changed, and why the board flickers when you switch the grid.

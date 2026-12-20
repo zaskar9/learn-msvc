@@ -527,6 +527,20 @@ public:
 		proto: 'CWinApp* AfxGetApp();',
 		desc: 'Returns the application object, from anywhere in the program. The <code>CWinApp</code> constructor stores <code>this</code> in a global variable for it.',
 	},
+	{
+		name: 'AfxMessageBox',
+		group: 'The application',
+		lesson: 6,
+		proto: `int AfxMessageBox(LPCSTR lpszText, UINT nType = MB_OK,
+                  UINT nIDHelp = 0);
+int AfxMessageBox(UINT nIDPrompt, UINT nType = MB_OK,
+                  UINT nIDHelp = (UINT)-1);`,
+		desc: 'Shows a message box from anywhere in the program, also from objects without a window, such as the application or a document. The owner is the main window, and the caption is the application\'s name, the string <code>AFX_IDS_APP_TITLE</code>. The second form takes the text from the string table. Returns the button that was pressed, as <code>MessageBox</code> does.',
+		params: [
+			{ name: 'nType', text: 'Buttons and icon, as for <code>MessageBox</code>, for example <code>MB_OK | MB_ICONINFORMATION</code>.' },
+			{ name: 'nIDHelp', text: 'A help context for F1. Leave the default.' },
+		],
+	},
 
 	// Windows
 	{
@@ -593,6 +607,14 @@ protected:
 		proto: 'BOOL m_bAutoMenuEnable;      // TRUE by default',
 		desc: 'When <code>TRUE</code>, the frame window enables every menu item that has a handler, and disables every item without one, each time a menu opens. The <code>GRAYED</code> flag in the resource script no longer matters. When <code>FALSE</code>, menu items keep the state they have.',
 	},
+	{
+		name: 'CWnd::Invalidate',
+		group: 'Windows',
+		lesson: 6,
+		proto: `void Invalidate(BOOL bErase = TRUE);
+void InvalidateRect(LPCRECT lpRect, BOOL bErase = TRUE);`,
+		desc: 'Adds the whole client area, or one rectangle of it, to the window\'s update region. Nothing is drawn yet: when the message queue is empty, Windows sends <code>WM_PAINT</code>, and the window draws everything at once. With <code>bErase</code>, <code>BeginPaint</code> first fills the region with the background brush of the window class.',
+	},
 
 	// Message maps
 	{
@@ -621,6 +643,48 @@ END_MESSAGE_MAP()`,
 		lesson: 4,
 		proto: `ON_COMMAND(id, memberFxn)   // calls  afx_msg void memberFxn();`,
 		desc: 'One entry for <code>WM_COMMAND</code> with a menu item or control identifier. You choose the name of the handler. The macro casts the member function pointer, so the compiler does not notice a handler with the wrong parameters.',
+	},
+	{
+		name: 'ON_UPDATE_COMMAND_UI',
+		group: 'Message maps',
+		lesson: 6,
+		proto: `ON_UPDATE_COMMAND_UI(id, memberFxn)
+                    // calls  afx_msg void memberFxn(CCmdUI* pCmdUI);`,
+		desc: 'One entry for the state of a command: called just before a menu with the item opens. The handler decides with the <code>CCmdUI</code> object whether the item is enabled, checked, or has another text. Commands and their update handlers travel the same route, so the class that handles a command usually handles its update too.',
+	},
+	{
+		name: 'CCmdUI',
+		group: 'Message maps',
+		lesson: 6,
+		proto: `class CCmdUI
+{
+public:
+    UINT m_nID;                 // the command
+
+    virtual void Enable(BOOL bOn = TRUE);
+    virtual void SetCheck(int nCheck = 1);  // 0, 1 or 2
+    virtual void SetRadio(BOOL bOn = TRUE);
+    virtual void SetText(LPCSTR lpszText);
+    ...
+};`,
+		desc: 'Stands for one menu item (later also a toolbar button) in an update handler. MFC creates one for each item when a menu opens, and routes it like a command.',
+		params: [
+			{ name: 'Enable', text: 'Enables or grays the item. If the handler does not call it and <code>m_bAutoMenuEnable</code> is set, MFC enables the item only if some object has a command handler for it.' },
+			{ name: 'SetCheck', text: 'Sets (1) or removes (0) the check mark.' },
+			{ name: 'SetRadio', text: 'Like <code>SetCheck</code>, but with a dot, for one choice of several.' },
+			{ name: 'SetText', text: 'Replaces the whole caption, including the accelerator text after <code>\\t</code>.' },
+		],
+	},
+	{
+		name: 'CCmdTarget::OnCmdMsg',
+		group: 'Message maps',
+		lesson: 6,
+		proto: `virtual BOOL OnCmdMsg(UINT nID, int nCode, void* pExtra,
+                      AFX_CMDHANDLERINFO* pHandlerInfo);`,
+		desc: 'Looks for a command in the object\'s message map and its base classes\' maps, calls the handler, and returns <code>TRUE</code> if it found one. <code>CFrameWnd</code>, <code>CView</code> and <code>CDocument</code> override it to pass the command on: the frame asks the active view, itself and the application; the view asks itself and its document; the document asks itself and its template. Override it to add objects to the route.',
+		params: [
+			{ name: 'nCode', text: '<code>CN_COMMAND</code> (0) for a command, <code>CN_UPDATE_COMMAND_UI</code> (-1) for an update.' },
+		],
 	},
 
 	// Device contexts

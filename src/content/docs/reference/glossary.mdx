@@ -7,6 +7,8 @@ This glossary grows with the course. Each entry gives the lesson where the term 
 
 **386 enhanced mode.** The mode in which Windows 3.1 uses the 80386 processor to run MS-DOS programs in virtual machines and to use virtual memory. Visual C++ 1.0 requires it. (Lesson 0)
 
+**Accelerator.** A key or key combination that sends a command, like a menu item. Accelerators are a resource, a table of keys and command identifiers. In the message loop, `TranslateAccelerator` turns the key into a `WM_COMMAND`. (Lesson 6)
+
 **afx_msg.** An MFC macro that expands to nothing. It marks a member function as a message handler. (Lesson 4)
 
 **Application object.** The one global object of a class derived from `CWinApp` in an MFC program. MFC's `WinMain` calls its `InitInstance` and `Run`. (Lesson 4)
@@ -22,6 +24,10 @@ This glossary grows with the course. Each entry gives the lesson where the term 
 **ClassWizard.** The tool that adds classes, message handlers and member variables to an MFC application and maintains its message maps. (Lesson 6)
 
 **CodeView.** Microsoft's standalone debugger. The Professional Edition includes a version for Windows. (Lesson 13)
+
+**Command routing.** How MFC passes a command from the frame window to the objects that might handle it: the active view, its document, the frame and the application. The first object with an entry for the command handles it. (Lesson 6)
+
+**Command target.** An object that can handle commands, of a class derived from `CCmdTarget`: the application, documents, views and other windows. (Lesson 6)
 
 **Device context.** A handle (`HDC`) that connects GDI calls to a device, such as a window, a printer or a bitmap, and holds the current pen, brush, font and other drawing attributes. (Lesson 3)
 
@@ -98,6 +104,8 @@ This glossary grows with the course. Each entry gives the lesson where the term 
 **Temporary object.** A C++ object that MFC creates for a handle that has none, for example the pen returned by `SelectObject`. MFC deletes it during idle processing. (Lesson 4)
 
 **TrueType.** The scalable font technology introduced with Windows 3.1. (Lesson 3)
+
+**Update handler.** A function, entered with `ON_UPDATE_COMMAND_UI`, that sets the state of a menu item, such as gray or checked, just before its menu opens. (Lesson 6)
 
 **USER.** The part of Windows that manages windows, menus, the keyboard and the mouse. (Lesson 0)
 
