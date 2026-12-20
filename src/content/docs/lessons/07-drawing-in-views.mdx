@@ -55,7 +55,7 @@ Flicker is the moment between the black of the erase and the last part of `OnDra
 
 ## Logical and device coordinates
 
-Every GDI function takes **logical coordinates**. The DC converts them into **device coordinates**, the pixels of the window's client area. Four values in the DC set the conversion, two on each side:
+Every GDI function takes **logical coordinates**. The DC converts them into **device coordinates**, the pixels of the window's client area. The DC stores four settings for the conversion, two on each side. Each is a pair of an x and a y value, and in the formula below they are everything except `xLogical`:
 
 <MappingFigure />
 
