@@ -59,12 +59,12 @@ Every GDI function takes **logical coordinates**. The DC converts them into **de
 
 <MappingFigure />
 
-| Setting | What it is | Set with | In the formula |
-| --- | --- | --- | --- |
-| window origin | a point, in logical units | `SetWindowOrg(x, y)` | `xWindowOrg`, `yWindowOrg` |
-| window extent | a width and a height, in logical units | `SetWindowExt(cx, cy)` | `xWindowExt`, `yWindowExt` |
-| viewport origin | a point, in pixels | `SetViewportOrg(x, y)` | `xViewportOrg`, `yViewportOrg` |
-| viewport extent | a width and a height, in pixels | `SetViewportExt(cx, cy)` | `xViewportExt`, `yViewportExt` |
+| Setting | What it is | Set with |
+| --- | --- | --- |
+| window origin | a point, in logical units | `SetWindowOrg(x, y)` |
+| window extent | a width and a height, in logical units | `SetWindowExt(cx, cy)` |
+| viewport origin | a point, in pixels | `SetViewportOrg(x, y)` |
+| viewport extent | a width and a height, in pixels | `SetViewportExt(cx, cy)` |
 
 Despite the names, neither rectangle is a window on the screen. The **window** is a rectangle in your units, the **viewport** the matching rectangle in pixels. The DC maps the one onto the other, and every point keeps its place: a point a third into the window lands a third into the viewport. Read off the figure, that is the formula:
 
