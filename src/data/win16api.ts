@@ -747,6 +747,40 @@ virtual BOOL     TextOut(int x, int y, LPCSTR lpszString, int nCount);
 BOOL             TextOut(int x, int y, const CString& str);`,
 		desc: 'The text functions of Lesson 3, as members of <code>CDC</code>.',
 	},
+	{
+		name: 'CDC: clipping',
+		group: 'Device contexts',
+		lesson: 7,
+		proto: `virtual int  GetClipBox(LPRECT lpRect) const;
+virtual BOOL RectVisible(LPCRECT lpRect) const;`,
+		desc: 'In <code>OnDraw</code>, the DC draws only inside the update region: everything else is clipped. <code>GetClipBox</code> returns the smallest rectangle around that region, in logical coordinates. <code>RectVisible</code> tells whether any part of a rectangle lies inside it, so that you can skip what would be clipped anyway.',
+	},
+	{
+		name: 'CDC: coordinates',
+		group: 'Device contexts',
+		lesson: 7,
+		proto: `virtual int    SetMapMode(int nMapMode);
+virtual CPoint SetViewportOrg(int x, int y);
+        CPoint SetWindowOrg(int x, int y);
+virtual CSize  SetViewportExt(int cx, int cy);
+virtual CSize  SetWindowExt(int cx, int cy);
+void LPtoDP(LPRECT lpRect) const;
+void DPtoLP(LPRECT lpRect) const;`,
+		desc: 'GDI functions take logical coordinates. The DC maps them to device coordinates, the pixels of the window: <code>xDevice = (xLogical - xWindowOrg) * xViewportExt / xWindowExt + xViewportOrg</code>, and the same for y. In <code>MM_TEXT</code>, the default, one logical unit is one pixel and only the origins can be moved.',
+		params: [
+			{ name: 'nMapMode', text: '<code>MM_TEXT</code> (pixels, y down); <code>MM_LOMETRIC</code>, <code>MM_HIMETRIC</code>, <code>MM_LOENGLISH</code>, <code>MM_HIENGLISH</code>, <code>MM_TWIPS</code> (0.1 mm, 0.01 mm, 0.01 inch, 0.001 inch, 1/1440 inch, y up); <code>MM_ISOTROPIC</code> and <code>MM_ANISOTROPIC</code> (units set with the extents, the same in x and y or not).' },
+			{ name: 'SetViewportOrg', text: 'The device point where the window origin appears. Returns the old origin.' },
+			{ name: 'SetWindowExt, SetViewportExt', text: 'The ratio of device units to logical units. Ignored except in <code>MM_ISOTROPIC</code> and <code>MM_ANISOTROPIC</code>. Set the window extent first.' },
+			{ name: 'LPtoDP, DPtoLP', text: 'Convert between the two, for example a rectangle for <code>InvalidateRect</code>, which takes device coordinates.' },
+		],
+	},
+	{
+		name: 'CDC::PatBlt',
+		group: 'Device contexts',
+		lesson: 7,
+		proto: `BOOL PatBlt(int x, int y, int nWidth, int nHeight, DWORD dwRop);`,
+		desc: 'Fills a rectangle without a source bitmap: with the selected brush (<code>PATCOPY</code>), or with black or white (<code>BLACKNESS</code>, <code>WHITENESS</code>).',
+	},
 
 	// GDI objects
 	{
@@ -779,6 +813,13 @@ BOOL CreateSolidBrush(COLORREF crColor);`,
 		proto: `BOOL LoadBitmap(UINT nIDResource);
 BOOL LoadBitmap(LPCSTR lpszResourceName);`,
 		desc: 'A bitmap, loaded from the program\'s resources by number or name. No <code>MAKEINTRESOURCE</code> is needed for a number.',
+	},
+	{
+		name: 'CBitmap::CreateCompatibleBitmap',
+		group: 'GDI objects',
+		lesson: 7,
+		proto: `BOOL CreateCompatibleBitmap(CDC* pDC, int nWidth, int nHeight);`,
+		desc: 'Creates an empty bitmap with the colour format of the device of <code>pDC</code>, to draw into through a memory DC. Pass the DC of the screen: a new memory DC holds a monochrome bitmap of one pixel, and a bitmap compatible with it would be monochrome too. The contents are undefined until you draw.',
 	},
 	{
 		name: 'CFont',
@@ -865,6 +906,29 @@ protected:
 			{ name: 'OnUpdate', text: 'Called by <code>UpdateAllViews</code>. The default invalidates the whole view, so that <code>OnDraw</code> runs again.' },
 			{ name: 'OnInitialUpdate', text: 'Called after the document is new or opened. The default calls <code>OnUpdate</code>.' },
 		],
+	},
+	{
+		name: 'CView::OnUpdate',
+		group: 'Documents and views',
+		lesson: 7,
+		proto: `// in CDocument
+void UpdateAllViews(CView* pSender, LPARAM lHint = 0L,
+                    CObject* pHint = NULL);
+// in CView
+virtual void OnUpdate(CView* pSender, LPARAM lHint, CObject* pHint);`,
+		desc: '<code>UpdateAllViews</code> calls <code>OnUpdate</code> of every view of the document, except <code>pSender</code>. The two hints pass on what has changed, in any form the document and its views agree on. The default <code>OnUpdate</code> ignores them and invalidates the whole view. <code>OnInitialUpdate</code> calls it with hint 0.',
+		params: [
+			{ name: 'pSender', text: 'The view that made the change and has already updated itself, or <code>NULL</code>.' },
+			{ name: 'lHint', text: 'A number, for example which part has changed.' },
+			{ name: 'pHint', text: 'An object with more detail, if a number is not enough.' },
+		],
+	},
+	{
+		name: 'CView::OnPrepareDC',
+		group: 'Documents and views',
+		lesson: 7,
+		proto: `virtual void OnPrepareDC(CDC* pDC, CPrintInfo* pInfo = NULL);`,
+		desc: '<code>CView::OnPaint</code> calls it after creating the <code>CPaintDC</code> and before <code>OnDraw</code>. Override it to set the mapping mode and origins in one place. Call it yourself on a <code>CClientDC</code> when you need the same coordinates outside <code>OnDraw</code>. For printing, MFC calls it too, with <code>pInfo</code>.',
 	},
 	{
 		name: 'CWnd::PreCreateWindow',
