@@ -21,6 +21,20 @@ export default defineConfig({
 				baseUrl: 'https://github.com/zaskar9/learn-msvc/edit/main/',
 			},
 			customCss: ['./src/styles/retro.css'],
+			components: {
+				// A button in the sidebar hides the course outline; while it is
+				// hidden, a bar below the navigation bar shows where you are
+				Sidebar: './src/components/Sidebar.astro',
+				PageFrame: './src/components/PageFrame.astro',
+			},
+			head: [
+				{
+					// Apply a hidden course outline before the page is drawn
+					tag: 'script',
+					content:
+						"try{if(localStorage.getItem('learn-msvc:outline')==='hidden')document.documentElement.setAttribute('data-outline-hidden','')}catch(e){}",
+				},
+			],
 			sidebar: [
 				{
 					label: 'Start here',

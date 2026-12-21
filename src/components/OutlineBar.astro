@@ -1,0 +1,164 @@
+---
+/**
+ * The bar below the navigation bar while the course outline is hidden:
+ * the button that shows the outline again, the current part, and a menu
+ * of all pages to go to another one. Rendered by PageFrame; the buttons
+ * are wired up by the script in Sidebar.astro. If Starlight's "On this
+ * page" bar is shown too, it moves below this one.
+ */
+import OutlineIcon from './OutlineIcon.astro';
+
+type Entry = (typeof Astro.locals.starlightRoute.sidebar)[number];
+interface Group {
+	label: string;
+	links: { label: string; href: string; isCurrent: boolean }[];
+}
+
+const { sidebar, hasSidebar } = Astro.locals.starlightRoute;
+
+// Flatten the sidebar into groups of links. Links outside any group
+// form a group without a label.
+const groups: Group[] = [];
+function collect(entries: Entry[], label: string) {
+	const group: Group = { label, links: [] };
+	groups.push(group);
+	for (const entry of entries) {
+		if (entry.type === 'link') group.links.push(entry);
+		else collect(entry.entries as Entry[], entry.label);
+	}
+}
+collect(sidebar, '');
+const nonEmpty = groups.filter((g) => g.links.length > 0);
+const currentGroup = nonEmpty.find((g) => g.links.some((l) => l.isCurrent));
+---
+
+{hasSidebar && (
+	<div class="outline-bar print:hidden" role="navigation" aria-label="Position in the course">
+		<button
+			type="button"
+			class="outline-toggle"
+			aria-controls="starlight__sidebar"
+			aria-expanded="false"
+			aria-label="Show the course outline"
+			title="Show the course outline"
+		>
+			<OutlineIcon />
+		</button>
+		{currentGroup?.label && (
+			<>
+				<span class="outline-part">{currentGroup.label}</span>
+				<span class="outline-sep" aria-hidden="true">›</span>
+			</>
+		)}
+		<select class="outline-select" aria-label="Go to another page">
+			{!currentGroup && <option value="" selected>Go to…</option>}
+			{nonEmpty.map((g) =>
+				g.label ? (
+					<optgroup label={g.label}>
+						{g.links.map((l) => <option value={l.href} selected={l.isCurrent}>{l.label}</option>)}
+					</optgroup>
+				) : (
+					g.links.map((l) => <option value={l.href} selected={l.isCurrent}>{l.label}</option>)
+				)
+			)}
+		</select>
+	</div>
+)}
+
+<script>
+	document.querySelectorAll<HTMLSelectElement>('.outline-select').forEach((select) =>
+		select.addEventListener('change', () => {
+			if (select.value) location.href = select.value;
+		})
+	);
+</script>
+
+<style>
+	.outline-bar {
+		display: none;
+	}
+	@media (min-width: 50em) {
+		:global(html[data-outline-hidden]) {
+			--lm-outline-bar-height: 3rem;
+		}
+		:global(html[data-outline-hidden]) .outline-bar {
+			display: flex;
+			position: fixed;
+			z-index: var(--sl-z-index-toc);
+			top: calc(var(--sl-nav-height) - 1px);
+			inset-inline: 0;
+			height: var(--lm-outline-bar-height);
+			gap: 0.5rem;
+			align-items: center;
+			padding: 0.5rem 1rem;
+			border-top: 1px solid var(--sl-color-gray-5);
+			border-bottom: 1px solid var(--sl-color-hairline-shade);
+			background-color: var(--sl-color-bg-nav);
+			font-size: var(--sl-text-xs);
+		}
+
+		/* Make room for the bar: the sidebar is gone, the content starts at
+		   the left edge and below the bar, and Starlight's "On this page"
+		   bar and right sidebar move down by its height. */
+		:global(html[data-outline-hidden] .sidebar-pane) {
+			display: none !important;
+		}
+		:global(html[data-outline-hidden][data-has-sidebar]) {
+			--sl-content-inline-start: 0rem;
+			scroll-padding-top: calc(
+				1.5rem + var(--sl-nav-height) + var(--sl-mobile-toc-height) + var(--lm-outline-bar-height)
+			);
+		}
+		:global(html[data-outline-hidden] .main-frame) {
+			padding-top: calc(
+				var(--sl-nav-height) + var(--sl-mobile-toc-height) + var(--lm-outline-bar-height)
+			);
+		}
+		:global(html[data-outline-hidden] mobile-starlight-toc > nav) {
+			top: calc(var(--sl-nav-height) - 1px + var(--lm-outline-bar-height));
+		}
+	}
+	/* From 72em on, "On this page" is a fixed column at the right. */
+	@media (min-width: 72em) {
+		:global(html[data-outline-hidden] .right-sidebar) {
+			padding-top: calc(var(--sl-nav-height) + var(--lm-outline-bar-height));
+		}
+	}
+	/* Between 50em and 72em, Starlight keeps the text at the left, next to
+	   the sidebar. Without the sidebar, centre it in the free space. */
+	@media (min-width: 50em) and (max-width: 72em) {
+		:global(html[data-outline-hidden] .sl-container) {
+			margin-inline: auto;
+		}
+	}
+
+	.outline-part {
+		color: var(--sl-color-gray-2);
+		white-space: nowrap;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		min-width: 0;
+	}
+	.outline-sep {
+		color: var(--sl-color-gray-3);
+	}
+	.outline-select {
+		min-width: 0;
+		max-width: 22rem;
+		height: 2rem;
+		padding-inline: 0.5rem;
+		border: 1px solid var(--sl-color-gray-5);
+		border-radius: 0.5rem;
+		background-color: var(--sl-color-black);
+		color: var(--sl-color-white);
+		font: inherit;
+		cursor: pointer;
+	}
+	.outline-select:hover {
+		border-color: var(--sl-color-gray-2);
+	}
+	.outline-select:focus-visible {
+		outline: 2px solid var(--sl-color-text-accent);
+		outline-offset: 1px;
+	}
+</style>

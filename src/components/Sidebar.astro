@@ -1,0 +1,105 @@
+---
+/**
+ * Starlight's sidebar, with a heading row "Course outline" whose button
+ * hides the whole sidebar on wide screens (useful next to a VM window).
+ * While it is hidden, OutlineBar (rendered by PageFrame) shows the
+ * position in the course and a button to bring the sidebar back.
+ *
+ * The state is the attribute data-outline-hidden on <html>. It is kept in
+ * localStorage; an inline script in <head> (see astro.config.mjs) applies
+ * it before the page is drawn, so the layout does not jump. The script
+ * below handles every button with the class outline-toggle, also the one
+ * in OutlineBar.
+ */
+import Default from '@astrojs/starlight/components/Sidebar.astro';
+import OutlineIcon from './OutlineIcon.astro';
+---
+
+<div class="outline-head">
+	<button
+		type="button"
+		class="outline-toggle"
+		aria-controls="starlight__sidebar"
+		aria-expanded="true"
+		aria-label="Hide the course outline"
+		title="Hide the course outline"
+	>
+		<OutlineIcon />
+	</button>
+	<span>Course outline</span>
+</div>
+<Default />
+
+<script>
+	const KEY = 'learn-msvc:outline';
+	const root = document.documentElement;
+	const buttons = document.querySelectorAll<HTMLButtonElement>('.outline-toggle');
+
+	function update() {
+		const hidden = root.hasAttribute('data-outline-hidden');
+		const label = hidden ? 'Show the course outline' : 'Hide the course outline';
+		buttons.forEach((button) => {
+			button.setAttribute('aria-expanded', String(!hidden));
+			button.setAttribute('aria-label', label);
+			button.title = label;
+		});
+	}
+
+	buttons.forEach((button) =>
+		button.addEventListener('click', () => {
+			const hide = !root.hasAttribute('data-outline-hidden');
+			root.toggleAttribute('data-outline-hidden', hide);
+			try {
+				localStorage.setItem(KEY, hide ? 'hidden' : 'shown');
+			} catch {
+				// Storage may be unavailable; the toggle still works on this page.
+			}
+			update();
+			// Keep the keyboard focus on the button that is now visible.
+			document
+				.querySelector<HTMLButtonElement>(hide ? '.outline-bar .outline-toggle' : '.outline-head .outline-toggle')
+				?.focus();
+		})
+	);
+	update();
+</script>
+
+<style>
+	.outline-head {
+		display: none;
+		align-items: center;
+		gap: 0.5rem;
+		font-size: var(--sl-text-sm);
+		font-weight: 600;
+		color: var(--sl-color-white);
+	}
+	/* Only where the sidebar is beside the content. Below 50em, Starlight's
+	   menu button shows and hides it. */
+	@media (min-width: 50em) {
+		.outline-head {
+			display: flex;
+		}
+	}
+	:global(.outline-toggle) {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		flex-shrink: 0;
+		width: 2rem;
+		height: 2rem;
+		padding: 0;
+		border: 1px solid var(--sl-color-gray-5);
+		border-radius: 0.5rem;
+		background-color: var(--sl-color-black);
+		color: var(--sl-color-gray-2);
+		cursor: pointer;
+	}
+	:global(.outline-toggle:hover) {
+		color: var(--sl-color-white);
+		border-color: var(--sl-color-gray-2);
+	}
+	:global(.outline-toggle:focus-visible) {
+		outline: 2px solid var(--sl-color-text-accent);
+		outline-offset: 1px;
+	}
+</style>

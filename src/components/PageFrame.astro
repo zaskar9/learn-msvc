@@ -1,0 +1,15 @@
+---
+/**
+ * Starlight's page frame, with OutlineBar added at the start of the main
+ * frame. The bar is only visible while the course outline is hidden.
+ */
+import Default from '@astrojs/starlight/components/PageFrame.astro';
+import OutlineBar from './OutlineBar.astro';
+---
+
+<Default>
+	<slot name="header" slot="header" />
+	<slot name="sidebar" slot="sidebar" />
+	<OutlineBar />
+	<slot />
+</Default>
