@@ -785,6 +785,20 @@ BOOL             TextOut(int x, int y, const CString& str);`,
 		desc: 'The text functions of Lesson 3, as members of <code>CDC</code>.',
 	},
 	{
+		name: 'CDC::ExtTextOut',
+		group: 'Device contexts',
+		lesson: 8,
+		proto: `virtual BOOL ExtTextOut(int x, int y, UINT nOptions, LPCRECT lpRect,
+                        LPCSTR lpszString, UINT nCount, LPINT lpDxWidths);
+virtual COLORREF SetBkColor(COLORREF crColor);`,
+		desc: '<code>TextOut</code> with a rectangle. With <code>ETO_OPAQUE</code>, it first fills the rectangle with the background colour, set with <code>SetBkColor</code>, so the new text replaces the old one completely, even if it is shorter. With 256 colours and no palette, the background colour becomes the nearest solid colour: it cannot be dithered.',
+		params: [
+			{ name: 'nOptions', text: '<code>ETO_OPAQUE</code> fills <code>lpRect</code> first; <code>ETO_CLIPPED</code> clips the text to it. Both may be combined, or 0.' },
+			{ name: 'lpRect', text: 'The rectangle, in logical coordinates. May be <code>NULL</code> if <code>nOptions</code> is 0.' },
+			{ name: 'lpDxWidths', text: 'The distance from each character to the next, or <code>NULL</code> for the font\'s own spacing.' },
+		],
+	},
+	{
 		name: 'CDC: clipping',
 		group: 'Device contexts',
 		lesson: 7,

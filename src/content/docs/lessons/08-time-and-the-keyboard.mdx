@@ -624,6 +624,46 @@ Tetris plays. The changed files of the solution:
 
 	</details>
 
+4. **Only the numbers.** When a piece lands, `HINT_BOARD` invalidates the whole score panel, and `DrawScore` copies the bitmap before it prints the numbers. The original did less: `PunkteGeben` printed the new numbers with the panel's yellow as background, over the old ones. Do the same in Windows. Invalidate only the three fields where the numbers are, and let each number fill its field with yellow before it is drawn.
+
+	<details>
+	<summary>Solution</summary>
+
+	<Api name="CDC::ExtTextOut" />
+
+	The numbers stand in the yellow area right of the labels. Add a helper for these fields:
+
+	```cpp
+	// TETRIVW.H
+	CRect NumberRect(int i);    // the field of number i: lines, points, level
+
+	// TETRIVW.CPP
+	CRect CTetrisView::NumberRect(int i)
+	{
+	    return CRect(SCORE_X + 96,  SCORE_Y + 4 + 50 * i,
+	                 SCORE_X + 196, SCORE_Y + 46 + 50 * i);
+	}
+
+	// In OnUpdate, HINT_BOARD: only the numbers, instead of the whole panel
+	    for (int i = 0; i < 3; i++)
+	        InvalidateRect(NumberRect(i), FALSE);
+
+	// In DrawScore, instead of SetBkMode(TRANSPARENT) and TextOut
+	    pDC->SetBkColor(RGB(255, 255, 0));         // the panel's yellow
+	    for (int i = 0; i < 3; i++)
+	    {
+	        wsprintf(sz, "%d", an[i]);
+	        pDC->ExtTextOut(SCORE_X + 192, SCORE_Y + 8 + 50 * i,
+	                        ETO_OPAQUE, NumberRect(i), sz, lstrlen(sz), NULL);
+	    }
+	```
+
+	`ETO_OPAQUE` fills the whole field, not only the cells of the characters, so no digit of a longer old number is left over. The yellow is (255, 255, 0), one of the 20 static colours, so the background matches the bitmap exactly. A dithered colour would not work as a text background.
+
+	`DrawScore` still calls `DrawBitmap` first, and that is fine. In a full repaint, the bitmap draws the labels and the frames. When only the number fields are invalid, the DC clips the `BitBlt` to them, so GDI copies only those few pixels, and `ExtTextOut` covers them at once with the same yellow. The numbers still belong in `OnDraw`, and not straight onto the screen in `Drop`. The window must look right after every `WM_PAINT`, also after another window was on top of it.
+
+	</details>
+
 ## Report back
 
 <Win31Window title="Feedback for Lesson 8" gray buttons={false} width="min(36rem, 100%)">
