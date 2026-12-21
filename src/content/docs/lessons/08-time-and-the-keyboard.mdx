@@ -34,7 +34,7 @@ At the end of this lesson, Tetris can be played: pieces fall, the arrow keys and
 
 ## From a loop to messages
 
-The original is one big loop, which you read in Lesson 5. It asks the keyboard, waits 10 milliseconds, asks again, and after 11 ticks of the PC's clock moves the piece down. In Windows, that loop would be a disaster. While it runs, no other program gets a message, as you saw in Lesson 1 when the Clock stopped. So the port has no loop of its own. The message loop of `CWinApp::Run` is the game loop, and the game reacts to two kinds of messages:
+The original is one big loop, which you read in Lesson 5. It asks the keyboard, waits 10 milliseconds, asks again, and after 11 ticks of the PC's clock moves the piece down. In Windows, that loop would be a disaster. While it runs, no other program gets a message, as you saw in Lesson 1 when the Clock stopped. So the port has no loop of its own. The message loop of `CWinApp::Run` is the game loop. The game reacts to two messages from it: `WM_KEYDOWN` when a key is pressed, and `WM_TIMER` when it is time for the piece to fall.
 
 | The original | The port |
 | --- | --- |
@@ -61,7 +61,7 @@ A key takes the same path, with `WM_KEYDOWN` and `OnKeyDown` instead, and `Move`
 
 ### Timers
 
-`SetTimer` asks Windows to send `WM_TIMER` to a window at a fixed interval. The PC's clock ticks 18.2 times a second, so the interval is in effect a multiple of about 55 milliseconds. That is the same clock the original read at address `0040:006C`, so 11 of its ticks are 605 milliseconds in Windows too.
+`SetTimer` asks Windows to send `WM_TIMER` to a window at a fixed interval. Windows measures time with the PC's timer chip, the Intel 8253 or 8254, not with the CPU. The chip has its own crystal of 1.193182 MHz, counts down from 65536, and interrupts the CPU 18.2 times a second on every PC, however fast its CPU is. So a timer's interval is in effect a multiple of about 55 milliseconds. The BIOS counts these interrupts at address `0040:006C`, which is the counter the original reads. So 11 of its ticks are 605 milliseconds in Windows too.
 
 Like `WM_PAINT`, `WM_TIMER` is not put into the queue. Windows makes it up when the queue is empty and the timer is due, and a timer that is late sends one message, not several. If the PC is busy, the game becomes slower, but it never jumps. Timers are also scarce: Windows 3.1 has a limited number for all programs together, so `SetTimer` can fail, and a program must check.
 
