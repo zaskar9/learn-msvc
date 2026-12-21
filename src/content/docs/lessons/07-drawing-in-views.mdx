@@ -439,6 +439,11 @@ The view now repaints the piece, the board or everything, as the hint says, and 
 	// MAINFRM.CPP, in PreCreateWindow: a frame with a sizing border
 	cs.style = WS_OVERLAPPEDWINDOW;
 
+	// TETRIVW.H: repeat the default argument, because an override
+	// does not inherit it from CView
+	virtual void OnPrepareDC(CDC* pDC, CPrintInfo* pInfo = NULL);
+	void InvalidateLogical(CRect rc, BOOL bErase = TRUE);
+
 	// TETRIVW.CPP, in PreCreateWindow: repaint all after every resize
 	cs.lpszClass = AfxRegisterWndClass(CS_HREDRAW | CS_VREDRAW,
 	    AfxGetApp()->LoadStandardCursor(IDC_ARROW),
