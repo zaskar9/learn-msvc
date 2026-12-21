@@ -55,6 +55,7 @@ CTetrisView::CTetrisView()
 
     m_bmTitle.LoadBitmap(IDB_TITLE);
     m_bmScore.LoadBitmap(IDB_SCORE);
+    m_bmGameOver.LoadBitmap(IDB_GAMEOVER);
 
     m_fontScore.CreateFont(-28, 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE,
                            ANSI_CHARSET, OUT_TT_PRECIS, CLIP_DEFAULT_PRECIS,
@@ -92,6 +93,8 @@ void CTetrisView::OnUpdate(CView* pSender, LPARAM lHint, CObject* pHint)
         // A piece has landed: the board and the score have changed
         InvalidateRect(BoardRect(), FALSE);
         InvalidateRect(BitmapRect(&m_bmScore, SCORE_X, SCORE_Y), FALSE);
+        if (GetDocument()->IsGameOver())
+            InvalidateRect(BitmapRect(&m_bmGameOver, GAMEOVER_X, GAMEOVER_Y), FALSE);
         m_rcPiece = PieceRect();
     }
     else
@@ -164,6 +167,8 @@ void CTetrisView::OnDraw(CDC* pDC)
     DrawScore(pDC, pDoc->GetLines(), pDoc->GetPoints(), pDoc->GetLevel());
     DrawFrame(pDC);
     DrawBoard(pDC);
+    if (pDoc->IsGameOver())
+        DrawBitmap(pDC, &m_bmGameOver, GAMEOVER_X, GAMEOVER_Y);
 }
 
 // The board: drawn into a bitmap first, and copied to the screen in one
@@ -202,19 +207,9 @@ void CTetrisView::DrawBoard(CDC* pDC)
                 DrawCell(&dcMem, col, row, nPiece);
         }
 
-    if (pDoc->IsGameOver())
-    {
-        // Instead of the falling piece, as GAMEOVER.PRW in the original
-        CFont* pOldFont = dcMem.SelectObject(&m_fontScore);
-        dcMem.SetTextColor(RGB(255, 0, 0));
-        dcMem.SetBkMode(TRANSPARENT);
-        dcMem.SetTextAlign(TA_CENTER | TA_TOP);
-        dcMem.TextOut(rcBoard.left + rcBoard.Width() / 2,
-                      rcBoard.top + rcBoard.Height() / 2 - 14,
-                      "GAME OVER", 9);
-        dcMem.SelectObject(pOldFont);
-    }
-    else
+    // At the end of the game, the last piece is part of the board, and
+    // a new one may not fit: draw no falling piece then.
+    if (!pDoc->IsGameOver())
     {
         CPoint aCells[4];
         pDoc->GetPieceCells(aCells);

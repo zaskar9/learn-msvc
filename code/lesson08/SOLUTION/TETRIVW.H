@@ -40,6 +40,7 @@ protected:
 	CBrush  m_abrPiece[CTetrisDoc::NUM_PIECES];    // [0] for piece 1
 	CBitmap m_bmTitle;
 	CBitmap m_bmScore;
+	CBitmap m_bmGameOver;
 	CFont   m_fontScore;
 
 	// Where things are, in client coordinates

@@ -15,6 +15,8 @@
 #define BOARD_Y     80
 #define SCORE_X     (BOARD_X + 10 * CELL + 40)  // the board is 10 cells wide
 #define SCORE_Y     BOARD_Y
+#define GAMEOVER_X  SCORE_X                     // below the score, as in
+#define GAMEOVER_Y  (SCORE_Y + 175)             // the original
 #define CLIENT_CX   (SCORE_X + 200 + 40)        // size of the client area
 #define CLIENT_CY   (BOARD_Y + 15 * CELL + 40)  // the board is 15 cells high
 

@@ -143,7 +143,8 @@ void CTetrisDoc::PlacePiece()
 int CTetrisDoc::RemoveLines()
 {
 	// In Visual C++ 1.0, a variable declared in a for statement lives
-	// until the end of the enclosing block, so declare them once here.
+	// until the end of the enclosing block. Two such loops directly in
+	// one block would declare col twice, so declare them once here.
 	int row, col, r;
 	int nRemoved = 0;
 

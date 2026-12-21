@@ -326,7 +326,7 @@ What to do:
 1. Add a protected `int RemoveLines()`, as `EntferneZeilen` without the drawing. Go through the rows from top to bottom. For each full row, move every row above it down by one, empty row 0, and count it. Return the count.
 2. In `Drop`, after `PlacePiece`, call `RemoveLines`. Add the rows to `m_nLines`. Add to `m_nPoints` the points of the piece, from `anPoints` as in the original, plus 100 per row times the level.
 
-In Visual C++ 1.0, a variable declared in a `for` statement lives until the end of the enclosing block, as in the C++ of 1993. Two loops `for (int col = 0; ...)` in the same block are an error. Declare such variables once, at the top of the function.
+In Visual C++ 1.0, a variable declared in a `for` statement lives until the end of the enclosing block, as in the C++ of 1993, and is still visible after the loop. Two loops `for (int col = 0; ...)` directly in the same block are an error: `col` is declared twice. A loop inside braces `{ }` is fine, because the braces open a new block, and its `col` only hides the outer one. To be safe, either put such loops in braces, or declare the variable once, at the top of the function.
 
 **Check:** a full row disappears, and the rows above it move down. **Lines** and **Points** count. Fill two rows at once: both go.
 
@@ -370,7 +370,7 @@ Going from top to bottom is safe: after a row is removed, the rows above it are 
 
 ### Step 5: Game over
 
-The original ends when a landed piece leaves a cell in the top row. Add that, and also end the game when a new piece does not fit.
+The original ends when a landed piece leaves a cell in the top row. Then it shows `GAMEOVER.PRW` below the score panel. Add both, and also end the game when a new piece does not fit.
 
 What to do:
 
@@ -378,9 +378,12 @@ What to do:
 2. In `Drop`, after the points: if the top row is taken, the game is over. Otherwise, start the next piece. In `NewPiece`, end the game if the new piece does not fit.
 3. `Move`, `Rotate` and `Drop` do nothing while the game is over.
 4. In `CTetrisView::OnTimer`, stop the timer after `Drop` if the game is over.
-5. In `DrawBoard`, draw **GAME OVER** in red in the middle of the board, instead of the falling piece. Use the score's font, `TA_CENTER`, and a transparent background.
+5. Copy `GAMEOVER.BMP` from `SOLUTION\RES` on the disk into your project's `RES` folder. It is the original's `GAMEOVER.PRW`, 200 by 60 pixels, with the dark red of its palette. Import it in App Studio as `IDB_GAMEOVER`.
+6. In `TETRIS.H`, add its place. The original put it at (340, 300), 175 pixels below the top of the score panel at (340, 125): `#define GAMEOVER_X SCORE_X` and `#define GAMEOVER_Y (SCORE_Y + 175)`.
+7. In the view, load it into a member `m_bmGameOver`, like the other two bitmaps. `OnDraw` draws it at the end, but only while the game is over. In `OnUpdate`, `HINT_BOARD` also invalidates its rectangle once the game is over.
+8. `DrawBoard` draws no falling piece while the game is over. The last piece has become part of the board, and a new one that did not fit would cover other pieces.
 
-**Check:** pile pieces up to the top. The game stops with **GAME OVER**, and the keys do nothing. **New Game** starts again, with the timer.
+**Check:** pile pieces up to the top. The game stops, **GAME OVER** appears below the score panel, and the keys do nothing. **New Game** removes it and starts again, with the timer.
 
 <details>
 <summary>Solution</summary>
@@ -414,23 +417,32 @@ BOOL CTetrisDoc::IsTopRowTaken() const
     if (pDoc->IsGameOver())
         KillTimer(ID_TIMER_DROP);
 
-// In DrawBoard, instead of drawing the falling piece
+// TETRIS.H
+#define GAMEOVER_X  SCORE_X                     // below the score, as in
+#define GAMEOVER_Y  (SCORE_Y + 175)             // the original
+
+// TETRIVW.H
+	CBitmap m_bmGameOver;
+
+// TETRIVW.CPP, in the constructor
+    m_bmGameOver.LoadBitmap(IDB_GAMEOVER);
+
+// In OnUpdate, HINT_BOARD
+        if (GetDocument()->IsGameOver())
+            InvalidateRect(BitmapRect(&m_bmGameOver, GAMEOVER_X, GAMEOVER_Y), FALSE);
+
+// At the end of OnDraw
     if (pDoc->IsGameOver())
-    {
-        CFont* pOldFont = dcMem.SelectObject(&m_fontScore);
-        dcMem.SetTextColor(RGB(255, 0, 0));
-        dcMem.SetBkMode(TRANSPARENT);
-        dcMem.SetTextAlign(TA_CENTER | TA_TOP);
-        dcMem.TextOut(rcBoard.left + rcBoard.Width() / 2,
-                      rcBoard.top + rcBoard.Height() / 2 - 14,
-                      "GAME OVER", 9);
-        dcMem.SelectObject(pOldFont);
-    }
-    else
+        DrawBitmap(pDC, &m_bmGameOver, GAMEOVER_X, GAMEOVER_Y);
+
+// In DrawBoard: the falling piece only while the game goes on
+    if (!pDoc->IsGameOver())
     {
         // the four cells of the falling piece, as before
     }
 ```
+
+**New Game** needs nothing extra: `OnInitialUpdate` calls `OnUpdate` with hint 0, which invalidates and erases the whole view. Since the game is no longer over, `OnDraw` leaves the place of the picture black.
 
 </details>
 
