@@ -30,6 +30,7 @@ protected:
 
 	BOOL    m_bGrid;        // draw the grid, as R did in the original
 	CRect   m_rcPiece;      // where the falling piece was last drawn
+	CBitmap m_bmBoard;      // the board, off-screen
 
 	// GDI objects. Their destructors delete them.
 	CBrush  m_abrPiece[CTetrisDoc::NUM_PIECES];    // [0] for piece 1

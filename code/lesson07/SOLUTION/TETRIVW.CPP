@@ -154,12 +154,13 @@ void CTetrisView::DrawBoard(CDC* pDC)
     CTetrisDoc* pDoc = GetDocument();
 
     // The bitmap must be compatible with the screen, not with the memory
-    // DC, which starts with a bitmap of 1 by 1 monochrome pixel.
+    // DC, which starts with a bitmap of 1 by 1 monochrome pixel. It is
+    // created on the first paint and kept for all others.
     CDC dcMem;
     dcMem.CreateCompatibleDC(pDC);
-    CBitmap bm;
-    bm.CreateCompatibleBitmap(pDC, rcBoard.Width(), rcBoard.Height());
-    CBitmap* pOldBitmap = dcMem.SelectObject(&bm);
+    if (m_bmBoard.m_hObject == NULL)
+        m_bmBoard.CreateCompatibleBitmap(pDC, rcBoard.Width(), rcBoard.Height());
+    CBitmap* pOldBitmap = dcMem.SelectObject(&m_bmBoard);
 
     // Move the origin, so that the board's top left corner falls on the
     // bitmap's (0, 0). The helpers then draw at the usual coordinates.

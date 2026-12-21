@@ -10,7 +10,9 @@ import Api from '../../../components/Api.astro';
 import ApiLink from '../../../components/ApiLink.astro';
 import CallChain from '../../../components/CallChain.astro';
 import MappingFigure from '../../../components/MappingFigure.astro';
-import Win31Window from '../../../components/Win31Window.astro';
+import Zoomable from '../../../components/Zoomable.astro';
+import updateRegion from '../../../assets/lesson07/update-region.png';
+import scaled from '../../../assets/lesson07/scaled.png';
 import tetridocH from '../../../../code/lesson07/SOLUTION/TETRIDOC.H?raw';
 import tetrivwH from '../../../../code/lesson07/SOLUTION/TETRIVW.H?raw';
 import tetrivwCpp from '../../../../code/lesson07/SOLUTION/TETRIVW.CPP?raw';
@@ -139,7 +141,7 @@ What to do:
 1. In `CTetrisDoc`, add the public constants `enum { HINT_ALL = 0, HINT_PIECE = 1 };`. In `OnGameNextpiece`, pass `HINT_PIECE` to `UpdateAllViews`.
 2. In `CTetrisView`, add a member `CRect m_rcPiece`, the rectangle where the piece was last drawn. Make it empty in the constructor with `SetRectEmpty`, because a `CRect` is not initialized.
 3. Add a helper `CRect PieceRect()`: the smallest rectangle around the four cells of the falling piece. Start with an empty rectangle and join each `CellRect` to it with the operator `|=`.
-4. Override `OnUpdate`. Add its declaration by hand, next to `PreCreateWindow`. For `HINT_PIECE`, invalidate `m_rcPiece`, then set it to `PieceRect()` and invalidate that too. For any other hint, set `m_rcPiece` and invalidate everything. `OnInitialUpdate` calls `OnUpdate` with hint 0, so `m_rcPiece` is right from the start, and after every **New Game**.
+4. Override `OnUpdate`. ClassWizard lists only messages for a class, not virtual functions like this one, so add the declaration by hand, next to `PreCreateWindow`. For `HINT_PIECE`, invalidate `m_rcPiece`, then set it to `PieceRect()` and invalidate that too. For any other hint, set `m_rcPiece` and invalidate everything. `OnInitialUpdate` calls `OnUpdate` with hint 0, so `m_rcPiece` is right from the start, and after every **New Game**.
 
 **Check:** **Next Piece** changes the piece. The title, the score and the frame stay calm.
 
@@ -184,7 +186,7 @@ void CTetrisView::OnUpdate(CView* pSender, LPARAM lHint, CObject* pHint)
 
 </details>
 
-### Step 3: See the update region
+### Step 3: See the update region (temporary)
 
 You cannot see an update region. For a while, make it visible: at the start of `OnDraw`, fill it with a random colour.
 
@@ -197,6 +199,10 @@ What to do:
 3. Remove the code again when you have seen enough.
 
 **Check:** each paint shows a new colour, but only where something was invalidated. **Next Piece** colours the old and the new piece's rectangles in the same colour: two `InvalidateRect` calls, one `WM_PAINT`. The fill covers only the region, even where the clip box is bigger, because the DC clips every drawing to the region.
+
+<Zoomable src={updateRegion} alt="The Tetris window with dithered colour patches: blue around the title and the score panel, grey over the board, and dark green in the rectangles of the falling piece." caption="Three paints, three colours: the whole window, then the board after Grid, then the piece's rectangles after Next Piece." />
+
+This only works before Step 5. Afterwards, the board is copied as one opaque bitmap and covers any fill below it.
 
 <details>
 <summary>Solution</summary>
@@ -267,7 +273,7 @@ Draw the board into a bitmap, and copy it to the screen in one `BitBlt`. The dra
 What to do:
 
 1. Add a helper `DrawBoard(CDC* pDC)`, and move the grid and the cells from `OnDraw` into it. `OnDraw` calls it after `DrawFrame`. If `BoardRect()` is not visible, it returns at once.
-2. In `DrawBoard`, create a memory DC compatible with `pDC`, and a bitmap of the board's size, compatible with `pDC` too. Select the bitmap.
+2. In `DrawBoard`, create a memory DC compatible with `pDC`, and a bitmap of the board's size, compatible with `pDC` too. Not with the memory DC: a new memory DC holds a monochrome bitmap of 1 by 1 pixel, and a bitmap compatible with it would be monochrome as well. Select the bitmap.
 3. Set the memory DC's viewport origin to minus the board's top left corner. Then fill the board with `BLACKNESS`, and pass the memory DC to `DrawGrid` and `DrawCell`.
 4. Copy the board to `pDC` with `BitBlt`. The source point is the board's top left corner, in the memory DC's logical coordinates. Then select the old bitmap back.
 5. The board now covers every pixel of its rectangle. In `OnGameGrid` and in the `HINT_PIECE` branch of `OnUpdate`, pass `FALSE` as the second argument of `InvalidateRect`.
@@ -323,6 +329,34 @@ void CTetrisView::DrawBoard(CDC* pDC)
 ```
 
 `bm` is declared after `dcMem`, so it is destroyed first. That is fine here, because by then the old bitmap is selected back into `dcMem`. A GDI object must never be deleted while it is selected into a DC.
+
+</details>
+
+### Step 6: One bitmap for all paints
+
+`DrawBoard` creates and deletes a bitmap on every paint. That costs time and a handle in the GDI heap, and in Lesson 8 the board is painted several times a second. Keep the bitmap instead.
+
+What to do:
+
+1. Add a member `CBitmap m_bmBoard` to `CTetrisView`.
+2. In `DrawBoard`, create it only if it has no handle yet, and select it instead of the local bitmap.
+
+**Check:** the program looks as before. `DrawBoard` fills the whole bitmap every time, so its old contents do not matter.
+
+<details>
+<summary>Solution</summary>
+
+```cpp
+// TETRIVW.H
+	CBitmap m_bmBoard;      // the board, off-screen
+
+// In DrawBoard, instead of the local bitmap
+    if (m_bmBoard.m_hObject == NULL)
+        m_bmBoard.CreateCompatibleBitmap(pDC, rcBoard.Width(), rcBoard.Height());
+    CBitmap* pOldBitmap = dcMem.SelectObject(&m_bmBoard);
+```
+
+The destructor of `CBitmap` deletes the bitmap with the view. By then, it is no longer selected into any DC, because `DrawBoard` always selects the old bitmap back.
 
 </details>
 
@@ -388,14 +422,14 @@ The view now repaints the piece, the board or everything, as the hint says, and 
 			explain: 'A bitmap compatible with a new memory DC would be monochrome. The screen DC gives it the colour format of the display.',
 		},
 		{
-			q: 'After SetViewportOrg(-40, -80), where does the logical point (40, 80) appear?',
+			q: 'A DC in MM_ANISOTROPIC has both origins at (0, 0), the window extent (100, 100) and the viewport extent (200, 50). Where does the logical point (30, 40) appear?',
 			options: [
-				'At the device point (0, 0).',
-				'At the device point (80, 160).',
-				'At the device point (-40, -80).',
+				'At the device point (15, 80).',
+				'At the device point (60, 20).',
+				'At the device point (60, 80).',
 			],
-			answer: 0,
-			explain: 'In MM_TEXT, xDevice = xLogical - xWindowOrg + xViewportOrg = 40 - 0 - 40 = 0, and the same for y.',
+			answer: 1,
+			explain: 'xDevice = 30 * 200 / 100 = 60, and yDevice = 40 * 50 / 100 = 20. Each axis has its own scale: x doubles, y halves.',
 		},
 	]}
 />
@@ -411,26 +445,7 @@ The view now repaints the piece, the board or everything, as the hint says, and 
 
 	</details>
 
-2. **One bitmap for all paints.** `DrawBoard` creates and deletes a bitmap on every paint. Keep it in a member `CBitmap m_bmBoard` instead, and create it only the first time.
-
-	<details>
-	<summary>Solution</summary>
-
-	```cpp
-	// TETRIVW.H
-	CBitmap m_bmBoard;      // the board, off-screen
-
-	// In DrawBoard, instead of the local bitmap
-	if (m_bmBoard.m_hObject == NULL)
-	    m_bmBoard.CreateCompatibleBitmap(pDC, rcBoard.Width(), rcBoard.Height());
-	CBitmap* pOldBitmap = dcMem.SelectObject(&m_bmBoard);
-	```
-
-	The destructor of `CBitmap` deletes the bitmap with the view. Creating a bitmap costs time and a handle in the GDI heap, so a game that paints often keeps it. Since `DrawBoard` fills the whole bitmap every time, its old contents do not matter.
-
-	</details>
-
-3. **A game that scales.** Make the window resizable, and draw everything scaled to the client area with `MM_ISOTROPIC`. Set the mapping mode in an override of <ApiLink name="CView::OnPrepareDC" />. Which other parts of the program must change?
+2. **A game that scales.** Make the window resizable, and draw everything scaled to the client area with `MM_ISOTROPIC`. Set the mapping mode in an override of <ApiLink name="CView::OnPrepareDC" />. Which other parts of the program must change?
 
 	<details>
 	<summary>Solution</summary>
@@ -442,6 +457,7 @@ The view now repaints the piece, the board or everything, as the hint says, and 
 	// TETRIVW.H: repeat the default argument, because an override
 	// does not inherit it from CView
 	virtual void OnPrepareDC(CDC* pDC, CPrintInfo* pInfo = NULL);
+	// A helper of our own, not part of MFC
 	void InvalidateLogical(CRect rc, BOOL bErase = TRUE);
 
 	// TETRIVW.CPP, in PreCreateWindow: repaint all after every resize
@@ -462,7 +478,7 @@ The view now repaints the piece, the board or everything, as the hint says, and 
 	    pDC->SetViewportExt(rc.Width(), rc.Height());
 	}
 
-	// InvalidateRect takes device coordinates: convert first
+	// Our helper: InvalidateRect takes device coordinates, so convert first
 	void CTetrisView::InvalidateLogical(CRect rc, BOOL bErase)
 	{
 	    CClientDC dc(this);
@@ -495,19 +511,11 @@ The view now repaints the piece, the board or everything, as the hint says, and 
 	}
 	```
 
-	The rectangles of `BoardRect`, `CellRect` and `PieceRect` are logical coordinates now, but `InvalidateRect` takes pixels. Passed directly, they mark only part of a scaled board, and the rest is not drawn again until the next full repaint. `OnDraw` needs no change. `BitBlt` stretches the title, the score panel and the board when the two DCs map the same size to different pixels, and the TrueType font of the score scales too. Look closely at the lines of the frame and the grid: a pen's width is in logical units too, except that a width of 0 always means one pixel. With `MM_ISOTROPIC`, Windows keeps the proportions and leaves a black margin on one side. Change it to `MM_ANISOTROPIC`, and the game stretches to fill the window.
+	The rectangles of `BoardRect`, `CellRect` and `PieceRect` are logical coordinates now, but `InvalidateRect` takes pixels. Passed directly, they mark only part of a scaled board, and the rest is not drawn again until the next full repaint. `OnDraw` needs no change. `BitBlt` stretches the title, the score panel and the board when the two DCs map the same size to different pixels, and the TrueType font of the score scales too. The lines of the frame and the grid stay thin. With `MM_ISOTROPIC`, Windows keeps the proportions and leaves a black margin on one side. Change it to `MM_ANISOTROPIC`, and the game stretches to fill the window:
+
+	<Zoomable src={scaled} alt="The Tetris window, wider and less tall than designed. The title, the board and the score panel are stretched horizontally and squeezed vertically. The lines of the grid stay one pixel wide." caption="Stretched with MM_ANISOTROPIC." />
 
 	</details>
-
-## Report back
-
-<Win31Window title="Feedback for Lesson 7" gray buttons={false} width="min(36rem, 100%)">
-1. Step 2: did ClassWizard offer `OnUpdate` for `CTetrisView`, or did you have to add it by hand?
-2. Step 3: a screenshot of the coloured update region after **Next Piece** would be a nice figure for the lesson.
-3. Step 5 and Exercise 1: did you see flicker before double buffering, and the black flash with `TRUE`? How noticeable was it in the VM?
-4. Exercise 3, if you did it: a screenshot of the scaled window.
-5. Anything that was wrong, unclear, too slow or too fast.
-</Win31Window>
 
 ## Next
 
