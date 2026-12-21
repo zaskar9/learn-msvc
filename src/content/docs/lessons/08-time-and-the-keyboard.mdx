@@ -1,0 +1,640 @@
+---
+title: '8. Time and the keyboard'
+description: Make the game play. A timer moves the piece down, the keys move and rotate it, and the rules of the original move into the document.
+---
+
+import { Code } from '@astrojs/starlight/components';
+import ModernCpp from '../../../components/ModernCpp.astro';
+import Quiz from '../../../components/Quiz.astro';
+import Api from '../../../components/Api.astro';
+import ApiLink from '../../../components/ApiLink.astro';
+import CallChain from '../../../components/CallChain.astro';
+import Win31Window from '../../../components/Win31Window.astro';
+import tetridocH from '../../../../code/lesson08/SOLUTION/TETRIDOC.H?raw';
+import tetridocCpp from '../../../../code/lesson08/SOLUTION/TETRIDOC.CPP?raw';
+import tetrivwH from '../../../../code/lesson08/SOLUTION/TETRIVW.H?raw';
+import tetrivwCpp from '../../../../code/lesson08/SOLUTION/TETRIVW.CPP?raw';
+
+<div class="lesson-meta">
+	<span><strong>Part II</strong> MFC 2.0</span>
+	<span><strong>Time</strong> about 3 hours</span>
+	<span><strong>Disk</strong> <a href="/learn-msvc/disks/lesson08.img" download>lesson08.img</a></span>
+</div>
+
+## Goals
+
+After this lesson you will be able to:
+
+- explain why a Windows program has no loop of its own,
+- let a timer drive a program, and change its speed,
+- handle keys with `WM_KEYDOWN`, and know where they go,
+- keep the rules in the document, and let the view only translate and draw.
+
+At the end of this lesson, Tetris can be played: pieces fall, the arrow keys and the space bar steer them, full rows disappear, and the game ends when the board is full. It also gets what the original never had: points for lines, levels, and pieces that fall faster on every level.
+
+## From a loop to messages
+
+The original is one big loop, which you read in Lesson 5. It asks the keyboard, waits 10 milliseconds, asks again, and after 11 ticks of the PC's clock moves the piece down. In Windows, that loop would be a disaster. While it runs, no other program gets a message, as you saw in Lesson 1 when the Clock stopped. So the port has no loop of its own. The message loop of `CWinApp::Run` is the game loop, and the game reacts to two kinds of messages:
+
+| The original | The port |
+| --- | --- |
+| `Repeat ... Until GameOver` around everything | the message loop in `CWinApp::Run` |
+| `TastenAbfrage` with `KeyPressed` and `ReadKey` | `WM_KEYDOWN`, in `CTetrisView::OnKeyDown` |
+| counting 11 clock ticks with `Delay(10)` | `SetTimer`, and `WM_TIMER` in `CTetrisView::OnTimer` |
+| `Passt`, `Platziere`, `EntferneZeilen`, `IstGameOver` | members of `CTetrisDoc` |
+| `ZeichneElement` in black, then in colour | `UpdateAllViews` with a hint, then `OnDraw` |
+
+One tick of the game travels like this:
+
+<CallChain
+	steps={[
+		{ label: 'GetMessage', who: 'windows', note: 'The queue is empty and the timer is due, so Windows makes a <code>WM_TIMER</code>.' },
+		{ label: 'CTetrisView::OnTimer', who: 'yours', via: 'WM_TIMER', note: 'The view owns the timer, because a timer belongs to a window. It calls the document.' },
+		{ label: 'CTetrisDoc::Drop', who: 'yours', note: 'Applies the rules: the piece falls one row, or it lands. Then it calls <code>UpdateAllViews</code> with a hint.' },
+		{ label: 'CTetrisView::OnUpdate', who: 'yours', note: 'Invalidates what the hint says has changed, and returns. All calls return, back to the message loop.' },
+		{ label: 'GetMessage', who: 'windows', note: 'Later, when the queue is empty again: one <code>WM_PAINT</code> for the update region.' },
+		{ label: 'CTetrisView::OnDraw', who: 'yours', via: 'WM_PAINT', note: 'Draws the board, off-screen and in one <code>BitBlt</code>, as in Lesson 7.' },
+	]}
+/>
+
+A key takes the same path, with `WM_KEYDOWN` and `OnKeyDown` instead, and `Move` or `Rotate` instead of `Drop`. No function waits for anything. Each does its part in a few milliseconds and returns.
+
+### Timers
+
+`SetTimer` asks Windows to send `WM_TIMER` to a window at a fixed interval. The PC's clock ticks 18.2 times a second, so the interval is in effect a multiple of about 55 milliseconds. That is the same clock the original read at address `0040:006C`, so 11 of its ticks are 605 milliseconds in Windows too.
+
+Like `WM_PAINT`, `WM_TIMER` is not put into the queue. Windows makes it up when the queue is empty and the timer is due, and a timer that is late sends one message, not several. If the PC is busy, the game becomes slower, but it never jumps. Timers are also scarce: Windows 3.1 has a limited number for all programs together, so `SetTimer` can fail, and a program must check.
+
+A timer belongs to a window, and the document has none. So the view owns the timer, and starts it in `OnInitialUpdate`, which MFC calls at the start of every game.
+
+### Keys
+
+Windows sends key messages to the one window with the **keyboard focus**. In an SDI program, the frame gets the focus when it is activated, and passes it on to its active view in `CFrameWnd::OnSetFocus`. So the view gets the keys.
+
+A pressed key sends `WM_KEYDOWN` with a **virtual-key code**, such as `VK_LEFT` or `VK_SPACE`, the same on every keyboard layout. While the key is held down, Windows repeats the message. `WM_CHAR` comes in addition for keys that type a character, and is the right message for text, but not for a game. Accelerators come first: `TranslateAccelerator` turns <kbd>R</kbd> into the command **Grid**, so `OnKeyDown` never sees it.
+
+### The rules belong to the document
+
+The document gets one operation for each thing that can happen in the game: `Move`, `Rotate` and `Drop`. Each checks the rules, changes the state only if they allow it, and then tells the views with a hint. The view only translates: a key or a tick into an operation, and the state into pixels. A new hint `HINT_BOARD` tells the views that a piece has landed, so the board and the score need to be drawn again.
+
+`EntferneZeilen` in the original moved rows of pixels on the screen with `GetImage` and `PutImage`, and moved the same rows in `Spielfeld`. In Lesson 5, it was the one place where rules and drawing met. In the port, `RemoveLines` changes only the board. The view draws the result like any other change.
+
+### Points, lines and levels
+
+The original counts lines, but gives points only for the pieces, and stays on level 1. The port adds the rest. These rules are our choice, and you may change them:
+
+| | The original | The port |
+| --- | --- | --- |
+| A piece lands | 10 to 17 points, by piece | the same |
+| Rows are removed | counted, no points | 100 points per row, times the level |
+| Level | always 1 | 1 more every 10 rows, up to 10 |
+| Speed | 11 ticks per row | 11 ticks on level 1, one tick less per level |
+
+<ModernCpp title="Game loops today">
+Games today run a loop again: on every frame they read the input, update the world by the time that has passed, and draw. That works because modern systems have preemptive multitasking, and the loop gives the CPU back while it waits for the next frame. Event-driven code is still the rule for everything else, from GUIs to servers: an event loop calls you, and you return quickly.
+</ModernCpp>
+
+## Build it step by step
+
+Copy `C:\LEARN\TETRIS7` to `C:\LEARN\TETRIS8` in File Manager, and open `TETRIS8\TETRIS.MAK`.
+
+### Step 1: An empty board
+
+Remove the test position and the test command **Next Piece**, and start each game with an empty board and one piece at the top.
+
+What to do:
+
+1. In App Studio, delete **Next Piece** from the menu **Game**. With ClassWizard, delete the handler `OnGameNextpiece` of `CTetrisDoc`, and then the function itself in `TETRIDOC.CPP`.
+2. Delete the test position `aszTestBoard`.
+3. Add a protected member `NewPiece` to `CTetrisDoc`. Like `ElementWaehlen` and the start of the original's main loop, it chooses a random piece in its first rotation, with its top left corner in column 4 and row 0.
+4. In `OnNewDocument`, empty the board, and call `NewPiece`.
+
+**Check:** the board is empty, with a piece at the top, a little left of the middle. **New Game** chooses a new piece.
+
+<details>
+<summary>Solution</summary>
+
+```cpp
+void CTetrisDoc::NewPiece()
+{
+	m_nPiece = rand() % NUM_PIECES + 1;
+	m_nRot   = 0;
+	m_xPiece = 4;
+	m_yPiece = 0;
+}
+
+// In OnNewDocument, instead of the test position
+	for (int row = 0; row < ROWS; row++)
+		for (int col = 0; col < COLS; col++)
+			m_aBoard[row][col] = 0;
+	NewPiece();
+```
+
+</details>
+
+### Step 2: Moving and rotating
+
+Give the document the rule of `Passt`, and the first two operations. Then let the view turn keys into them.
+
+<Api name="CWnd::OnKeyDown" />
+
+What to do:
+
+1. `GetPieceCells` computes the cells of the falling piece where it is. Generalize it into a protected `GetCells(int nRot, int x, int y, CPoint aCells[4])`, which computes them for any rotation and position, and let `GetPieceCells` call it.
+2. Add a protected `BOOL Fits(int nRot, int x, int y)`, as `Passt` and `TestePos` in the original: the piece fits if all four cells are on the board and empty. The top needs no check, because pieces never move up.
+3. Add the public operations `Move(int dx)` and `Rotate()`. Each computes the new position or rotation, and returns if it does not fit. Otherwise it takes it and calls `UpdateAllViews(NULL, HINT_PIECE)`.
+4. With ClassWizard, add a handler for `WM_KEYDOWN` to `CTetrisView`. Choose `CTetrisView` both as the class and as the object. For `VK_LEFT` and `VK_RIGHT`, it calls `Move`, and for `VK_SPACE` `Rotate`. Pass all other keys to `CView::OnKeyDown`.
+5. In **How to Play**, change the first line: only the left and right arrow keys move the piece.
+
+**Check:** the arrow keys move the piece, and the space bar rotates it. At the walls, the piece stops, and a rotation that would cross a wall does not happen.
+
+<details>
+<summary>Solution</summary>
+
+```cpp
+// TETRIDOC.H
+public:
+	void Move(int dx);                  // left (-1) or right (+1)
+	void Rotate();
+protected:
+	void GetCells(int nRot, int x, int y, CPoint aCells[4]) const;
+	BOOL Fits(int nRot, int x, int y) const;    // Passt
+
+// TETRIDOC.CPP
+void CTetrisDoc::GetCells(int nRot, int x, int y, CPoint aCells[4]) const
+{
+	const char* psz = aszShapes[m_nPiece - 1][nRot];
+	for (int i = 0; i < 4; i++)
+	{
+		aCells[i].x = x + psz[2 * i]     - '1';
+		aCells[i].y = y + psz[2 * i + 1] - '1';
+	}
+}
+
+void CTetrisDoc::GetPieceCells(CPoint aCells[4]) const
+{
+	GetCells(m_nRot, m_xPiece, m_yPiece, aCells);
+}
+
+BOOL CTetrisDoc::Fits(int nRot, int x, int y) const
+{
+	CPoint aCells[4];
+	GetCells(nRot, x, y, aCells);
+	for (int i = 0; i < 4; i++)
+	{
+		int col = aCells[i].x;
+		int row = aCells[i].y;
+		if (col < 0 || col >= COLS || row >= ROWS || m_aBoard[row][col] != 0)
+			return FALSE;
+	}
+	return TRUE;
+}
+
+void CTetrisDoc::Move(int dx)
+{
+	if (!Fits(m_nRot, m_xPiece + dx, m_yPiece))
+		return;
+	m_xPiece += dx;
+	UpdateAllViews(NULL, HINT_PIECE);
+}
+
+void CTetrisDoc::Rotate()
+{
+	int nRot = (m_nRot + 1) % 4;
+	if (!Fits(nRot, m_xPiece, m_yPiece))
+		return;
+	m_nRot = nRot;
+	UpdateAllViews(NULL, HINT_PIECE);
+}
+
+// TETRIVW.CPP
+void CTetrisView::OnKeyDown(UINT nChar, UINT nRepCnt, UINT nFlags)
+{
+    CTetrisDoc* pDoc = GetDocument();
+    switch (nChar)
+    {
+    case VK_LEFT:
+        pDoc->Move(-1);
+        break;
+    case VK_RIGHT:
+        pDoc->Move(+1);
+        break;
+    case VK_SPACE:
+        pDoc->Rotate();
+        break;
+    default:
+        CView::OnKeyDown(nChar, nRepCnt, nFlags);
+    }
+}
+```
+
+</details>
+
+### Step 3: Falling
+
+Now let the clock move the piece down. If it cannot fall, it lands and becomes part of the board, and the next piece starts at the top.
+
+<Api name="CWnd::SetTimer" />
+<Api name="CView::OnInitialUpdate" />
+
+What to do:
+
+1. In `CTetrisDoc`, add the hint `HINT_BOARD = 2`, and a protected `PlacePiece`, as `Platziere`: it writes the piece's number into its four cells of the board.
+2. Add a public `UINT GetDropInterval()`, which returns the time per row in milliseconds. For now, return `(12 - m_nLevel) * 55`, which is 605 on level 1, as in the original.
+3. Add the public operation `Drop()`. If the piece fits one row lower, it moves there, with `HINT_PIECE`. Otherwise, it calls `PlacePiece` and `NewPiece`, and then `UpdateAllViews` with `HINT_BOARD`.
+4. In `CTetrisView::OnUpdate`, handle `HINT_BOARD`: invalidate the board and the score panel without erasing, and set `m_rcPiece` to the new piece.
+5. Add to the view a constant `ID_TIMER_DROP = 1` for the timer, and a member `UINT m_nInterval` for its interval.
+6. Override `OnInitialUpdate` by hand. Call the base class first, then start the timer with the document's interval. If `SetTimer` fails, say so with `AfxMessageBox`.
+7. With ClassWizard, add a handler for `WM_TIMER` to `CTetrisView`. For `ID_TIMER_DROP`, it calls `Drop`. Pass other timers to `CView::OnTimer`.
+
+**Check:** pieces fall row by row, land on the floor or on other pieces, and pile up. While a piece falls, you can still steer it.
+
+<details>
+<summary>Solution</summary>
+
+```cpp
+// TETRIDOC.CPP
+void CTetrisDoc::PlacePiece()
+{
+	CPoint aCells[4];
+	GetPieceCells(aCells);
+	for (int i = 0; i < 4; i++)
+		m_aBoard[aCells[i].y][aCells[i].x] = (BYTE)m_nPiece;
+}
+
+void CTetrisDoc::Drop()
+{
+	if (Fits(m_nRot, m_xPiece, m_yPiece + 1))
+	{
+		m_yPiece++;
+		UpdateAllViews(NULL, HINT_PIECE);
+		return;
+	}
+
+	PlacePiece();
+	NewPiece();
+	UpdateAllViews(NULL, HINT_BOARD);
+}
+
+// TETRIVW.H
+	virtual void OnInitialUpdate();
+
+	enum { ID_TIMER_DROP = 1 };         // the view's only timer
+	UINT    m_nInterval;    // its interval in milliseconds
+
+// TETRIVW.CPP, in OnUpdate
+    else if (lHint == CTetrisDoc::HINT_BOARD)
+    {
+        // A piece has landed: the board and the score have changed
+        InvalidateRect(BoardRect(), FALSE);
+        InvalidateRect(BitmapRect(&m_bmScore, SCORE_X, SCORE_Y), FALSE);
+        m_rcPiece = PieceRect();
+    }
+
+void CTetrisView::OnInitialUpdate()
+{
+    CView::OnInitialUpdate();           // calls OnUpdate with hint 0
+
+    m_nInterval = GetDocument()->GetDropInterval();
+    if (!SetTimer(ID_TIMER_DROP, m_nInterval, NULL))
+        AfxMessageBox("Windows has no timer left for Tetris. "
+                      "Close another program, and choose New Game.",
+                      MB_OK | MB_ICONSTOP);
+}
+
+void CTetrisView::OnTimer(UINT nIDEvent)
+{
+    if (nIDEvent != ID_TIMER_DROP)
+    {
+        CView::OnTimer(nIDEvent);
+        return;
+    }
+    GetDocument()->Drop();
+}
+```
+
+**New Game** calls `OnInitialUpdate` again, and `SetTimer` with the same identifier replaces the running timer. When the view is destroyed, Windows removes its timer.
+
+</details>
+
+### Step 4: Full rows
+
+When a piece lands, remove the rows it has filled, and count lines and points.
+
+What to do:
+
+1. Add a protected `int RemoveLines()`, as `EntferneZeilen` without the drawing. Go through the rows from top to bottom. For each full row, move every row above it down by one, empty row 0, and count it. Return the count.
+2. In `Drop`, after `PlacePiece`, call `RemoveLines`. Add the rows to `m_nLines`. Add to `m_nPoints` the points of the piece, from `anPoints` as in the original, plus 100 per row times the level.
+
+In Visual C++ 1.0, a variable declared in a `for` statement lives until the end of the enclosing block, as in the C++ of 1993. Two loops `for (int col = 0; ...)` in the same block are an error. Declare such variables once, at the top of the function.
+
+**Check:** a full row disappears, and the rows above it move down. **Lines** and **Points** count. Fill two rows at once: both go.
+
+<details>
+<summary>Solution</summary>
+
+```cpp
+int CTetrisDoc::RemoveLines()
+{
+	int row, col, r;
+	int nRemoved = 0;
+
+	for (row = 0; row < ROWS; row++)
+	{
+		BOOL bFull = TRUE;
+		for (col = 0; col < COLS; col++)
+			if (m_aBoard[row][col] == 0)
+				bFull = FALSE;
+		if (!bFull)
+			continue;
+
+		for (r = row; r > 0; r--)
+			for (col = 0; col < COLS; col++)
+				m_aBoard[r][col] = m_aBoard[r - 1][col];
+		for (col = 0; col < COLS; col++)
+			m_aBoard[0][col] = 0;
+		nRemoved++;
+	}
+	return nRemoved;
+}
+
+// In Drop, after PlacePiece
+	int nLines = RemoveLines();
+	m_nPoints += anPoints[m_nPiece - 1] + 100 * nLines * m_nLevel;
+	m_nLines  += nLines;
+```
+
+Going from top to bottom is safe: after a row is removed, the rows above it are rows that were already checked. The original moved the rows down but never emptied the top row. That did no harm there, because the top row was always empty, but emptying it costs one loop.
+
+</details>
+
+### Step 5: Game over
+
+The original ends when a landed piece leaves a cell in the top row. Add that, and also end the game when a new piece does not fit.
+
+What to do:
+
+1. Add a member `BOOL m_bGameOver`, a public `IsGameOver()`, and a protected `IsTopRowTaken()`, as `IstGameOver`. Set `m_bGameOver` to `FALSE` in `OnNewDocument`, before `NewPiece`.
+2. In `Drop`, after the points: if the top row is taken, the game is over. Otherwise, start the next piece. In `NewPiece`, end the game if the new piece does not fit.
+3. `Move`, `Rotate` and `Drop` do nothing while the game is over.
+4. In `CTetrisView::OnTimer`, stop the timer after `Drop` if the game is over.
+5. In `DrawBoard`, draw **GAME OVER** in red in the middle of the board, instead of the falling piece. Use the score's font, `TA_CENTER`, and a transparent background.
+
+**Check:** pile pieces up to the top. The game stops with **GAME OVER**, and the keys do nothing. **New Game** starts again, with the timer.
+
+<details>
+<summary>Solution</summary>
+
+```cpp
+// TETRIDOC.CPP
+BOOL CTetrisDoc::IsTopRowTaken() const
+{
+	for (int col = 0; col < COLS; col++)
+		if (m_aBoard[0][col] != 0)
+			return TRUE;
+	return FALSE;
+}
+
+// At the end of NewPiece
+	if (!Fits(m_nRot, m_xPiece, m_yPiece))
+		m_bGameOver = TRUE;
+
+// At the end of Drop, instead of NewPiece
+	if (IsTopRowTaken())
+		m_bGameOver = TRUE;
+	else
+		NewPiece();
+	UpdateAllViews(NULL, HINT_BOARD);
+
+// At the start of Move, Rotate and Drop
+	if (m_bGameOver)
+		return;
+
+// TETRIVW.CPP, in OnTimer after Drop
+    if (pDoc->IsGameOver())
+        KillTimer(ID_TIMER_DROP);
+
+// In DrawBoard, instead of drawing the falling piece
+    if (pDoc->IsGameOver())
+    {
+        CFont* pOldFont = dcMem.SelectObject(&m_fontScore);
+        dcMem.SetTextColor(RGB(255, 0, 0));
+        dcMem.SetBkMode(TRANSPARENT);
+        dcMem.SetTextAlign(TA_CENTER | TA_TOP);
+        dcMem.TextOut(rcBoard.left + rcBoard.Width() / 2,
+                      rcBoard.top + rcBoard.Height() / 2 - 14,
+                      "GAME OVER", 9);
+        dcMem.SelectObject(pOldFont);
+    }
+    else
+    {
+        // the four cells of the falling piece, as before
+    }
+```
+
+</details>
+
+### Step 6: Levels and speed
+
+Every 10 rows, the level rises by one, up to 10, and the pieces fall one clock tick faster.
+
+What to do:
+
+1. Add `MAX_LEVEL = 10` to the document's constants. In `Drop`, after the lines are counted, set `m_nLevel` to 1 plus a tenth of `m_nLines`, but not above `MAX_LEVEL`. `GetDropInterval` already depends on the level: 605 milliseconds on level 1, 110 on level 10.
+2. In `CTetrisView::OnTimer`, if the game goes on but `GetDropInterval` differs from `m_nInterval`, store the new interval and call `SetTimer` again with the same identifier.
+
+**Check:** after 10 rows, **Level** shows 2, and the pieces fall faster. To test it quickly, rise a level every 2 rows for a while.
+
+<details>
+<summary>Solution</summary>
+
+```cpp
+// TETRIDOC.CPP, in Drop after the lines
+	m_nLevel = 1 + m_nLines / 10;
+	if (m_nLevel > MAX_LEVEL)
+		m_nLevel = MAX_LEVEL;
+
+// TETRIVW.CPP, at the end of OnTimer
+    if (pDoc->IsGameOver())
+        KillTimer(ID_TIMER_DROP);
+    else if (pDoc->GetDropInterval() != m_nInterval)
+    {
+        m_nInterval = pDoc->GetDropInterval();
+        SetTimer(ID_TIMER_DROP, m_nInterval, NULL);     // replaces the old one
+    }
+```
+
+The points of a row use the level before it rises, so the tenth row still counts on the old level.
+
+</details>
+
+### The result
+
+Tetris plays. The changed files of the solution:
+
+<details>
+<summary>The complete solution</summary>
+
+<Code code={tetridocH} lang="cpp" title="SOLUTION\TETRIDOC.H" />
+
+<Code code={tetridocCpp} lang="cpp" title="SOLUTION\TETRIDOC.CPP" />
+
+<Code code={tetrivwH} lang="cpp" title="SOLUTION\TETRIVW.H" />
+
+<Code code={tetrivwCpp} lang="cpp" title="SOLUTION\TETRIVW.CPP" />
+
+`TETRIS.CPP` changes in the text of **How to Play**, and `TETRIS.RC` loses **Next Piece**.
+
+</details>
+
+## Check your understanding
+
+<Quiz
+	questions={[
+		{
+			q: 'Why does the port have no loop like the original\'s Repeat ... Until GameOver?',
+			options: [
+				'Because MFC 2.0 does not allow loops in message handlers.',
+				'Because while it ran, no other program would get a message.',
+				'Because the timer would send its messages to the loop twice.',
+			],
+			answer: 1,
+			explain: 'Windows 3.1 multitasks cooperatively: a program that does not return to its message loop holds up all others. The message loop of CWinApp::Run is the game loop.',
+		},
+		{
+			q: 'The game is set to 110 ms per row, and another program keeps the PC busy for two seconds. What happens next?',
+			options: [
+				'The view gets one WM_TIMER, and the piece falls one row.',
+				'The view gets about 18 WM_TIMER at once, and the piece falls 18 rows.',
+				'The timer is cancelled, and SetTimer must be called again.',
+			],
+			answer: 0,
+			explain: 'WM_TIMER is not put into the queue. Windows makes one when the queue is empty and the timer is due, however late it is. The game becomes slower, but never jumps.',
+		},
+		{
+			q: 'Why does CTetrisView::OnKeyDown never see the R key?',
+			options: [
+				'Because the frame window has the keyboard focus, not the view.',
+				'Because R is a letter, and letters only arrive as WM_CHAR.',
+				'Because TranslateAccelerator turns it into the command Grid first.',
+			],
+			answer: 2,
+			explain: 'R is in the accelerator table. The frame translates it in PreTranslateMessage, before the message is dispatched.',
+		},
+		{
+			q: 'Why does the view own the timer, and not the document?',
+			options: [
+				'Because a timer belongs to a window, and the document has none.',
+				'Because only the view knows how fast the pieces should fall.',
+				'Because SetTimer can only be called from OnInitialUpdate.',
+			],
+			answer: 0,
+			explain: 'SetTimer is a member of CWnd, and WM_TIMER goes to a window. The document decides the speed, with GetDropInterval, and the view runs the clock.',
+		},
+		{
+			q: 'Why does HINT_BOARD also invalidate the score panel?',
+			options: [
+				'Because the board and the score panel share one bitmap.',
+				'Because RemoveLines draws the removed rows into the panel.',
+				'Because a landing piece changes the points, and maybe lines and level.',
+			],
+			answer: 2,
+			explain: 'Only Drop changes the score, and only when a piece lands. HINT_PIECE never needs to touch the panel.',
+		},
+	]}
+/>
+
+## Exercises
+
+1. **Faster down.** In the original, a piece falls at its own speed. Let the down arrow drop it one row, as many games do.
+
+	<details>
+	<summary>Solution</summary>
+
+	```cpp
+	    case VK_DOWN:
+	        pDoc->Drop();
+	        break;
+	```
+
+	`Drop` already does everything else, including the landing. If the down arrow ends the game, the timer still runs until its next tick, but `Drop` does nothing then, and `OnTimer` stops the timer.
+
+	</details>
+
+2. **Pause.** Add **Game > Pause** with the key <kbd>P</kbd>. While paused, the timer stops, the keys do nothing, and the menu item has a check mark. It is gray when the game is over. **New Game** ends a pause.
+
+	<details>
+	<summary>Solution</summary>
+
+	In App Studio, add **&Pause\tP** to **Game**, and the accelerator `P` for `ID_GAME_PAUSE`. With ClassWizard, add a **COMMAND** and an **UPDATE_COMMAND_UI** handler to `CTetrisView`.
+
+	```cpp
+	// TETRIVW.H
+	BOOL m_bPaused;
+
+	// In the constructor, and in OnInitialUpdate before SetTimer
+	m_bPaused = FALSE;
+
+	void CTetrisView::OnGamePause()
+	{
+	    if (GetDocument()->IsGameOver())
+	        return;
+	    m_bPaused = !m_bPaused;
+	    if (m_bPaused)
+	        KillTimer(ID_TIMER_DROP);
+	    else
+	        SetTimer(ID_TIMER_DROP, m_nInterval, NULL);
+	}
+
+	void CTetrisView::OnUpdateGamePause(CCmdUI* pCmdUI)
+	{
+	    pCmdUI->Enable(!GetDocument()->IsGameOver());
+	    pCmdUI->SetCheck(m_bPaused);
+	}
+
+	// At the start of OnKeyDown
+	    if (m_bPaused)
+	        return;
+	```
+
+	The update handler calls `Enable` itself, so the item is gray exactly when the game is over. The check in `OnGamePause` is still needed, because the accelerator could arrive between two menu updates.
+
+	</details>
+
+3. **Pause in the background.** When the player switches to another program, the game goes on without them. Pause it when the application is deactivated. Which window gets the message, and how does it reach the view?
+
+	<details>
+	<summary>Solution</summary>
+
+	<ApiLink name="CWnd::OnActivateApp" /> goes to top-level windows, so the frame gets it. With ClassWizard, add a handler for `WM_ACTIVATEAPP` to `CMainFrame`. It finds the view with `GetActiveView`, and calls a public member of it. Make `OnGamePause`'s work available as `void Pause(BOOL bPause)`.
+
+	```cpp
+	// MAINFRM.CPP, which now includes tetridoc.h and tetrivw.h
+	void CMainFrame::OnActivateApp(BOOL bActive, HTASK hTask)
+	{
+	    CFrameWnd::OnActivateApp(bActive, hTask);
+
+	    CTetrisView* pView = (CTetrisView*)GetActiveView();
+	    if (!bActive && pView != NULL)
+	        pView->Pause(TRUE);
+	}
+	```
+
+	The game stays paused when the player comes back, until they press <kbd>P</kbd>. That is kinder than starting again at once.
+
+	</details>
+
+## Report back
+
+<Win31Window title="Feedback for Lesson 8" gray buttons={false} width="min(36rem, 100%)">
+1. Step 1: how did you delete the menu item in App Studio? Did App Studio also remove `ID_GAME_NEXTPIECE` from `RESOURCE.H`? Please send `TETRIS.RC` and `RESOURCE.H` at the end.
+2. Step 2: how does ClassWizard show `WM_KEYDOWN` for `CTetrisView`? A screenshot would help.
+3. Steps 3 and 6: does the speed on level 1 feel like the original? Do the levels feel right?
+4. The new rules for points and levels: do you want them like this, or closer to the original?
+5. A screenshot of a game in progress, and one of **GAME OVER**.
+6. Anything that was wrong, unclear, too slow or too fast.
+</Win31Window>
+
+## Next
+
+In **Lesson 9**, the game gets dialogs: options, a high score entry, and an About box modelled on the splash screen of the original.

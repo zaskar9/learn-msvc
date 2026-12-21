@@ -1,0 +1,411 @@
+// tetrivw.cpp : implementation of the CTetrisView class
+//
+
+#include "stdafx.h"
+#include "tetris.h"
+
+#include "tetridoc.h"
+#include "tetrivw.h"
+
+#ifdef _DEBUG
+#undef THIS_FILE
+static char BASED_CODE THIS_FILE[] = __FILE__;
+#endif
+
+/////////////////////////////////////////////////////////////////////////////
+// The colour of each piece, 1 to 7. Which piece is where is the
+// document's business; how it looks is the view's.
+
+static COLORREF argbPiece[CTetrisDoc::NUM_PIECES] =
+{
+    RGB(192, 192, 192),     // 1: O, light grey
+    RGB(  0, 128, 128),     // 2: S, cyan
+    RGB(  0,   0, 128),     // 3: Z, blue
+    RGB(128,   0,   0),     // 4: I, red
+    RGB(128, 128, 128),     // 5: T, dark grey
+    RGB(  0, 255,   0),     // 6: L, light green
+    RGB(  0, 128,   0)      // 7: J, green
+};
+
+/////////////////////////////////////////////////////////////////////////////
+// CTetrisView
+
+IMPLEMENT_DYNCREATE(CTetrisView, CView)
+
+BEGIN_MESSAGE_MAP(CTetrisView, CView)
+    //{{AFX_MSG_MAP(CTetrisView)
+    ON_COMMAND(ID_GAME_GRID, OnGameGrid)
+    ON_UPDATE_COMMAND_UI(ID_GAME_GRID, OnUpdateGameGrid)
+    ON_WM_KEYDOWN()
+    ON_WM_TIMER()
+    //}}AFX_MSG_MAP
+END_MESSAGE_MAP()
+
+/////////////////////////////////////////////////////////////////////////////
+// CTetrisView construction/destruction
+
+CTetrisView::CTetrisView()
+{
+    m_bGrid = FALSE;
+    m_nInterval = 0;
+    m_rcPiece.SetRectEmpty();
+
+    for (int i = 0; i < CTetrisDoc::NUM_PIECES; i++)
+        m_abrPiece[i].CreateSolidBrush(argbPiece[i]);
+
+    m_bmTitle.LoadBitmap(IDB_TITLE);
+    m_bmScore.LoadBitmap(IDB_SCORE);
+
+    m_fontScore.CreateFont(-28, 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE,
+                           ANSI_CHARSET, OUT_TT_PRECIS, CLIP_DEFAULT_PRECIS,
+                           PROOF_QUALITY, VARIABLE_PITCH | FF_SWISS, "Arial");
+}
+
+CTetrisView::~CTetrisView()
+{
+}
+
+BOOL CTetrisView::PreCreateWindow(CREATESTRUCT& cs)
+{
+    // No border, so that the client area is exactly CLIENT_CX by CLIENT_CY,
+    // and a window class with a black background.
+    cs.style &= ~WS_BORDER;
+    cs.lpszClass = AfxRegisterWndClass(0,
+        AfxGetApp()->LoadStandardCursor(IDC_ARROW),
+        (HBRUSH)::GetStockObject(BLACK_BRUSH));
+
+    return CView::PreCreateWindow(cs);
+}
+
+// The document has changed. The hint says what: only the falling piece,
+// or anything. Invalidate only what has to be drawn again.
+void CTetrisView::OnUpdate(CView* pSender, LPARAM lHint, CObject* pHint)
+{
+    if (lHint == CTetrisDoc::HINT_PIECE)
+    {
+        InvalidateRect(m_rcPiece, FALSE);   // where the piece was
+        m_rcPiece = PieceRect();
+        InvalidateRect(m_rcPiece, FALSE);   // where it is now
+    }
+    else if (lHint == CTetrisDoc::HINT_BOARD)
+    {
+        // A piece has landed: the board and the score have changed
+        InvalidateRect(BoardRect(), FALSE);
+        InvalidateRect(BitmapRect(&m_bmScore, SCORE_X, SCORE_Y), FALSE);
+        m_rcPiece = PieceRect();
+    }
+    else
+    {
+        m_rcPiece = PieceRect();
+        Invalidate();
+    }
+}
+
+// A new game: called after OnNewDocument, the first time and after
+// every New Game. Start the clock that makes the pieces fall.
+void CTetrisView::OnInitialUpdate()
+{
+    CView::OnInitialUpdate();           // calls OnUpdate with hint 0
+
+    m_nInterval = GetDocument()->GetDropInterval();
+    if (!SetTimer(ID_TIMER_DROP, m_nInterval, NULL))
+        AfxMessageBox("Windows has no timer left for Tetris. "
+                      "Close another program, and choose New Game.",
+                      MB_OK | MB_ICONSTOP);
+}
+
+/////////////////////////////////////////////////////////////////////////////
+// Where things are
+
+// The inside of the frame: the cells, the column right of them, and
+// the grid. The frame's lines are outside.
+CRect CTetrisView::BoardRect()
+{
+    return CRect(BOARD_X, BOARD_Y,
+                 BOARD_X + CTetrisDoc::COLS * CELL + 1,
+                 BOARD_Y + CTetrisDoc::ROWS * CELL);
+}
+
+CRect CTetrisView::CellRect(int col, int row)
+{
+    return CRect(BOARD_X + col * CELL, BOARD_Y + row * CELL,
+                 BOARD_X + (col + 1) * CELL, BOARD_Y + (row + 1) * CELL);
+}
+
+// The smallest rectangle around the four cells of the falling piece.
+CRect CTetrisView::PieceRect()
+{
+    CPoint aCells[4];
+    GetDocument()->GetPieceCells(aCells);
+
+    CRect rc;
+    rc.SetRectEmpty();
+    for (int i = 0; i < 4; i++)
+        rc |= CellRect(aCells[i].x, aCells[i].y);
+    return rc;
+}
+
+CRect CTetrisView::BitmapRect(CBitmap* pBitmap, int x, int y)
+{
+    BITMAP bm;
+    if (!pBitmap->GetObject(sizeof(bm), &bm))
+        return CRect(0, 0, 0, 0);
+    return CRect(x, y, x + bm.bmWidth, y + bm.bmHeight);
+}
+
+/////////////////////////////////////////////////////////////////////////////
+// CTetrisView drawing
+
+void CTetrisView::OnDraw(CDC* pDC)
+{
+    CTetrisDoc* pDoc = GetDocument();
+
+    DrawBitmap(pDC, &m_bmTitle, (CLIENT_CX - 360) / 2, 10);
+    DrawScore(pDC, pDoc->GetLines(), pDoc->GetPoints(), pDoc->GetLevel());
+    DrawFrame(pDC);
+    DrawBoard(pDC);
+}
+
+// The board: drawn into a bitmap first, and copied to the screen in one
+// BitBlt, so that the screen never shows it half drawn.
+void CTetrisView::DrawBoard(CDC* pDC)
+{
+    CRect rcBoard = BoardRect();
+    if (!pDC->RectVisible(rcBoard))
+        return;
+
+    CTetrisDoc* pDoc = GetDocument();
+
+    // The bitmap must be compatible with the screen, not with the memory
+    // DC, which starts with a bitmap of 1 by 1 monochrome pixel. It is
+    // created on the first paint and kept for all others.
+    CDC dcMem;
+    dcMem.CreateCompatibleDC(pDC);
+    if (m_bmBoard.m_hObject == NULL)
+        m_bmBoard.CreateCompatibleBitmap(pDC, rcBoard.Width(), rcBoard.Height());
+    CBitmap* pOldBitmap = dcMem.SelectObject(&m_bmBoard);
+
+    // Move the origin, so that the board's top left corner falls on the
+    // bitmap's (0, 0). The helpers then draw at the usual coordinates.
+    dcMem.SetViewportOrg(-rcBoard.left, -rcBoard.top);
+
+    dcMem.PatBlt(rcBoard.left, rcBoard.top,
+                 rcBoard.Width(), rcBoard.Height(), BLACKNESS);
+    if (m_bGrid)
+        DrawGrid(&dcMem);
+
+    for (int row = 0; row < CTetrisDoc::ROWS; row++)
+        for (int col = 0; col < CTetrisDoc::COLS; col++)
+        {
+            int nPiece = pDoc->GetCell(col, row);
+            if (nPiece != 0)
+                DrawCell(&dcMem, col, row, nPiece);
+        }
+
+    if (pDoc->IsGameOver())
+    {
+        // Instead of the falling piece, as GAMEOVER.PRW in the original
+        CFont* pOldFont = dcMem.SelectObject(&m_fontScore);
+        dcMem.SetTextColor(RGB(255, 0, 0));
+        dcMem.SetBkMode(TRANSPARENT);
+        dcMem.SetTextAlign(TA_CENTER | TA_TOP);
+        dcMem.TextOut(rcBoard.left + rcBoard.Width() / 2,
+                      rcBoard.top + rcBoard.Height() / 2 - 14,
+                      "GAME OVER", 9);
+        dcMem.SelectObject(pOldFont);
+    }
+    else
+    {
+        CPoint aCells[4];
+        pDoc->GetPieceCells(aCells);
+        for (int i = 0; i < 4; i++)
+            DrawCell(&dcMem, aCells[i].x, aCells[i].y, pDoc->GetPiece());
+    }
+
+    pDC->BitBlt(rcBoard.left, rcBoard.top, rcBoard.Width(), rcBoard.Height(),
+                &dcMem, rcBoard.left, rcBoard.top, SRCCOPY);
+    dcMem.SelectObject(pOldBitmap);
+}
+
+// One cell: filled with the piece's colour, with a black outline one
+// pixel inside.
+void CTetrisView::DrawCell(CDC* pDC, int col, int row, int nPiece)
+{
+    CRect rc = CellRect(col, row);
+    pDC->FillRect(rc, &m_abrPiece[nPiece - 1]);
+
+    CPen*   pOldPen   = (CPen*)pDC->SelectStockObject(BLACK_PEN);
+    CBrush* pOldBrush = (CBrush*)pDC->SelectStockObject(NULL_BRUSH);
+    rc.InflateRect(-1, -1);
+    pDC->Rectangle(rc);
+    pDC->SelectObject(pOldBrush);
+    pDC->SelectObject(pOldPen);
+}
+
+// The double white frame of the original, as one closed line.
+void CTetrisView::DrawFrame(CDC* pDC)
+{
+    int l = BOARD_X;
+    int t = BOARD_Y;
+    int r = BOARD_X + CTetrisDoc::COLS * CELL;
+    int b = BOARD_Y + CTetrisDoc::ROWS * CELL;
+
+    CPen* pOldPen = (CPen*)pDC->SelectStockObject(WHITE_PEN);
+    pDC->MoveTo(l - 1, t);
+    pDC->LineTo(l - 1, b);
+    pDC->LineTo(r + 1, b);
+    pDC->LineTo(r + 1, t);
+    pDC->LineTo(r + 3, t);
+    pDC->LineTo(r + 3, b + 2);
+    pDC->LineTo(l - 3, b + 2);
+    pDC->LineTo(l - 3, t);
+    pDC->LineTo(l - 1, t);
+    pDC->SelectObject(pOldPen);
+}
+
+// The grid of the original: white lines between the cells. The cells
+// are drawn afterwards and cover it, so it shows only where the board
+// is empty.
+void CTetrisView::DrawGrid(CDC* pDC)
+{
+    int r = BOARD_X + CTetrisDoc::COLS * CELL;
+    int b = BOARD_Y + CTetrisDoc::ROWS * CELL;
+
+    CPen* pOldPen = (CPen*)pDC->SelectStockObject(WHITE_PEN);
+    for (int col = 1; col <= CTetrisDoc::COLS; col++)
+    {
+        int x = BOARD_X - 1 + col * CELL;
+        pDC->MoveTo(x, BOARD_Y);
+        pDC->LineTo(x, b);
+    }
+    for (int row = 0; row <= CTetrisDoc::ROWS; row++)
+    {
+        int y = BOARD_Y + row * CELL;
+        pDC->MoveTo(BOARD_X - 1, y);
+        pDC->LineTo(r - 1, y);
+    }
+    pDC->SelectObject(pOldPen);
+}
+
+// Copy a bitmap to (x, y) at its own size, unless it is outside the
+// area being painted.
+void CTetrisView::DrawBitmap(CDC* pDC, CBitmap* pBitmap, int x, int y)
+{
+    CRect rc = BitmapRect(pBitmap, x, y);
+    if (!pDC->RectVisible(rc))
+        return;
+
+    CDC dcMem;
+    dcMem.CreateCompatibleDC(pDC);
+    CBitmap* pOldBitmap = dcMem.SelectObject(pBitmap);
+    pDC->BitBlt(x, y, rc.Width(), rc.Height(), &dcMem, 0, 0, SRCCOPY);
+    dcMem.SelectObject(pOldBitmap);
+}
+
+// The score panel and its three numbers.
+void CTetrisView::DrawScore(CDC* pDC, int nLines, int nPoints, int nLevel)
+{
+    if (!pDC->RectVisible(BitmapRect(&m_bmScore, SCORE_X, SCORE_Y)))
+        return;
+
+    DrawBitmap(pDC, &m_bmScore, SCORE_X, SCORE_Y);
+
+    CFont* pOldFont = pDC->SelectObject(&m_fontScore);
+    pDC->SetTextColor(RGB(0, 0, 0));
+    pDC->SetBkMode(TRANSPARENT);
+    pDC->SetTextAlign(TA_RIGHT | TA_TOP);
+
+    char sz[16];
+    int  an[3];
+    an[0] = nLines;
+    an[1] = nPoints;
+    an[2] = nLevel;
+    for (int i = 0; i < 3; i++)
+    {
+        wsprintf(sz, "%d", an[i]);
+        pDC->TextOut(SCORE_X + 192, SCORE_Y + 8 + 50 * i, sz, lstrlen(sz));
+    }
+
+    pDC->SelectObject(pOldFont);
+}
+
+
+
+/////////////////////////////////////////////////////////////////////////////
+// CTetrisView diagnostics
+
+#ifdef _DEBUG
+void CTetrisView::AssertValid() const
+{
+    CView::AssertValid();
+}
+
+void CTetrisView::Dump(CDumpContext& dc) const
+{
+    CView::Dump(dc);
+}
+
+CTetrisDoc* CTetrisView::GetDocument() // non-debug version is inline
+{
+    ASSERT(m_pDocument->IsKindOf(RUNTIME_CLASS(CTetrisDoc)));
+    return (CTetrisDoc*) m_pDocument;
+}
+
+#endif //_DEBUG
+
+/////////////////////////////////////////////////////////////////////////////
+// CTetrisView message handlers
+
+void CTetrisView::OnGameGrid()
+{
+    m_bGrid = !m_bGrid;
+    InvalidateRect(BoardRect(), FALSE);
+}
+
+void CTetrisView::OnUpdateGameGrid(CCmdUI* pCmdUI)
+{
+    pCmdUI->SetCheck(m_bGrid);
+}
+
+// The keys of the original. R is an accelerator for Grid, so it never
+// arrives here.
+void CTetrisView::OnKeyDown(UINT nChar, UINT nRepCnt, UINT nFlags)
+{
+    CTetrisDoc* pDoc = GetDocument();
+    switch (nChar)
+    {
+    case VK_LEFT:
+        pDoc->Move(-1);
+        break;
+    case VK_RIGHT:
+        pDoc->Move(+1);
+        break;
+    case VK_SPACE:
+        pDoc->Rotate();
+        break;
+    default:
+        CView::OnKeyDown(nChar, nRepCnt, nFlags);
+    }
+}
+
+// The clock of the game: one row down per tick. Stop at the end of the
+// game, and go faster when the level changes.
+void CTetrisView::OnTimer(UINT nIDEvent)
+{
+    if (nIDEvent != ID_TIMER_DROP)
+    {
+        CView::OnTimer(nIDEvent);
+        return;
+    }
+
+    CTetrisDoc* pDoc = GetDocument();
+    pDoc->Drop();
+
+    if (pDoc->IsGameOver())
+        KillTimer(ID_TIMER_DROP);
+    else if (pDoc->GetDropInterval() != m_nInterval)
+    {
+        m_nInterval = pDoc->GetDropInterval();
+        SetTimer(ID_TIMER_DROP, m_nInterval, NULL);     // replaces the old one
+    }
+}

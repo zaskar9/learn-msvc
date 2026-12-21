@@ -615,6 +615,43 @@ protected:
 void InvalidateRect(LPCRECT lpRect, BOOL bErase = TRUE);`,
 		desc: 'Adds the whole client area, or one rectangle of it, to the window\'s update region. Nothing is drawn yet: when the message queue is empty, Windows sends <code>WM_PAINT</code>, and the window draws everything at once. With <code>bErase</code>, <code>BeginPaint</code> first fills the region with the background brush of the window class.',
 	},
+	{
+		name: 'CWnd::SetTimer',
+		group: 'Windows',
+		lesson: 8,
+		proto: `UINT SetTimer(UINT nIDEvent, UINT nElapse,
+              void (CALLBACK EXPORT* lpfnTimer)(HWND, UINT, UINT, DWORD));
+BOOL KillTimer(int nIDEvent);
+
+ON_WM_TIMER()       // calls  afx_msg void OnTimer(UINT nIDEvent);`,
+		desc: 'Starts a timer that sends <code>WM_TIMER</code> to the window every <code>nElapse</code> milliseconds, until <code>KillTimer</code> or until the window is destroyed. Calling it again with the same identifier replaces the timer. The PC\'s clock ticks 18.2 times a second, so intervals are in effect multiples of about 55 ms. <code>WM_TIMER</code> comes only when the queue is empty, and a late timer sends one message, not several. Windows 3.1 has a limited number of timers for all programs together: <code>SetTimer</code> returns 0 when none is left.',
+		params: [
+			{ name: 'nIDEvent', text: 'A number of your choice, not 0, which <code>OnTimer</code> receives, so that one window can have several timers.' },
+			{ name: 'nElapse', text: 'The interval in milliseconds.' },
+			{ name: 'lpfnTimer', text: 'A function to call instead of sending <code>WM_TIMER</code>. Pass <code>NULL</code>: MFC 2.0 has no default for it.' },
+		],
+	},
+	{
+		name: 'CWnd::OnKeyDown',
+		group: 'Windows',
+		lesson: 8,
+		proto: `ON_WM_KEYDOWN()
+// calls  afx_msg void OnKeyDown(UINT nChar, UINT nRepCnt, UINT nFlags);`,
+		desc: 'Handles <code>WM_KEYDOWN</code>, which Windows sends to the window with the keyboard focus when a key is pressed, and again while it is held down. Keys that are accelerators become commands instead and never arrive here. For typed characters, with shift state and keyboard layout applied, handle <code>WM_CHAR</code> with <code>OnChar</code>.',
+		params: [
+			{ name: 'nChar', text: 'The virtual-key code: <code>VK_LEFT</code>, <code>VK_RIGHT</code>, <code>VK_UP</code>, <code>VK_DOWN</code>, <code>VK_SPACE</code>, <code>VK_ESCAPE</code> and so on. Letters and digits use their upper-case ASCII codes, such as <code>\'P\'</code>.' },
+			{ name: 'nRepCnt', text: 'How many key presses this message stands for. While a key is held, Windows repeats it, and adds repeats up if the program is slow.' },
+			{ name: 'nFlags', text: 'Scan code and other details. Rarely needed.' },
+		],
+	},
+	{
+		name: 'CWnd::OnActivateApp',
+		group: 'Windows',
+		lesson: 8,
+		proto: `ON_WM_ACTIVATEAPP()
+// calls  afx_msg void OnActivateApp(BOOL bActive, HTASK hTask);`,
+		desc: 'Handles <code>WM_ACTIVATEAPP</code>, which the top-level windows of a program get when the player switches to it (<code>bActive</code> is <code>TRUE</code>) or away from it (<code>FALSE</code>). <code>hTask</code> is the other program. In an SDI program, the frame window gets it, not the view.',
+	},
 
 	// Message maps
 	{
@@ -929,6 +966,13 @@ virtual void OnUpdate(CView* pSender, LPARAM lHint, CObject* pHint);`,
 		lesson: 7,
 		proto: `virtual void OnPrepareDC(CDC* pDC, CPrintInfo* pInfo = NULL);`,
 		desc: '<code>CView::OnPaint</code> calls it after creating the <code>CPaintDC</code> and before <code>OnDraw</code>. Override it to set the mapping mode and origins in one place. Call it yourself on a <code>CClientDC</code> when you need the same coordinates outside <code>OnDraw</code>. For printing, MFC calls it too, with <code>pInfo</code>.',
+	},
+	{
+		name: 'CView::OnInitialUpdate',
+		group: 'Documents and views',
+		lesson: 8,
+		proto: `virtual void OnInitialUpdate();`,
+		desc: 'Called once the view and its document are ready: after the view is created, and in an SDI program again after every <strong>New</strong>, after <code>OnNewDocument</code>. The default calls <code>OnUpdate(NULL, 0, NULL)</code>. Override it for what a view must do at the start of every document, and call the base class first.',
 	},
 	{
 		name: 'CWnd::PreCreateWindow',

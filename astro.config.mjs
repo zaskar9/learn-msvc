@@ -49,6 +49,7 @@ export default defineConfig({
 						{ label: '5. AppWizard and document/view', slug: 'lessons/05-appwizard-and-document-view' },
 						{ label: '6. ClassWizard and command routing', slug: 'lessons/06-classwizard-and-command-routing' },
 						{ label: '7. Drawing in views', slug: 'lessons/07-drawing-in-views' },
+						{ label: '8. Time and the keyboard', slug: 'lessons/08-time-and-the-keyboard' },
 					],
 				},
 				{

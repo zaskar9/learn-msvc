@@ -23,9 +23,9 @@ This glossary grows with the course. Each entry gives the lesson where the term 
 
 **ClassWizard.** The tool that adds classes, message handlers and member variables to an MFC application and maintains its message maps. (Lesson 6)
 
-**CodeView.** Microsoft's standalone debugger. The Professional Edition includes a version for Windows. (Lesson 13)
-
 **Clipping.** Restricting drawing to a region. While a window paints, its DC clips to the update region, so nothing outside it changes on the screen. (Lesson 7)
+
+**CodeView.** Microsoft's standalone debugger. The Professional Edition includes a version for Windows. (Lesson 13)
 
 **Command routing.** How MFC passes a command from the frame window to the objects that might handle it: the active view, its document, the frame and the application. The first object with an entry for the command handles it. (Lesson 6)
 
@@ -67,13 +67,15 @@ This glossary grows with the course. Each entry gives the lesson where the term 
 
 **KERNEL.** The part of Windows that manages memory, tasks, modules and files. (Lesson 0)
 
-**Local heap.** The heap inside a program's data segment, used by `LocalAlloc` and, in the small and medium models, by `malloc` and `new`. (Lesson 2)
+**Keyboard focus.** The one window that receives the keyboard messages. In an SDI program, the frame passes the focus on to its active view. (Lesson 8)
 
-**MDI.** Multiple document interface: several documents in child windows inside one main window, like Visual Workbench. (Lesson 5)
+**Local heap.** The heap inside a program's data segment, used by `LocalAlloc` and, in the small and medium models, by `malloc` and `new`. (Lesson 2)
 
 **Logical coordinates.** The coordinates that GDI functions take. The device context maps them to device coordinates with its mapping mode, origins and extents. (Lesson 7)
 
 **Mapping mode.** The rule of a device context for converting logical to device coordinates: pixels (`MM_TEXT`, the default), metric or English units, or units of your own (`MM_ISOTROPIC`, `MM_ANISOTROPIC`). (Lesson 7)
+
+**MDI.** Multiple document interface: several documents in child windows inside one main window, like Visual Workbench. (Lesson 5)
 
 **Memory device context.** A device context for a bitmap in memory, made with `CreateCompatibleDC`. Used to copy bitmaps to the screen. (Lesson 3)
 
@@ -113,6 +115,8 @@ This glossary grows with the course. Each entry gives the lesson where the term 
 
 **Temporary object.** A C++ object that MFC creates for a handle that has none, for example the pen returned by `SelectObject`. MFC deletes it during idle processing. (Lesson 4)
 
+**Timer.** A clock that Windows keeps for a window, set with `SetTimer`. It sends `WM_TIMER` at the given interval, but only when the message queue is empty, and never more than one at a time. (Lesson 8)
+
 **TrueType.** The scalable font technology introduced with Windows 3.1. (Lesson 3)
 
 **Update handler.** A function, entered with `ON_UPDATE_COMMAND_UI`, that sets the state of a menu item, such as gray or checked, just before its menu opens. (Lesson 6)
@@ -122,6 +126,8 @@ This glossary grows with the course. Each entry gives the lesson where the term 
 **USER.** The part of Windows that manages windows, menus, the keyboard and the mouse. (Lesson 0)
 
 **View.** In MFC, a child window that shows a document, of a class derived from `CView`. It draws in `OnDraw`. (Lesson 5)
+
+**Virtual-key code.** The number of a key in `WM_KEYDOWN`, the same on every keyboard layout, such as `VK_LEFT` or `VK_SPACE`. Letters and digits have their ASCII codes, in upper case. (Lesson 8)
 
 **Visual Workbench.** The integrated development environment of Visual C++ 1.0. (Lesson 0)
 
