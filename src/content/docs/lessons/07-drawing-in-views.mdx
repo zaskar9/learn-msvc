@@ -471,9 +471,31 @@ The view now repaints the piece, the board or everything, as the hint says, and 
 	    rc.InflateRect(1, 1);               // rounding
 	    InvalidateRect(rc, bErase);
 	}
+
+	// Every invalidation of a logical rectangle goes through it
+	void CTetrisView::OnUpdate(CView* pSender, LPARAM lHint, CObject* pHint)
+	{
+	    if (lHint == CTetrisDoc::HINT_PIECE)
+	    {
+	        InvalidateLogical(m_rcPiece, FALSE);
+	        m_rcPiece = PieceRect();
+	        InvalidateLogical(m_rcPiece, FALSE);
+	    }
+	    else
+	    {
+	        m_rcPiece = PieceRect();
+	        Invalidate();
+	    }
+	}
+
+	void CTetrisView::OnGameGrid()
+	{
+	    m_bGrid = !m_bGrid;
+	    InvalidateLogical(BoardRect(), FALSE);
+	}
 	```
 
-	Every `InvalidateRect` in `OnGameGrid` and `OnUpdate` must go through `InvalidateLogical`, because the rectangles are logical coordinates now. `OnDraw` needs no change. `BitBlt` stretches the title, the score panel and the board when the two DCs map the same size to different pixels, and the TrueType font of the score scales too. Look closely at the lines of the frame and the grid: a pen's width is in logical units too, except that a width of 0 always means one pixel. With `MM_ISOTROPIC`, Windows keeps the proportions and leaves a black margin on one side. Change it to `MM_ANISOTROPIC`, and the game stretches to fill the window.
+	The rectangles of `BoardRect`, `CellRect` and `PieceRect` are logical coordinates now, but `InvalidateRect` takes pixels. Passed directly, they mark only part of a scaled board, and the rest is not drawn again until the next full repaint. `OnDraw` needs no change. `BitBlt` stretches the title, the score panel and the board when the two DCs map the same size to different pixels, and the TrueType font of the score scales too. Look closely at the lines of the frame and the grid: a pen's width is in logical units too, except that a width of 0 always means one pixel. With `MM_ISOTROPIC`, Windows keeps the proportions and leaves a black margin on one side. Change it to `MM_ANISOTROPIC`, and the game stretches to fill the window.
 
 	</details>
 
