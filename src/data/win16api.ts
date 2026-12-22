@@ -482,6 +482,7 @@ export const api: ApiEntry[] = [
 export const mfcGroups = [
 	'The application',
 	'Windows',
+	'Dialogs',
 	'Message maps',
 	'Documents and views',
 	'Device contexts',
@@ -661,6 +662,155 @@ ON_WM_SETFOCUS()     // calls  afx_msg void OnSetFocus(CWnd* pOldWnd);`,
 		desc: 'Handles <code>WM_KILLFOCUS</code>, which a window gets just before it loses the keyboard focus, and <code>WM_SETFOCUS</code>, just after it gets it. The focus goes elsewhere when the player switches to another program, minimizes this one, or opens a dialog or message box. Call the base class first.',
 		params: [
 			{ name: 'pNewWnd', text: 'The window that gets the focus, or <code>NULL</code>. It may be a temporary object, and may belong to another program: do not keep the pointer.' },
+		],
+	},
+
+	{
+		name: 'CWinApp::PreTranslateMessage',
+		group: 'The application',
+		lesson: 9,
+		proto: `virtual BOOL PreTranslateMessage(MSG* pMsg);`,
+		desc: '<code>CWinApp::Run</code> calls it for every message it takes from the queue, before <code>TranslateMessage</code> and <code>DispatchMessage</code>. The default lets the target window and its parents translate the message, with their own <code>PreTranslateMessage</code>: that is where a frame translates accelerators and a modeless dialog calls <code>IsDialogMessage</code>. Return <code>TRUE</code> to swallow the message; otherwise call the base class.',
+		params: [
+			{ name: 'pMsg', text: 'The message as <code>GetMessage</code> returned it: <code>hwnd</code>, <code>message</code>, <code>wParam</code>, <code>lParam</code>, <code>time</code>, <code>pt</code>. You may change it.' },
+		],
+	},
+
+	// Dialogs
+	{
+		name: 'CDialog',
+		group: 'Dialogs',
+		lesson: 9,
+		proto: `class CDialog : public CWnd
+{
+public:
+    // modal: construct with the template, then DoModal
+    CDialog(UINT nIDTemplate, CWnd* pParentWnd = NULL);
+    virtual int DoModal();
+    void EndDialog(int nResult);
+
+    virtual BOOL OnInitDialog();
+protected:
+    virtual void OnOK();
+    virtual void OnCancel();
+    virtual void DoDataExchange(CDataExchange* pDX);    // from CWnd
+
+    // modeless: see CDialog::Create
+    CDialog();
+    BOOL Create(UINT nIDTemplate, CWnd* pParentWnd = NULL);
+};`,
+		desc: 'A dialog built from a template. ClassWizard derives a class for each dialog, with the template\'s identifier as <code>IDD</code>. <code>DoModal</code> runs the dialog modally and returns the value passed to <code>EndDialog</code>: <code>IDOK</code>, <code>IDCANCEL</code>, or <code>-1</code> if the dialog could not be created. Buttons with the identifiers <code>IDOK</code> and <code>IDCANCEL</code>, and the keys <kbd>Enter</kbd> and <kbd>Esc</kbd>, call <code>OnOK</code> and <code>OnCancel</code>.',
+		params: [
+			{ name: 'pParentWnd', text: 'The owner, which is disabled while a modal dialog is open. <code>NULL</code>: the main window.' },
+			{ name: 'OnOK', text: 'Calls <code>UpdateData(TRUE)</code>, and <code>EndDialog(IDOK)</code> only if that succeeded.' },
+			{ name: 'OnCancel', text: 'Calls <code>EndDialog(IDCANCEL)</code>, without data exchange.' },
+		],
+	},
+	{
+		name: 'CDialog::OnInitDialog',
+		group: 'Dialogs',
+		lesson: 9,
+		proto: `virtual BOOL OnInitDialog();     // ClassWizard: WM_INITDIALOG`,
+		desc: 'Called for <code>WM_INITDIALOG</code>, after the controls exist and before the dialog appears. Call the base class first: it calls <code>UpdateData(FALSE)</code>, which fills the controls from the members. Then set up what DDX cannot do, such as the items of a list box or the text of a static control.',
+		params: [
+			{ name: 'Return value', text: '<code>TRUE</code>: Windows puts the focus on the first control that takes it. <code>FALSE</code>: you have set the focus yourself, or want it left alone.' },
+		],
+	},
+	{
+		name: 'CDialog::Create',
+		group: 'Dialogs',
+		lesson: 9,
+		proto: `protected:
+    BOOL Create(UINT nIDTemplate, CWnd* pParentWnd = NULL);
+
+// and in CWnd
+    virtual BOOL DestroyWindow();
+    virtual void PostNcDestroy();`,
+		desc: 'Creates a modeless dialog and returns at once. It is protected, so only a class derived from <code>CDialog</code> can call it. Make the object with <code>new</code>. Without <code>WS_VISIBLE</code> in the template, the dialog stays hidden until <code>ShowWindow</code>. End it with <code>DestroyWindow</code>, not <code>EndDialog</code>, which would only hide it. Override <code>PostNcDestroy</code> with <code>delete this</code>.',
+		params: [
+			{ name: 'pParentWnd', text: 'The owner. The dialog stays above it, and is destroyed with it. <code>NULL</code>: the main window.' },
+			{ name: 'Return value', text: '<code>FALSE</code> if the dialog could not be created. Then there is no window and no <code>PostNcDestroy</code>: delete the object yourself.' },
+		],
+	},
+	{
+		name: 'DDX_Text, DDX_Check, DDV_MinMaxInt',
+		group: 'Dialogs',
+		lesson: 9,
+		proto: `void AFXAPI DDX_Text(CDataExchange* pDX, int nIDC, int& value);
+void AFXAPI DDX_Text(CDataExchange* pDX, int nIDC, long& value);
+void AFXAPI DDX_Text(CDataExchange* pDX, int nIDC, CString& value);
+void AFXAPI DDX_Check(CDataExchange* pDX, int nIDC, int& value);
+void AFXAPI DDX_Control(CDataExchange* pDX, int nIDC, CWnd& rControl);
+
+void AFXAPI DDV_MinMaxInt(CDataExchange* pDX, int value, int minVal, int maxVal);
+void AFXAPI DDV_MaxChars(CDataExchange* pDX, CString const& value, int nChars);
+
+// in CWnd
+BOOL UpdateData(BOOL bSaveAndValidate = TRUE);
+virtual void DoDataExchange(CDataExchange* pDX);`,
+		desc: 'Dialog data exchange and validation. ClassWizard writes the calls into <code>DoDataExchange</code>, between the <code>AFX_DATA_MAP</code> markers. <code>UpdateData</code> creates a <code>CDataExchange</code> and calls <code>DoDataExchange</code>. A DDV line must follow the DDX line of the same control.',
+		params: [
+			{ name: 'pDX', text: 'Its member <code>m_bSaveAndValidate</code> says the direction: <code>FALSE</code> from the members to the controls, <code>TRUE</code> back, with the checks. <code>pDX->Fail()</code> ends the exchange with an error.' },
+			{ name: 'nIDC', text: 'The identifier of the control.' },
+			{ name: 'DDX_Check', text: 'For a check box: 0 unchecked, 1 checked, 2 indeterminate.' },
+			{ name: 'DDX_Control', text: 'Attaches a control object to the control, the first time, to call its member functions. ClassWizard calls it a <strong>Control</strong> variable.' },
+			{ name: 'DDV_MaxChars', text: 'Also limits the edit field, so that a longer text cannot be typed.' },
+		],
+	},
+	{
+		name: 'CColorDialog',
+		group: 'Dialogs',
+		lesson: 9,
+		proto: `class CColorDialog : public CDialog
+{
+public:
+    CColorDialog(COLORREF clrInit = 0, DWORD dwFlags = 0,
+                 CWnd* pParentWnd = NULL);
+    virtual int DoModal();
+    COLORREF GetColor() const;
+
+    CHOOSECOLOR m_cc;           // the structure for ChooseColor
+};`,
+		desc: 'The common dialog for colours, from <code>COMMDLG.DLL</code>. Construct it, call <code>DoModal</code>, and after <code>IDOK</code> take the colour with <code>GetColor</code>. The other common dialogs work the same way: <code>CFileDialog</code>, <code>CFontDialog</code>, <code>CPrintDialog</code>, and the modeless <code>CFindReplaceDialog</code>.',
+		params: [
+			{ name: 'clrInit', text: 'The colour selected at the start, with <code>CC_RGBINIT</code>.' },
+			{ name: 'dwFlags', text: '<code>CC_RGBINIT</code> selects <code>clrInit</code>; <code>CC_FULLOPEN</code> shows the part for custom colours at once; <code>CC_PREVENTFULLOPEN</code> hides it.' },
+		],
+	},
+	{
+		name: 'CWnd::OnCtlColor',
+		group: 'Dialogs',
+		lesson: 9,
+		proto: `ON_WM_CTLCOLOR()
+// calls  afx_msg HBRUSH OnCtlColor(CDC* pDC, CWnd* pWnd, UINT nCtlColor);`,
+		desc: 'Handles <code>WM_CTLCOLOR</code>, which a control sends to its parent before it paints. Return the brush for the control\'s background; you may also set the text and background colours in <code>pDC</code>. The brush must live longer than the call: keep it as a member. <code>CDialog::OnCtlColor</code> returns the grey of <code>SetDialogBkColor</code>; call it for the controls you do not handle.',
+		params: [
+			{ name: 'pDC', text: 'The device context the control paints with.' },
+			{ name: 'pWnd', text: 'The control. <code>GetDlgCtrlID</code> tells which one. A temporary object: do not keep the pointer.' },
+			{ name: 'nCtlColor', text: '<code>CTLCOLOR_BTN</code>, <code>CTLCOLOR_DLG</code>, <code>CTLCOLOR_EDIT</code>, <code>CTLCOLOR_LISTBOX</code>, <code>CTLCOLOR_MSGBOX</code>, <code>CTLCOLOR_SCROLLBAR</code> or <code>CTLCOLOR_STATIC</code>.' },
+		],
+	},
+	{
+		name: 'CListBox',
+		group: 'Dialogs',
+		lesson: 9,
+		proto: `class CListBox : public CWnd
+{
+public:
+    int  AddString(LPCSTR lpszItem);
+    int  InsertString(int nIndex, LPCSTR lpszItem);
+    int  DeleteString(UINT nIndex);
+    void ResetContent();
+    int  GetCount() const;
+
+    int  GetCurSel() const;
+    int  SetCurSel(int nSelect);
+    BOOL SetTabStops(int nTabStops, LPINT rgTabStops);
+};`,
+		desc: 'A list box control. In a dialog, attach it to a member with <code>DDX_Control</code>, and fill it in <code>OnInitDialog</code>. With <code>LBS_SORT</code>, <code>AddString</code> inserts in alphabetical order; without it, at the end. <code>AddString</code> returns the index of the new item, or <code>LB_ERR</code>.',
+		params: [
+			{ name: 'SetCurSel', text: 'Selects an item in a list box with single selection. <code>-1</code> removes the selection.' },
+			{ name: 'SetTabStops', text: 'Tab stops in dialog units, for a list box with <code>LBS_USETABSTOPS</code>.' },
 		],
 	},
 

@@ -31,11 +31,19 @@ This glossary grows with the course. Each entry gives the lesson where the term 
 
 **Command target.** An object that can handle commands, of a class derived from `CCmdTarget`: the application, documents, views and other windows. (Lesson 6)
 
+**Common dialog.** A dialog that Windows 3.1 provides in `COMMDLG.DLL` for tasks that are the same in every program: open and save a file, choose a font, a colour or a printer, find and replace text. MFC wraps them as `CFileDialog`, `CColorDialog` and others. (Lesson 9)
+
+**DDX and DDV.** Dialog data exchange and validation in MFC: the function `DoDataExchange` copies values between a dialog's controls and its member variables, in both directions, and checks them on the way back. `UpdateData` calls it. (Lesson 9)
+
 **Device context.** A handle (`HDC`) that connects GDI calls to a device, such as a window, a printer or a bitmap, and holds the current pen, brush, font and other drawing attributes. (Lesson 3)
 
 **Device coordinates.** Pixels of the window or screen, as opposed to logical coordinates. The mapping mode converts one into the other. (Lesson 7)
 
 **DGROUP.** The default data segment of a program. It holds a task header, the static data, the stack and the local heap, and is limited to 64 KB. (Lesson 2)
+
+**Dialog template.** A resource that describes a dialog: its size, caption and style, and its controls with their positions, in dialog units. (Lesson 9)
+
+**Dialog unit.** The unit of a dialog template: a quarter of the average character width of the dialog's font across, an eighth of its height down. A dialog therefore grows with its font. (Lesson 9)
 
 **Dithering.** Showing a colour that the display cannot show as a pattern of colours that it can. Windows dithers brushes on 16-colour displays. (Lesson 3)
 
@@ -84,6 +92,10 @@ This glossary grows with the course. Each entry gives the lesson where the term 
 **Message map.** MFC's table of the messages a class handles and the member functions that handle them, linked to the table of its base class. Replaces the `switch` of a window procedure. (Lesson 4)
 
 **MFC.** The Microsoft Foundation Class Library, a C++ framework over the Windows API. Visual C++ 1.0 ships version 2.0. (Lesson 4)
+
+**Modal dialog.** A dialog that disables its owner and runs its own message loop until it is closed, with `EndDialog`. In MFC, `DoModal` shows it. (Lesson 9)
+
+**Modeless dialog.** A dialog that stays open while the program goes on, served by the program's own message loop. In MFC, `Create` shows it, and `DestroyWindow` ends it. (Lesson 9)
 
 **Module definition file (.DEF).** A text file that tells the linker how to build a Windows executable or DLL. (Lesson 1)
 

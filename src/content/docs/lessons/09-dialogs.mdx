@@ -1,0 +1,1026 @@
+---
+title: '9. Dialogs'
+description: Give the game dialogs. The picture of the original as a splash screen and in the About box, options with data exchange and a common dialog, and a high score table.
+---
+
+import { Code } from '@astrojs/starlight/components';
+import ModernCpp from '../../../components/ModernCpp.astro';
+import Quiz from '../../../components/Quiz.astro';
+import Api from '../../../components/Api.astro';
+import ApiLink from '../../../components/ApiLink.astro';
+import CallChain from '../../../components/CallChain.astro';
+import Win31Window from '../../../components/Win31Window.astro';
+import tetrisH from '../../../../code/lesson09/SOLUTION/TETRIS.H?raw';
+import tetrisCpp from '../../../../code/lesson09/SOLUTION/TETRIS.CPP?raw';
+import tetridocH from '../../../../code/lesson09/SOLUTION/TETRIDOC.H?raw';
+import tetridocCpp from '../../../../code/lesson09/SOLUTION/TETRIDOC.CPP?raw';
+import tetrivwH from '../../../../code/lesson09/SOLUTION/TETRIVW.H?raw';
+import tetrivwCpp from '../../../../code/lesson09/SOLUTION/TETRIVW.CPP?raw';
+import splashH from '../../../../code/lesson09/SOLUTION/SPLASH.H?raw';
+import splashCpp from '../../../../code/lesson09/SOLUTION/SPLASH.CPP?raw';
+import optionsH from '../../../../code/lesson09/SOLUTION/OPTIONS.H?raw';
+import optionsCpp from '../../../../code/lesson09/SOLUTION/OPTIONS.CPP?raw';
+import namedlgH from '../../../../code/lesson09/SOLUTION/NAMEDLG.H?raw';
+import namedlgCpp from '../../../../code/lesson09/SOLUTION/NAMEDLG.CPP?raw';
+import hiscoreH from '../../../../code/lesson09/SOLUTION/HISCORE.H?raw';
+import hiscoreCpp from '../../../../code/lesson09/SOLUTION/HISCORE.CPP?raw';
+
+<div class="lesson-meta">
+	<span><strong>Part II</strong> MFC 2.0</span>
+	<span><strong>Time</strong> about 3 to 4 hours</span>
+	<span><strong>Disk</strong> <a href="/learn-msvc/disks/lesson09.img" download>lesson09.img</a></span>
+</div>
+
+## Goals
+
+After this lesson you will be able to:
+
+- design a dialog in App Studio, and give it a class with ClassWizard,
+- show a dialog modally with `DoModal`, and modelessly with `Create`,
+- move values in and out of a dialog with DDX, and check them with DDV,
+- use a common dialog from `COMMDLG.DLL`.
+
+At the end of this lesson, Tetris starts with the picture of the original, as the original did, and shows it again in its About box. It has an **Options** dialog for the start level, the grid, the automatic pause and the colour of the board. At the end of a good game, it asks for a name, and shows the ten best games.
+
+## Dialogs
+
+A dialog is a window that Windows builds from a **dialog template**, a resource like a menu. The template lists the dialog's size and caption, and one line per control: its kind, text, identifier, position and size. App Studio is an editor for these lines.
+
+Positions and sizes in a template are in **dialog units**, not in pixels. A horizontal dialog unit is a quarter of the average character width of the dialog's font, and a vertical one is an eighth of its height. With MS Sans Serif 8 on a VGA screen, that is about 1.5 pixels across and 1.6 pixels down. So a dialog grows with its font, and its text always fits. The other side: a bitmap has a size in pixels, and does not fit a control's size exactly.
+
+Each control is a window of its own: an edit field, a button, a list box. Windows' **dialog manager** runs the dialog. It moves the focus with <kbd>Tab</kbd>, selects with the mnemonics such as <kbd>Alt</kbd>+<kbd>L</kbd>, and turns <kbd>Enter</kbd> and <kbd>Esc</kbd> into the commands `IDOK` and `IDCANCEL`. Controls report to the dialog with `WM_COMMAND`, for example `BN_CLICKED` when a button is clicked. Before a control paints itself, it asks the dialog for a brush with `WM_CTLCOLOR`. That is how `SetDialogBkColor` in `InitInstance` makes all dialogs of the program grey.
+
+### Modal and modeless
+
+Most dialogs are **modal**: the program waits until the player closes them. A **modeless** dialog stays open while the program goes on.
+
+| | Modal | Modeless |
+| --- | --- | --- |
+| Started with | `DoModal`, which returns when the dialog is closed | `Create`, which returns at once |
+| The owner window | disabled until the dialog is closed | usable |
+| Messages | a message loop inside `DoModal` | the program's own message loop |
+| Closed with | `EndDialog`, by `OnOK` or `OnCancel` | `DestroyWindow` |
+| The C++ object | a local variable | made with `new`, deletes itself in `PostNcDestroy` |
+| In Tetris | About, Options, the name, the high scores | the picture at the start |
+
+A modal dialog takes this path in MFC:
+
+<CallChain
+	steps={[
+		{ label: 'CDialog::DoModal', who: 'mfc', note: 'Your code creates the dialog object as a local variable, sets its members, and calls <code>DoModal</code>.' },
+		{ label: 'DialogBox', who: 'windows', note: 'Windows creates the dialog from the template, disables the owner, and runs a message loop of its own until the dialog ends.' },
+		{ label: 'OnInitDialog', who: 'yours', via: 'WM_INITDIALOG', note: 'Before the dialog appears. Your override calls <code>CDialog::OnInitDialog</code>, which calls <code>UpdateData(FALSE)</code>: <code>DoDataExchange</code> copies the members into the controls.' },
+		{ label: 'CDialog::OnOK', who: 'mfc', via: 'WM_COMMAND, IDOK', note: 'The player clicks <strong>OK</strong> or presses <kbd>Enter</kbd>. <code>UpdateData(TRUE)</code> copies the controls into the members and checks them. If a check fails, the dialog stays open.' },
+		{ label: 'EndDialog', who: 'windows', note: 'Ends the loop. <code>DoModal</code> returns <code>IDOK</code>, and your code reads the members.' },
+	]}
+/>
+
+**Cancel** goes to `CDialog::OnCancel` instead, which calls `EndDialog(IDCANCEL)` without `UpdateData`. So the members keep the values they had before. That is why the caller copies its settings into the dialog, and back only if `DoModal` returns `IDOK`.
+
+A modeless dialog has no loop of its own. The program's message loop serves it, and `CDialog::PreTranslateMessage` lets the dialog manager see its keys. It must not end with `EndDialog`, which only hides a modeless dialog, but with `DestroyWindow`. Its C++ object outlives the function that created it, so it is made with `new`. Nobody else knows when the window is gone, so the object deletes itself in `PostNcDestroy`, after the last message, as `CFrameWnd` does.
+
+### Dialog data exchange
+
+Without help, a dialog reads and writes its controls with `GetDlgItemText`, `SetDlgItemText` and friends, and every value is a string. MFC's **dialog data exchange** (DDX) does it in one function, `DoDataExchange`, for both directions. ClassWizard writes it. With **Edit Variables...**, you give a control a member variable. ClassWizard declares it between the `AFX_DATA` markers, initializes it in the constructor, and adds one line to `DoDataExchange`. For some types, it also asks for a range or length and adds a **dialog data validation** (DDV) line.
+
+| Line in `DoDataExchange` | What it does |
+| --- | --- |
+| `DDX_Text(pDX, IDC_X, m_nX)` | an edit field and an `int`, `long`, `CString` and others; the number is converted, and checked to be a number |
+| `DDX_Check(pDX, IDC_X, m_bX)` | a check box and a `BOOL`: 0 or 1 |
+| `DDX_Control(pDX, IDC_X, m_lbX)` | attaches a control object such as a `CListBox` to the control, to call its member functions |
+| `DDV_MinMaxInt(pDX, m_nX, 1, 10)` | checks that the number is between 1 and 10 |
+| `DDV_MaxChars(pDX, m_strX, 20)` | checks the length of a string, and limits the edit field to it |
+
+`UpdateData(FALSE)` runs `DoDataExchange` from the members to the controls, and `UpdateData(TRUE)` from the controls to the members, with the checks. If a check fails, DDV shows a message box, puts the focus on the control, and `UpdateData` returns `FALSE`.
+
+### Common dialogs
+
+Some dialogs are the same in every program: open a file, save it, choose a font, a colour or a printer, find text. Windows 3.1 has them in `COMMDLG.DLL`, which is new in Windows 3.1. Before, every program built its own. MFC wraps them as `CFileDialog`, `CFontDialog`, `CColorDialog`, `CPrintDialog` and `CFindReplaceDialog`, and AppWizard already links `COMMDLG.LIB`. They work like your own dialogs: set members, call `DoModal`, read the result.
+
+<ModernCpp title="Data binding">
+DDX is an early form of what is called data binding today. Qt's model/view, WPF's bindings and web frameworks connect a control and a variable once, and keep them in step in both directions. DDX copies only when asked, with `UpdateData`. The common dialogs live on: Windows 11 still has `ChooseColor` and the open and save dialogs, rebuilt many times.
+</ModernCpp>
+
+## Build it step by step
+
+Copy `C:\LEARN\TETRIS8` to `C:\LEARN\TETRIS9` in File Manager, and open `TETRIS9\TETRIS.MAK`.
+
+This lesson needs **Pause** from Exercises 2 and 3 of Lesson 8: the command, its update handler, and the pause in `OnKillFocus`. If you skipped them, do them first. Their solutions are in Lesson 8. The `SOLUTION` folder on this disk has them.
+
+### Step 1: The About box of the original
+
+The original showed a picture when it started, `COPY.PRW`: a grey panel that says **TETRIS by Michael Grossniklaus**. Put it into the About box that AppWizard made.
+
+<Api name="CDialog" />
+
+A static control of Windows 3.1 can show an icon, but not a bitmap. So the dialog paints the picture itself, in `OnPaint`. A frame in the template marks the place. The controls are windows of their own, so they paint themselves after the dialog, and over it. The frame would cover the picture, so `OnInitDialog` hides it.
+
+What to do:
+
+1. Copy `RES\COPY.BMP` from the `SOLUTION` folder into your `RES` folder. It is the original's `COPY.PRW`, 200 by 100 pixels, in the four greys of the Windows palette. In App Studio, import it as `IDB_COPYRIGHT`.
+2. Open the dialog `IDD_ABOUTBOX`. Delete the icon and the two lines of text. Make the dialog about 200 by 130 dialog units, and give it the caption **About Tetris**.
+3. From the toolbox, add a **Picture** control of the type **Frame**, about 140 by 66 dialog units, centred at the top. Call it `IDC_PICTURE`.
+4. Below it, add two centred texts: **Tetris for Windows, Version 1.0**, and **Ported from the Turbo Pascal 6.0 original of 1993**. Move **OK** to the bottom, centred.
+5. With ClassWizard, add to `CAboutDlg` handlers for `WM_INITDIALOG` and `WM_PAINT`. Add the members `CBitmap m_bmCopyright` and `CRect m_rcPicture` by hand, and load the bitmap in the constructor.
+6. In `OnInitDialog`, take the frame's rectangle with `GetWindowRect`, convert it with `ScreenToClient`, keep it in `m_rcPicture`, and hide the frame. In `OnPaint`, copy the bitmap into the middle of that rectangle.
+
+**Check:** **Help > About Tetris** shows the picture of the original, on the grey of the dialog, with its own white and dark grey edges.
+
+<details>
+<summary>Solution</summary>
+
+```cpp
+// TETRIS.CPP, in the class CAboutDlg
+protected:
+	CBitmap m_bmCopyright;      // the picture of the original
+	CRect   m_rcPicture;        // where it goes, in client coordinates
+
+	virtual void DoDataExchange(CDataExchange* pDX);	// DDX/DDV support
+	//{{AFX_MSG(CAboutDlg)
+	virtual BOOL OnInitDialog();
+	afx_msg void OnPaint();
+	//}}AFX_MSG
+
+// In the constructor
+	m_bmCopyright.LoadBitmap(IDB_COPYRIGHT);
+
+BOOL CAboutDlg::OnInitDialog()
+{
+	CDialog::OnInitDialog();
+
+	CWnd* pFrame = GetDlgItem(IDC_PICTURE);
+	pFrame->GetWindowRect(m_rcPicture);
+	ScreenToClient(m_rcPicture);
+	pFrame->ShowWindow(SW_HIDE);
+
+	return TRUE;    // Windows sets the focus to the first control
+}
+
+void CAboutDlg::OnPaint()
+{
+	CPaintDC dc(this);
+
+	BITMAP bm;
+	m_bmCopyright.GetObject(sizeof(bm), &bm);
+	int x = m_rcPicture.left + (m_rcPicture.Width()  - bm.bmWidth)  / 2;
+	int y = m_rcPicture.top  + (m_rcPicture.Height() - bm.bmHeight) / 2;
+
+	CDC dcMem;
+	dcMem.CreateCompatibleDC(&dc);
+	CBitmap* pOldBitmap = dcMem.SelectObject(&m_bmCopyright);
+	dc.BitBlt(x, y, bm.bmWidth, bm.bmHeight, &dcMem, 0, 0, SRCCOPY);
+	dcMem.SelectObject(pOldBitmap);
+}
+```
+
+`GetWindowRect` gives screen coordinates, and `OnPaint` needs client coordinates of the dialog. The picture's greys are those of the dialog, (192, 192, 192), (128, 128, 128) and white, so the panel looks like part of Windows. In 1993, the original had borrowed the look.
+
+</details>
+
+### Step 2: The picture at the start
+
+The original showed the picture over the board when it started, and waited for a key. Do the same with a modeless dialog: the window appears, the picture lies over the board, and the first key or click removes it. Until then, the game waits.
+
+<Api name="CDialog::Create" />
+<Api name="CWinApp::PreTranslateMessage" />
+
+There is only ever one picture, so the class keeps a pointer to it in a static member, and offers three static functions of its own: `Show`, `Hide` and `IsShown`. The application asks `IsShown` for every message, before it is dispatched, in `PreTranslateMessage`. The view asks it in `OnTimer`, to wait, and in `OnKillFocus`, so that removing the picture does not pause the game.
+
+What to do:
+
+1. In App Studio, make a new dialog `IDD_SPLASH`. Delete **OK** and **Cancel**. In its properties, choose the style **Popup**, no title bar, and the border **None**. Its size does not matter.
+2. With ClassWizard (<kbd>Ctrl</kbd>+<kbd>W</kbd>) in App Studio, give it a class: ClassWizard offers **Add Class** for a dialog without one. Call it `CSplashDlg`, with the files `SPLASH.H` and `SPLASH.CPP`. Add handlers for `WM_INITDIALOG` and `WM_PAINT`.
+3. Add the static member `CSplashDlg* c_pSplash` and the static functions `Show(CView* pView)`, `Hide()` and `IsShown()`. Load `IDB_COPYRIGHT` into a member bitmap in the constructor.
+4. `Show` creates the dialog with `new` and `Create`, owned by the frame. It moves it with `SetWindowPos` over the middle of the board, exactly as big as the bitmap, and shows it with `SW_SHOWNOACTIVATE`, so that the view keeps the keyboard focus. `Hide` calls `DestroyWindow`. Override `PostNcDestroy` by hand: it sets `c_pSplash` to `NULL`, and deletes the object.
+5. `OnInitDialog` returns `FALSE`. `OnPaint` copies the bitmap to (0, 0).
+6. In `CTetrisApp::InitInstance`, after `OnFileNew`, call `Show` with the active view of the main frame. Override `PreTranslateMessage` by hand: while the picture is shown, a key or a mouse click removes it, and is swallowed.
+7. In `CTetrisView::OnTimer`, ignore the ticks while the picture is shown, as during a pause. In `OnKillFocus`, do not pause while it is shown.
+
+**Check:** Tetris starts with the picture over the board, and the first piece waits at the top. A key, or a click anywhere in the window, removes the picture, and the game starts. The key does not move the piece.
+
+<details>
+<summary>Solution</summary>
+
+```cpp
+// SPLASH.H
+class CSplashDlg : public CDialog
+{
+// Construction
+public:
+	CSplashDlg(CWnd* pParent = NULL);	// standard constructor
+
+// Our own, not part of MFC: there is at most one picture at a time
+	static void Show(CView* pView);     // over the board of this view
+	static void Hide();
+	static BOOL IsShown()
+		{ return c_pSplash != NULL; }
+
+// Dialog Data
+	//{{AFX_DATA(CSplashDlg)
+	enum { IDD = IDD_SPLASH };
+		// NOTE: the ClassWizard will add data members here
+	//}}AFX_DATA
+
+// Implementation
+protected:
+	static CSplashDlg* c_pSplash;       // the one on the screen, or NULL
+	CBitmap m_bmCopyright;
+
+	virtual void DoDataExchange(CDataExchange* pDX);	// DDX/DDV support
+	virtual void PostNcDestroy();
+
+	// Generated message map functions
+	//{{AFX_MSG(CSplashDlg)
+	virtual BOOL OnInitDialog();
+	afx_msg void OnPaint();
+	//}}AFX_MSG
+	DECLARE_MESSAGE_MAP()
+};
+
+// SPLASH.CPP: also #include "tetridoc.h", for the size of the board
+CSplashDlg* CSplashDlg::c_pSplash = NULL;
+
+// In the constructor
+	m_bmCopyright.LoadBitmap(IDB_COPYRIGHT);
+
+void CSplashDlg::Show(CView* pView)
+{
+	if (c_pSplash != NULL)
+		return;
+
+	CSplashDlg* pSplash = new CSplashDlg;
+	if (!pSplash->Create(CSplashDlg::IDD, pView->GetParentFrame()))
+	{
+		delete pSplash;     // no window, so no PostNcDestroy
+		return;
+	}
+	c_pSplash = pSplash;
+
+	BITMAP bm;
+	pSplash->m_bmCopyright.GetObject(sizeof(bm), &bm);
+	CPoint pt(BOARD_X + (CTetrisDoc::COLS * CELL - bm.bmWidth) / 2,
+	          BOARD_Y + (CTetrisDoc::ROWS * CELL - bm.bmHeight) / 2);
+	pView->ClientToScreen(&pt);
+	pSplash->SetWindowPos(NULL, pt.x, pt.y, bm.bmWidth, bm.bmHeight,
+	                      SWP_NOZORDER | SWP_NOACTIVATE);
+	pSplash->ShowWindow(SW_SHOWNOACTIVATE);
+}
+
+void CSplashDlg::Hide()
+{
+	if (c_pSplash != NULL)
+		c_pSplash->DestroyWindow();
+}
+
+void CSplashDlg::PostNcDestroy()
+{
+	c_pSplash = NULL;
+	delete this;
+}
+
+// TRUE would let Windows put the focus on the first control. This
+// dialog has none, and the focus must stay in the view.
+BOOL CSplashDlg::OnInitDialog()
+{
+	CDialog::OnInitDialog();
+	return FALSE;
+}
+
+void CSplashDlg::OnPaint()
+{
+	CPaintDC dc(this);
+
+	BITMAP bm;
+	m_bmCopyright.GetObject(sizeof(bm), &bm);
+
+	CDC dcMem;
+	dcMem.CreateCompatibleDC(&dc);
+	CBitmap* pOldBitmap = dcMem.SelectObject(&m_bmCopyright);
+	dc.BitBlt(0, 0, bm.bmWidth, bm.bmHeight, &dcMem, 0, 0, SRCCOPY);
+	dcMem.SelectObject(pOldBitmap);
+}
+
+// TETRIS.H, in CTetrisApp
+	virtual BOOL PreTranslateMessage(MSG* pMsg);
+
+// TETRIS.CPP: #include "splash.h". In InitInstance, after OnFileNew
+	CSplashDlg::Show(((CFrameWnd*)m_pMainWnd)->GetActiveView());
+
+BOOL CTetrisApp::PreTranslateMessage(MSG* pMsg)
+{
+	if (CSplashDlg::IsShown())
+	{
+		switch (pMsg->message)
+		{
+		case WM_KEYDOWN:
+		case WM_SYSKEYDOWN:
+		case WM_LBUTTONDOWN:
+		case WM_RBUTTONDOWN:
+		case WM_NCLBUTTONDOWN:
+		case WM_NCRBUTTONDOWN:
+			CSplashDlg::Hide();
+			return TRUE;            // swallowed
+		}
+	}
+	return CWinApp::PreTranslateMessage(pMsg);
+}
+
+// TETRIVW.CPP: #include "splash.h". In OnTimer, before Drop
+    if (m_bPaused || CSplashDlg::IsShown())
+        return;
+
+// In OnKillFocus
+    if (!m_bPaused && !CSplashDlg::IsShown())
+        OnGamePause();
+```
+
+`CDialog::Create` is protected: only a class of your own can create a modeless dialog, as `Show` does. `Create` builds the dialog hidden, because the template has no `WS_VISIBLE`, so nothing appears before the dialog is in its place. Its owner is the frame, so it stays above the frame and disappears with it.
+
+`CWinApp::Run` calls `PreTranslateMessage` for every message it takes from the queue, before `DispatchMessage`. The base class lets the window and its parents translate it, which is where the frame's accelerators are. Returning `TRUE` before that swallows the message: the first key moves nothing, and the first click opens no menu, as `While Keypressed Do Taste:=ReadKey` swallowed the key in the original.
+
+A click on the picture activates it before `WM_LBUTTONDOWN` arrives, and the view loses the focus. That is why `OnKillFocus` asks `IsShown`. `WM_TIMER` and `WM_PAINT` go on as before: the timer ticks, and the view ignores them.
+
+</details>
+
+### Step 3: Options
+
+Add **Game > Options...** with a dialog for three settings: the level a game starts on, the grid, and the automatic pause.
+
+<Api name="DDX_Text, DDX_Check, DDV_MinMaxInt" />
+
+What to do:
+
+1. In `CTetrisDoc`, add a member `int m_nStartLevel`, with `GetStartLevel` and `SetStartLevel`. The constructor sets it to 1, because in SDI the document lives as long as the program. `OnNewDocument` starts on this level, and `Drop` counts the levels from it: `m_nStartLevel + m_nLines / 10`, up to 10.
+2. In `CTetrisView`, add `BOOL m_bAutoPause`, `TRUE` at the start. `OnKillFocus` pauses only if it is set.
+3. In App Studio, make a dialog `IDD_OPTIONS` with the caption **Options**. Add the text **Start &level (1 to 10):** and an edit field `IDC_START_LEVEL` beside it, and two check boxes: **Show the &grid**, `IDC_GRID`, and **&Pause when Tetris is not active**, `IDC_AUTO_PAUSE`. Check the order of the controls with **Layout > Set Tab Order**: the text comes just before its edit field, so that <kbd>Alt</kbd>+<kbd>L</kbd> reaches it.
+4. Give it the class `COptionsDlg`, with the files `OPTIONS.H` and `OPTIONS.CPP`. With **Edit Variables...**, add the value variables `int m_nStartLevel` (from 1 to 10), `BOOL m_bGrid` and `BOOL m_bAutoPause`.
+5. Add **&Options...** to the menu **Game**, and a handler for it in `CTetrisView`. It copies the three settings into the dialog, calls `DoModal`, and copies them back if it returns `IDOK`. If the grid has changed, it invalidates the board.
+
+**Check:** **Options** shows the current settings. **OK** applies them: the grid appears at once, and the start level with the next **New Game**. A level of 0 or 11, or a letter, gives a message, and the dialog stays open. **Cancel** changes nothing. With the pause switched off, the game goes on behind the dialog.
+
+<details>
+<summary>Solution</summary>
+
+```cpp
+// TETRIDOC.H
+	// The level a new game starts on, 1 to MAX_LEVEL
+	int GetStartLevel() const
+		{ return m_nStartLevel; }
+	void SetStartLevel(int nLevel)
+		{ m_nStartLevel = nLevel; }
+protected:
+	int  m_nStartLevel;                 // kept from game to game
+
+// TETRIDOC.CPP
+CTetrisDoc::CTetrisDoc()
+{
+	// Only once: in SDI, New Game reuses the document
+	m_nStartLevel = 1;
+}
+
+// In OnNewDocument
+	m_nLevel  = m_nStartLevel;
+
+// In Drop
+	// A new level every 10 lines, from the start level on
+	m_nLevel = m_nStartLevel + m_nLines / 10;
+	if (m_nLevel > MAX_LEVEL)
+		m_nLevel = MAX_LEVEL;
+
+// OPTIONS.H, as ClassWizard writes it
+	//{{AFX_DATA(COptionsDlg)
+	enum { IDD = IDD_OPTIONS };
+	int		m_nStartLevel;
+	BOOL	m_bGrid;
+	BOOL	m_bAutoPause;
+	//}}AFX_DATA
+
+// OPTIONS.CPP, as ClassWizard writes it
+void COptionsDlg::DoDataExchange(CDataExchange* pDX)
+{
+	CDialog::DoDataExchange(pDX);
+	//{{AFX_DATA_MAP(COptionsDlg)
+	DDX_Text(pDX, IDC_START_LEVEL, m_nStartLevel);
+	DDV_MinMaxInt(pDX, m_nStartLevel, 1, 10);
+	DDX_Check(pDX, IDC_GRID, m_bGrid);
+	DDX_Check(pDX, IDC_AUTO_PAUSE, m_bAutoPause);
+	//}}AFX_DATA_MAP
+}
+
+// TETRIVW.H
+	BOOL    m_bAutoPause;   // pause when the view loses the focus
+	afx_msg void OnGameOptions();       // in the AFX_MSG block
+
+// TETRIVW.CPP: #include "options.h". In the constructor
+    m_bAutoPause = TRUE;
+
+void CTetrisView::OnKillFocus(CWnd* pNewWnd)
+{
+    CView::OnKillFocus(pNewWnd);
+    if (m_bAutoPause && !m_bPaused && !CSplashDlg::IsShown())
+        OnGamePause();
+}
+
+void CTetrisView::OnGameOptions()
+{
+    CTetrisDoc* pDoc = GetDocument();
+
+    COptionsDlg dlg;
+    dlg.m_nStartLevel = pDoc->GetStartLevel();
+    dlg.m_bGrid       = m_bGrid;
+    dlg.m_bAutoPause  = m_bAutoPause;
+    if (dlg.DoModal() != IDOK)
+        return;
+
+    pDoc->SetStartLevel(dlg.m_nStartLevel);     // from the next game on
+    m_bAutoPause = dlg.m_bAutoPause;
+    if (dlg.m_bGrid != m_bGrid)
+    {
+        m_bGrid = dlg.m_bGrid;
+        InvalidateRect(BoardRect(), FALSE);
+    }
+}
+```
+
+The handler belongs to the view, because two of the settings are the view's and it can reach the document. With the pause switched on, opening the dialog pauses the game: the dialog takes the focus from the view.
+
+</details>
+
+### Step 4: The colour of the board
+
+Add a button **Colour...** to the options, which opens the common dialog for colours, and a small field beside it that shows the colour. The board's background gets that colour.
+
+<Api name="CColorDialog" />
+<Api name="CWnd::OnCtlColor" />
+
+With 256 colours and no palette, only the 20 static colours are solid, as you saw in Lesson 7. Most colours of the dialog would be dithered. `CDC::GetNearestColor` returns the solid colour that a device context would use instead. The board takes that one.
+
+What to do:
+
+1. In `IDD_OPTIONS`, add the text **Board:**, an empty text `IDC_SAMPLE` with a border, and a button **&Colour...**, `IDC_COLOR`.
+2. In `COptionsDlg`, add by hand a public `COLORREF m_crBoard`, black at the start, and a protected `CBrush m_brSample`. Create the brush in `OnInitDialog`, because `m_crBoard` is set after the constructor.
+3. With ClassWizard, add a handler for `BN_CLICKED` of `IDC_COLOR`. It opens a `CColorDialog` with `m_crBoard`. After **OK**, it takes the nearest solid colour with a `CClientDC`, makes the brush again, and invalidates the sample.
+4. With ClassWizard, add a handler for `WM_CTLCOLOR`. For the sample, it returns the brush. For all other controls, it returns what `CDialog::OnCtlColor` returns.
+5. In `CTetrisView`, add `COLORREF m_crBoard` and `CBrush m_brBoard`, black at the start. `DrawBoard` fills the board with the brush instead of `PatBlt` with `BLACKNESS`. `OnGameOptions` passes the colour to the dialog, and takes it back.
+
+**Check:** **Colour...** opens the common dialog with the board's colour. After **OK**, the sample shows the colour. After **OK** in the options, the board has it, and the cells and the grid lie on it.
+
+<details>
+<summary>Solution</summary>
+
+```cpp
+// OPTIONS.H
+public:
+	// Not the value of a control: the Colour button sets it
+	COLORREF m_crBoard;
+protected:
+	CBrush m_brSample;          // paints the sample of the board colour
+
+	//{{AFX_MSG(COptionsDlg)
+	virtual BOOL OnInitDialog();
+	afx_msg void OnColor();
+	afx_msg HBRUSH OnCtlColor(CDC* pDC, CWnd* pWnd, UINT nCtlColor);
+	//}}AFX_MSG
+
+// OPTIONS.CPP, in the constructor
+	m_crBoard = RGB(0, 0, 0);
+
+BOOL COptionsDlg::OnInitDialog()
+{
+	CDialog::OnInitDialog();
+	m_brSample.CreateSolidBrush(m_crBoard);
+	return TRUE;
+}
+
+void COptionsDlg::OnColor()
+{
+	CColorDialog dlg(m_crBoard, CC_RGBINIT, this);
+	if (dlg.DoModal() != IDOK)
+		return;
+
+	CClientDC dc(this);
+	m_crBoard = dc.GetNearestColor(dlg.GetColor());
+
+	m_brSample.DeleteObject();
+	m_brSample.CreateSolidBrush(m_crBoard);
+	GetDlgItem(IDC_SAMPLE)->Invalidate();
+}
+
+HBRUSH COptionsDlg::OnCtlColor(CDC* pDC, CWnd* pWnd, UINT nCtlColor)
+{
+	if (pWnd->GetDlgCtrlID() == IDC_SAMPLE)
+		return (HBRUSH)m_brSample.GetSafeHandle();
+	return CDialog::OnCtlColor(pDC, pWnd, nCtlColor);
+}
+
+// TETRIVW.H
+	COLORREF m_crBoard;     // the colour of the empty board
+	CBrush  m_brBoard;      // a brush of that colour
+
+// TETRIVW.CPP, in the constructor
+    m_crBoard = RGB(0, 0, 0);
+    m_brBoard.CreateSolidBrush(m_crBoard);
+
+// In DrawBoard, instead of PatBlt
+    dcMem.FillRect(rcBoard, &m_brBoard);
+
+void CTetrisView::OnGameOptions()
+{
+    CTetrisDoc* pDoc = GetDocument();
+
+    COptionsDlg dlg;
+    dlg.m_nStartLevel = pDoc->GetStartLevel();
+    dlg.m_bGrid       = m_bGrid;
+    dlg.m_bAutoPause  = m_bAutoPause;
+    dlg.m_crBoard     = m_crBoard;
+    if (dlg.DoModal() != IDOK)
+        return;
+
+    pDoc->SetStartLevel(dlg.m_nStartLevel);     // from the next game on
+    m_bAutoPause = dlg.m_bAutoPause;
+    if (dlg.m_bGrid != m_bGrid || dlg.m_crBoard != m_crBoard)
+    {
+        m_bGrid = dlg.m_bGrid;
+        m_crBoard = dlg.m_crBoard;
+        m_brBoard.DeleteObject();
+        m_brBoard.CreateSolidBrush(m_crBoard);
+        InvalidateRect(BoardRect(), FALSE);
+    }
+}
+```
+
+`CC_RGBINIT` tells the common dialog to start with the given colour. **Cancel** in the options drops the new colour with the rest, because only `OnGameOptions` takes it over, after `IDOK`. `CDialog::OnCtlColor` gives the other controls the grey of `SetDialogBkColor`. Without it, they would be white on a grey dialog.
+
+</details>
+
+### Step 5: More than 32767 points
+
+The high score table needs the points, and they no longer fit. In Lesson 2, MEMVIEW showed that an `int` has 2 bytes in Windows 3.1, so it holds at most 32767. A row on level 10 gives 1000 points, so a good game passes that, and the points become negative. The original had the same limit with Pascal's `Integer`, but only earned points for the pieces.
+
+What to do:
+
+1. In `CTetrisDoc`, make the points a `long m_lPoints`, and `GetPoints` return `long`.
+2. In `DrawScore`, take the points as `long`, and print all three numbers with `"%ld"`.
+
+**Check:** the game plays as before. If you want to see it work, start on level 10 in the options.
+
+<details>
+<summary>Solution</summary>
+
+```cpp
+// TETRIDOC.H
+	long GetPoints() const              // more than an int's 32767
+		{ return m_lPoints; }
+protected:
+	long m_lPoints;
+
+// TETRIDOC.CPP: m_lPoints instead of m_nPoints, in OnNewDocument and Drop
+
+// TETRIVW.H
+	void DrawScore(CDC* pDC, int nLines, long lPoints, int nLevel);
+
+// TETRIVW.CPP, in DrawScore
+    char sz[16];
+    long al[3];
+    al[0] = nLines;
+    al[1] = lPoints;
+    al[2] = nLevel;
+    for (int i = 0; i < 3; i++)
+    {
+        wsprintf(sz, "%ld", al[i]);
+        pDC->TextOut(SCORE_X + 192, SCORE_Y + 8 + 50 * i, sz, lstrlen(sz));
+    }
+```
+
+`wsprintf` cannot know the types of its arguments. `"%d"` takes 2 bytes from the stack, and `"%ld"` takes 4. A `long` printed with `"%d"` prints its low half, and every argument after it is wrong too.
+
+</details>
+
+### Step 6: A name for the high score table
+
+At the end of a game that is good enough for the table, ask for the player's name. The table lives in `CTetrisApp`, because it lasts longer than a game. For now, it is an array of ten entries, best first. In Lesson 10, it becomes a collection that is saved to a file.
+
+<Api name="CDialog::OnInitDialog" />
+
+What to do:
+
+1. In `TETRIS.H`, add a structure `HIGHSCORE` with `CString strName`, MFC's string class, which manages its own memory and which Lesson 10 explains, `long lPoints`, and `int` members for the lines and the level. Give `CTetrisApp` an array `m_aScores[NUM_SCORES]`, with `NUM_SCORES = 10`, and a count `m_nScores`, 0 in the constructor.
+2. Add to `CTetrisApp` the functions `GetScoreCount`, `GetScore(int i)`, `IsHighScore(long lPoints)` and `AddHighScore(...)`. `IsHighScore` is true if the points are more than 0, and the table is not full or the points beat the last entry. `AddHighScore` inserts the game at its place, moves the ones below down by one, and returns the place.
+3. Make a dialog `IDD_NAME` with the caption **New High Score**: an empty text `IDC_MESSAGE` across the top, the text **Your &name:**, and an edit field `IDC_NAME`. Give it the class `CNameDlg`, in `NAMEDLG.H` and `NAMEDLG.CPP`, with a value variable `CString m_strName` of at most 20 characters.
+4. Add a public `long m_lPoints` to `CNameDlg`. With ClassWizard, add `OnInitDialog`. It puts the message, for example **3105 points: a place among the ten best!**, into `IDC_MESSAGE` with `SetDlgItemText`.
+5. In `CTetrisView`, add a helper `EnterHighScore` of your own. `OnTimer` calls it after `KillTimer` at the end of the game. If the points are good enough, it calls `UpdateWindow`, asks for the name, and adds the game.
+
+**Check:** at the end of the first game with points, **GAME OVER** appears, then the dialog with the points. The edit field has the focus. A name longer than 20 characters cannot be typed. **Cancel** adds nothing.
+
+<details>
+<summary>Solution</summary>
+
+```cpp
+// TETRIS.H
+struct HIGHSCORE
+{
+	CString strName;
+	long    lPoints;
+	int     nLines;
+	int     nLevel;
+};
+
+// In CTetrisApp
+public:
+	enum { NUM_SCORES = 10 };
+	int GetScoreCount() const
+		{ return m_nScores; }
+	const HIGHSCORE& GetScore(int i) const
+		{ return m_aScores[i]; }
+	BOOL IsHighScore(long lPoints) const;
+	int  AddHighScore(const CString& strName, long lPoints, int nLines, int nLevel);
+protected:
+	HIGHSCORE m_aScores[NUM_SCORES];    // best first
+	int       m_nScores;                // entries in use, 0 to 10
+
+// TETRIS.CPP, in the constructor
+	m_nScores = 0;
+
+BOOL CTetrisApp::IsHighScore(long lPoints) const
+{
+	if (lPoints <= 0)
+		return FALSE;
+	return m_nScores < NUM_SCORES ||
+	       lPoints > m_aScores[NUM_SCORES - 1].lPoints;
+}
+
+int CTetrisApp::AddHighScore(const CString& strName, long lPoints,
+                             int nLines, int nLevel)
+{
+	int i = 0;
+	while (i < m_nScores && m_aScores[i].lPoints >= lPoints)
+		i++;
+	if (i == NUM_SCORES)
+		return -1;
+
+	if (m_nScores < NUM_SCORES)
+		m_nScores++;
+	for (int j = m_nScores - 1; j > i; j--)     // the last one falls out
+		m_aScores[j] = m_aScores[j - 1];
+
+	m_aScores[i].strName = strName;
+	m_aScores[i].lPoints = lPoints;
+	m_aScores[i].nLines  = nLines;
+	m_aScores[i].nLevel  = nLevel;
+	return i;
+}
+
+// NAMEDLG.H
+	//{{AFX_DATA(CNameDlg)
+	enum { IDD = IDD_NAME };
+	CString	m_strName;
+	//}}AFX_DATA
+
+	long m_lPoints;             // shown in the message, not edited
+
+// NAMEDLG.CPP
+void CNameDlg::DoDataExchange(CDataExchange* pDX)
+{
+	CDialog::DoDataExchange(pDX);
+	//{{AFX_DATA_MAP(CNameDlg)
+	DDX_Text(pDX, IDC_NAME, m_strName);
+	DDV_MaxChars(pDX, m_strName, 20);
+	//}}AFX_DATA_MAP
+}
+
+BOOL CNameDlg::OnInitDialog()
+{
+	CDialog::OnInitDialog();
+
+	char sz[80];
+	wsprintf(sz, "%ld points: a place among the ten best!", m_lPoints);
+	SetDlgItemText(IDC_MESSAGE, sz);
+
+	return TRUE;    // the focus goes to the first control, the name
+}
+
+// TETRIVW.H
+	// The end of a game: a new entry in the high score table
+	void EnterHighScore();
+
+// TETRIVW.CPP: #include "namedlg.h". In OnTimer
+    if (pDoc->IsGameOver())
+    {
+        KillTimer(ID_TIMER_DROP);
+        EnterHighScore();
+    }
+
+// A helper of our own, not part of MFC
+void CTetrisView::EnterHighScore()
+{
+    CTetrisDoc* pDoc = GetDocument();
+    CTetrisApp* pApp = (CTetrisApp*)AfxGetApp();
+    if (!pApp->IsHighScore(pDoc->GetPoints()))
+        return;
+
+    // Paint GAME OVER now, before the dialog covers the window
+    UpdateWindow();
+
+    CNameDlg dlgName;
+    dlgName.m_lPoints = pDoc->GetPoints();
+    if (dlgName.DoModal() != IDOK)
+        return;
+
+    pApp->AddHighScore(dlgName.m_strName, pDoc->GetPoints(),
+                       pDoc->GetLines(), pDoc->GetLevel());
+}
+```
+
+A static text has no value for DDX, so `OnInitDialog` sets the message itself, after `CDialog::OnInitDialog` has filled the edit field. Returning `TRUE` lets Windows put the focus on the first control that takes it: the texts do not, so the edit field gets it.
+
+`UpdateWindow` sends `WM_PAINT` at once, if the window has an update region, instead of waiting for an empty queue. Without it, **GAME OVER** would appear only behind the dialog, once its message loop gets to the view. `DoModal` from inside `OnTimer` is safe here, because the timer is already stopped. The dialog takes the focus, and `OnGamePause` does nothing at the end of a game.
+
+</details>
+
+### Step 7: The high score table
+
+Show the table after a new entry, with that entry selected, and with **Game > High Scores...** at any time.
+
+<Api name="CListBox" />
+
+What to do:
+
+1. Make a dialog `IDD_HIGHSCORES` with the caption **High Scores**, about 220 by 150 dialog units. Add a list box `IDC_SCORES`. In its properties, switch **Sort** off, and **Use Tabstops** on. Above it, add four texts as column headings: **Name**, **Points**, **Lines** and **Level**. Leave only **OK**, centred at the bottom.
+2. Give it the class `CHighScoreDlg`, in `HISCORE.H` and `HISCORE.CPP`. With **Edit Variables...**, add a **Control** variable `CListBox m_lbScores`. Add by hand a public `int m_nSelect`, `-1` in the constructor.
+3. In `OnInitDialog`, set the tab stops of the list box with `SetTabStops`, and add one line per entry with `AddString`. Then select the entry `m_nSelect`, if it is not `-1`.
+4. Add **&High Scores...** to the menu **Game**, with a handler in `CTetrisApp` that shows the dialog.
+5. In `EnterHighScore`, show the dialog after `AddHighScore`, with the new place selected.
+
+**Check:** after a game with a new entry, the table shows it, selected. **Game > High Scores** shows the table without a selection, and an empty table before the first game. The headings stand above their columns.
+
+<details>
+<summary>Solution</summary>
+
+```cpp
+// HISCORE.H
+	//{{AFX_DATA(CHighScoreDlg)
+	enum { IDD = IDD_HIGHSCORES };
+	CListBox	m_lbScores;
+	//}}AFX_DATA
+
+	int m_nSelect;              // the entry to select, or -1 for none
+
+// HISCORE.CPP, in the constructor
+	m_nSelect = -1;
+
+void CHighScoreDlg::DoDataExchange(CDataExchange* pDX)
+{
+	CDialog::DoDataExchange(pDX);
+	//{{AFX_DATA_MAP(CHighScoreDlg)
+	DDX_Control(pDX, IDC_SCORES, m_lbScores);
+	//}}AFX_DATA_MAP
+}
+
+BOOL CHighScoreDlg::OnInitDialog()
+{
+	CDialog::OnInitDialog();    // DDX_Control attaches m_lbScores here
+
+	// Where the columns start, in dialog units from the left of the
+	// list box: name, points, lines, level
+	int anTabs[4] = { 16, 100, 140, 170 };
+	m_lbScores.SetTabStops(4, anTabs);
+
+	CTetrisApp* pApp = (CTetrisApp*)AfxGetApp();
+	char sz[80];
+	for (int i = 0; i < pApp->GetScoreCount(); i++)
+	{
+		const HIGHSCORE& hs = pApp->GetScore(i);
+		wsprintf(sz, "%d.\t%s\t%ld\t%d\t%d", i + 1, (LPCSTR)hs.strName,
+		         hs.lPoints, hs.nLines, hs.nLevel);
+		m_lbScores.AddString(sz);
+	}
+	if (m_nSelect >= 0)
+		m_lbScores.SetCurSel(m_nSelect);
+
+	return TRUE;
+}
+
+// TETRIS.CPP: #include "hiscore.h"
+void CTetrisApp::OnGameHighscores()
+{
+	CHighScoreDlg dlg;
+	dlg.DoModal();
+}
+
+// TETRIVW.CPP: #include "hiscore.h". At the end of EnterHighScore
+    CHighScoreDlg dlgScores;
+    dlgScores.m_nSelect = pApp->AddHighScore(dlgName.m_strName,
+        pDoc->GetPoints(), pDoc->GetLines(), pDoc->GetLevel());
+    dlgScores.DoModal();
+```
+
+The headings stand in the template at the left edge of the list box plus each tab stop: 7 + 16 = 23 for **Name**, 107, 147 and 177 for the others.
+
+The cast `(LPCSTR)hs.strName` matters. In the medium model, `CString` hands out a near pointer, 2 bytes. `wsprintf` is declared with `...`, so the compiler does not know that `%s` wants a far pointer, 4 bytes, and would pass 2. The cast to `LPCSTR`, which is `const char FAR*`, makes a far pointer with the data segment, as in Lesson 2.
+
+</details>
+
+### The result
+
+Tetris starts like the original, with the picture over the board, and has the dialogs of a Windows program. The new files of the solution, and the changed ones:
+
+<details>
+<summary>The complete solution</summary>
+
+<Code code={splashH} lang="cpp" title="SOLUTION\SPLASH.H" />
+
+<Code code={splashCpp} lang="cpp" title="SOLUTION\SPLASH.CPP" />
+
+<Code code={optionsH} lang="cpp" title="SOLUTION\OPTIONS.H" />
+
+<Code code={optionsCpp} lang="cpp" title="SOLUTION\OPTIONS.CPP" />
+
+<Code code={namedlgH} lang="cpp" title="SOLUTION\NAMEDLG.H" />
+
+<Code code={namedlgCpp} lang="cpp" title="SOLUTION\NAMEDLG.CPP" />
+
+<Code code={hiscoreH} lang="cpp" title="SOLUTION\HISCORE.H" />
+
+<Code code={hiscoreCpp} lang="cpp" title="SOLUTION\HISCORE.CPP" />
+
+<Code code={tetrisH} lang="cpp" title="SOLUTION\TETRIS.H" />
+
+<Code code={tetrisCpp} lang="cpp" title="SOLUTION\TETRIS.CPP" />
+
+<Code code={tetridocH} lang="cpp" title="SOLUTION\TETRIDOC.H" />
+
+<Code code={tetridocCpp} lang="cpp" title="SOLUTION\TETRIDOC.CPP" />
+
+<Code code={tetrivwH} lang="cpp" title="SOLUTION\TETRIVW.H" />
+
+<Code code={tetrivwCpp} lang="cpp" title="SOLUTION\TETRIVW.CPP" />
+
+`TETRIS.RC` gets the five dialogs, the bitmap and the three menu items, with **Pause** and its accelerator from Lesson 8.
+
+</details>
+
+## Check your understanding
+
+<Quiz
+	questions={[
+		{
+			q: 'The player clicks Cancel in the Options dialog. What do the members m_bGrid and m_nStartLevel of the dialog hold afterwards?',
+			options: [
+				'The values the player last typed and clicked in the dialog.',
+				'The values they had before DoModal, because OnCancel does no exchange.',
+				'Zero, because EndDialog resets the members of the dialog.',
+			],
+			answer: 1,
+			explain: 'CDialog::OnCancel calls EndDialog(IDCANCEL) without UpdateData(TRUE). Only OnOK copies the controls into the members.',
+		},
+		{
+			q: 'Why is the picture at the start made with new, and not as a local variable like the About box?',
+			options: [
+				'Because Create returns at once, and the dialog must outlive the function.',
+				'Because a dialog without a title bar must be allocated on the heap.',
+				'Because static members only work with objects made with new.',
+			],
+			answer: 0,
+			explain: 'A modeless dialog stays open after the function that created it has returned. A local object would be destroyed with the function. So it is made with new, and deletes itself in PostNcDestroy.',
+		},
+		{
+			q: 'A dialog in a template is 186 dialog units wide. How wide is it on the screen?',
+			options: [
+				'186 pixels on every screen, as the template says.',
+				'186 twentieths of a point, like a printed page.',
+				'It depends on the average character width of its font.',
+			],
+			answer: 2,
+			explain: 'A horizontal dialog unit is a quarter of the average character width of the dialog\'s font. With MS Sans Serif 8 on VGA, 186 units are about 280 pixels.',
+		},
+		{
+			q: 'Which line makes OK keep the Options dialog open when the start level is 12?',
+			options: [
+				'DDX_Text(pDX, IDC_START_LEVEL, m_nStartLevel)',
+				'DDV_MinMaxInt(pDX, m_nStartLevel, 1, 10)',
+				'if (dlg.DoModal() != IDOK) return;',
+			],
+			answer: 1,
+			explain: 'DDX_Text only checks that the text is a number. DDV_MinMaxInt checks the range during UpdateData(TRUE); if it fails, OnOK does not call EndDialog.',
+		},
+		{
+			q: 'What does WM_CTLCOLOR let a dialog decide?',
+			options: [
+				'Which colours the common dialog CColorDialog offers to the player.',
+				'Which of the 20 static colours the screen driver uses for the dialog.',
+				'Which brush a control uses for its background, before it paints itself.',
+			],
+			answer: 2,
+			explain: 'Each control asks its dialog with WM_CTLCOLOR before it paints. CDialog answers with the grey of SetDialogBkColor; the options dialog answers with its own brush for the sample.',
+		},
+	]}
+/>
+
+## Exercises
+
+1. **A picture that leaves by itself.** Many programs show their picture only for a few seconds. Remove it after five seconds, if no key came first.
+
+	<details>
+	<summary>Solution</summary>
+
+	A dialog is a window, so it can have a timer of its own. Start it in `OnInitDialog`, and add a handler for `WM_TIMER` with ClassWizard:
+
+	```cpp
+	// In CSplashDlg::OnInitDialog, before return FALSE
+		SetTimer(1, 5000, NULL);
+
+	void CSplashDlg::OnTimer(UINT nIDEvent)
+	{
+		Hide();
+	}
+	```
+
+	Windows removes the timer with the window, so `Hide` before the five seconds needs no `KillTimer`. If `SetTimer` fails, the picture stays until a key, as in the original.
+
+	</details>
+
+2. **No empty names.** The name dialog accepts an empty name, and the table then has an empty line. Write a validation function of your own, `DDV_NotEmpty`, that does not let **OK** close the dialog while the name is empty.
+
+	<details>
+	<summary>Solution</summary>
+
+	A DDV function checks only when the data goes from the controls to the members. To reject a value, it shows a message, and calls `pDX->Fail()`, which ends `UpdateData` with `FALSE` and puts the focus on the last control that DDX handled:
+
+	```cpp
+	// NAMEDLG.CPP, a function of our own, not part of MFC
+	static void DDV_NotEmpty(CDataExchange* pDX, const CString& str)
+	{
+		if (pDX->m_bSaveAndValidate && str.IsEmpty())
+		{
+			AfxMessageBox("Please enter a name.", MB_OK | MB_ICONEXCLAMATION);
+			pDX->Fail();
+		}
+	}
+
+	// In DoDataExchange, after the AFX_DATA_MAP block
+		DDV_NotEmpty(pDX, m_strName);
+	```
+
+	Put it after the ClassWizard markers, or ClassWizard may remove it the next time it writes the block. A name of blanks still passes.
+
+	</details>
+
+3. **The last name.** Most players type the same name every time. Offer the name of the last entry in the name dialog.
+
+	<details>
+	<summary>Solution</summary>
+
+	The application keeps it, as it keeps the table:
+
+	```cpp
+	// TETRIS.H, in CTetrisApp
+		CString m_strLastName;      // the name typed last, or empty
+
+	// TETRIVW.CPP, in EnterHighScore
+	    dlgName.m_strName = pApp->m_strLastName;
+	    if (dlgName.DoModal() != IDOK)
+	        return;
+	    pApp->m_strLastName = dlgName.m_strName;
+	```
+
+	`CDialog::OnInitDialog` puts the name into the edit field. When an edit field gets the focus from the dialog manager, Windows selects its whole text, so a new name simply replaces it.
+
+	</details>
+
+4. **Clear the table.** Add a button **Clear** to the high score table, which empties it after asking the player.
+
+	<details>
+	<summary>Solution</summary>
+
+	Add a public `ClearHighScores` to `CTetrisApp` that sets `m_nScores` to 0. Add a button `IDC_CLEAR` to `IDD_HIGHSCORES`, and a handler for its `BN_CLICKED`:
+
+	```cpp
+	void CHighScoreDlg::OnClear()
+	{
+		if (AfxMessageBox("Clear the high score table?",
+		                  MB_YESNO | MB_ICONQUESTION) != IDYES)
+			return;
+		((CTetrisApp*)AfxGetApp())->ClearHighScores();
+		m_lbScores.ResetContent();
+	}
+	```
+
+	The table in the application and the list box are two copies: the button must empty both. In Lesson 10, the table will be saved, and **Clear** becomes more serious.
+
+	</details>
+
+## Report back
+
+<Win31Window title="Feedback for Lesson 9" gray buttons={false} width="min(36rem, 100%)">
+1. App Studio: how do you make a new dialog, and where are its style and border? Is there a **Layout** menu with **Set Tab Order**? A screenshot of the dialog editor with the toolbox would help.
+2. ClassWizard: does it offer **Add Class** for a new dialog by itself? Which file names does it propose? Does it add the new `.CPP` to the project? How does **Edit Variables...** look, and where do the range and the length go? Screenshots would help.
+3. Step 1: does the picture sit nicely in the About box, or is the frame too big or too small for 200 by 100 pixels?
+4. Step 2: does the picture appear over the board without taking the focus? Does the first key start the game without moving the piece? And a click on the picture, and on the menu bar?
+5. Step 7: do the headings stand above their columns? The tab stops of a list box may use a different dialog unit than the template.
+6. Screenshots of the About box, the options, the colour dialog and the high score table. Please send `TETRIS.RC` and `RESOURCE.H` at the end.
+7. Anything that was wrong, unclear, too slow or too fast.
+</Win31Window>
+
+## Next
+
+In **Lesson 10**, the high score table becomes a collection of objects, and is saved to a file with `CArchive`, so that it outlives the program.
