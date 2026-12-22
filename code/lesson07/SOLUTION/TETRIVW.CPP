@@ -138,6 +138,7 @@ void CTetrisView::OnDraw(CDC* pDC)
     CTetrisDoc* pDoc = GetDocument();
 
     DrawBitmap(pDC, &m_bmTitle, (CLIENT_CX - 360) / 2, 10);
+    DrawBitmap(pDC, &m_bmScore, SCORE_X, SCORE_Y);
     DrawScore(pDC, pDoc->GetLines(), pDoc->GetPoints(), pDoc->GetLevel());
     DrawFrame(pDC);
     DrawBoard(pDC);
@@ -264,13 +265,11 @@ void CTetrisView::DrawBitmap(CDC* pDC, CBitmap* pBitmap, int x, int y)
     dcMem.SelectObject(pOldBitmap);
 }
 
-// The score panel and its three numbers.
+// The three numbers on the score panel. OnDraw copies the panel itself.
 void CTetrisView::DrawScore(CDC* pDC, int nLines, int nPoints, int nLevel)
 {
     if (!pDC->RectVisible(BitmapRect(&m_bmScore, SCORE_X, SCORE_Y)))
         return;
-
-    DrawBitmap(pDC, &m_bmScore, SCORE_X, SCORE_Y);
 
     CFont* pOldFont = pDC->SelectObject(&m_fontScore);
     pDC->SetTextColor(RGB(0, 0, 0));

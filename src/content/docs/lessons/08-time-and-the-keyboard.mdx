@@ -653,7 +653,7 @@ The changed files of the solution:
 
 	</details>
 
-4. **Only the numbers.** When a piece lands, `HINT_BOARD` invalidates the whole score panel, and `DrawScore` copies the bitmap before it prints the numbers. The original did less: `PunkteGeben` printed the new numbers with the panel's yellow as background, over the old ones. Do the same in Windows. Invalidate only the three fields where the numbers are, and let each number fill its field with yellow before it is drawn.
+4. **Only the numbers.** When a piece lands, `HINT_BOARD` invalidates the whole score panel, and `OnDraw` copies its bitmap before `DrawScore` prints the numbers. The original did less: `PunkteGeben` printed the new numbers with the panel's yellow as background, over the old ones. Do the same in Windows. Invalidate only the three fields where the numbers are, and let each number fill its field with yellow before it is drawn.
 
 	<details>
 	<summary>Solution</summary>
@@ -689,7 +689,7 @@ The changed files of the solution:
 
 	`ETO_OPAQUE` fills the whole field, not only the cells of the characters, so no digit of a longer old number is left over. The yellow is (255, 255, 0), one of the 20 static colours, so the background matches the bitmap exactly. A dithered colour would not work as a text background.
 
-	`DrawScore` still calls `DrawBitmap` first, and that is fine. In a full repaint, the bitmap draws the labels and the frames. When only the number fields are invalid, the DC clips the `BitBlt` to them, so GDI copies only those few pixels, and `ExtTextOut` covers them at once with the same yellow. The numbers still belong in `OnDraw`, and not straight onto the screen in `Drop`. The window must look right after every `WM_PAINT`, also after another window was on top of it.
+	`OnDraw` still copies the panel's bitmap first, and that is fine. In a full repaint, the bitmap draws the labels and the frames. When only the number fields are invalid, the DC clips the `BitBlt` to them, so GDI copies only those few pixels, and `ExtTextOut` covers them at once with the same yellow. The numbers still belong in `OnDraw`, and not straight onto the screen in `Drop`. The window must look right after every `WM_PAINT`, also after another window was on top of it.
 
 	</details>
 

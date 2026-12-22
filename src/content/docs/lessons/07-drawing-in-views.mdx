@@ -226,7 +226,8 @@ When only the piece is repainted, `OnDraw` still copies the title and the score 
 What to do:
 
 1. Add a helper `CRect BitmapRect(CBitmap* pBitmap, int x, int y)`, which returns the rectangle a bitmap covers at (x, y). Take the size from `GetObject`, as `DrawBitmap` does now.
-2. In `DrawBitmap`, return at once if the bitmap's rectangle is not visible. In `DrawScore`, do the same with the score panel, before the text.
+2. In `DrawBitmap`, return at once if the bitmap's rectangle is not visible.
+3. Move the copy of the score panel from `DrawScore` into `OnDraw`, as a call of `DrawBitmap` before `DrawScore`. `DrawScore` then prints only the numbers, and returns at once if the panel is not visible. Each function checks only what it draws itself.
 
 **Check:** the program looks as before. The work it saves is invisible, but it adds up in Lesson 8, when the piece moves several times a second.
 
@@ -255,7 +256,12 @@ void CTetrisView::DrawBitmap(CDC* pDC, CBitmap* pBitmap, int x, int y)
     dcMem.SelectObject(pOldBitmap);
 }
 
-// At the start of DrawScore
+// In OnDraw: the panel is now copied here, not in DrawScore
+    DrawBitmap(pDC, &m_bmTitle, (CLIENT_CX - 360) / 2, 10);
+    DrawBitmap(pDC, &m_bmScore, SCORE_X, SCORE_Y);
+    DrawScore(pDC, pDoc->GetLines(), pDoc->GetPoints(), pDoc->GetLevel());
+
+// At the start of DrawScore, instead of the DrawBitmap call
     if (!pDC->RectVisible(BitmapRect(&m_bmScore, SCORE_X, SCORE_Y)))
         return;
 ```
