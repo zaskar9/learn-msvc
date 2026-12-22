@@ -652,6 +652,17 @@ ON_WM_TIMER()       // calls  afx_msg void OnTimer(UINT nIDEvent);`,
 // calls  afx_msg void OnActivateApp(BOOL bActive, HTASK hTask);`,
 		desc: 'Handles <code>WM_ACTIVATEAPP</code>, which the top-level windows of a program get when the player switches to it (<code>bActive</code> is <code>TRUE</code>) or away from it (<code>FALSE</code>). <code>hTask</code> is the other program. In an SDI program, the frame window gets it, not the view.',
 	},
+	{
+		name: 'CWnd::OnKillFocus',
+		group: 'Windows',
+		lesson: 8,
+		proto: `ON_WM_KILLFOCUS()    // calls  afx_msg void OnKillFocus(CWnd* pNewWnd);
+ON_WM_SETFOCUS()     // calls  afx_msg void OnSetFocus(CWnd* pOldWnd);`,
+		desc: 'Handles <code>WM_KILLFOCUS</code>, which a window gets just before it loses the keyboard focus, and <code>WM_SETFOCUS</code>, just after it gets it. The focus goes elsewhere when the player switches to another program, minimizes this one, or opens a dialog or message box. Call the base class first.',
+		params: [
+			{ name: 'pNewWnd', text: 'The window that gets the focus, or <code>NULL</code>. It may be a temporary object, and may belong to another program: do not keep the pointer.' },
+		],
+	},
 
 	// Message maps
 	{

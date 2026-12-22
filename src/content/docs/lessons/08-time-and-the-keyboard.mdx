@@ -9,7 +9,10 @@ import Quiz from '../../../components/Quiz.astro';
 import Api from '../../../components/Api.astro';
 import ApiLink from '../../../components/ApiLink.astro';
 import CallChain from '../../../components/CallChain.astro';
-import Win31Window from '../../../components/Win31Window.astro';
+import Zoomable from '../../../components/Zoomable.astro';
+import classWizardKeyDown from '../../../assets/lesson08/classwizard-keydown.png';
+import gameplay from '../../../assets/lesson08/gameplay.png';
+import gameover from '../../../assets/lesson08/gameover.png';
 import tetridocH from '../../../../code/lesson08/SOLUTION/TETRIDOC.H?raw';
 import tetridocCpp from '../../../../code/lesson08/SOLUTION/TETRIDOC.CPP?raw';
 import tetrivwH from '../../../../code/lesson08/SOLUTION/TETRIVW.H?raw';
@@ -104,7 +107,7 @@ Remove the test position and the test command **Next Piece**, and start each gam
 
 What to do:
 
-1. In App Studio, delete **Next Piece** from the menu **Game**. With ClassWizard, delete the handler `OnGameNextpiece` of `CTetrisDoc`, and then the function itself in `TETRIDOC.CPP`.
+1. In App Studio, select **Next Piece** in the menu **Game**, and press <kbd>Del</kbd>. ClassWizard no longer lists `ID_GAME_NEXTPIECE` among the object IDs of `CTetrisDoc`, but the handler `OnGameNextpiece` is still among its member functions. Delete it there with **Delete Function**, and then the function itself in `TETRIDOC.CPP`. The symbol `ID_GAME_NEXTPIECE` stays in `RESOURCE.H`, where it does no harm.
 2. Delete the test position `aszTestBoard`.
 3. Add a protected member `NewPiece` to `CTetrisDoc`. Like `ElementWaehlen` and the start of the original's main loop, it chooses a random piece in its first rotation, with its top left corner in column 4 and row 0.
 4. In `OnNewDocument`, empty the board, and call `NewPiece`.
@@ -143,7 +146,10 @@ What to do:
 1. `GetPieceCells` computes the cells of the falling piece where it is. Generalize it into a protected `GetCells(int nRot, int x, int y, CPoint aCells[4])`, which computes them for any rotation and position, and let `GetPieceCells` call it.
 2. Add a protected `BOOL Fits(int nRot, int x, int y)`, as `Passt` and `TestePos` in the original: the piece fits if all four cells are on the board and empty. The top needs no check, because pieces never move up.
 3. Add the public operations `Move(int dx)` and `Rotate()`. Each computes the new position or rotation, and returns if it does not fit. Otherwise it takes it and calls `UpdateAllViews(NULL, HINT_PIECE)`.
-4. With ClassWizard, add a handler for `WM_KEYDOWN` to `CTetrisView`. Choose `CTetrisView` both as the class and as the object. For `VK_LEFT` and `VK_RIGHT`, it calls `Move`, and for `VK_SPACE` `Rotate`. Pass all other keys to `CView::OnKeyDown`.
+4. With ClassWizard, add a handler for `WM_KEYDOWN` to `CTetrisView`. Choose `CTetrisView` both as the class and as the object. The stub already ends with a call of `CView::OnKeyDown`. For `VK_LEFT` and `VK_RIGHT`, call `Move`, and for `VK_SPACE` `Rotate`. Pass all other keys to `CView::OnKeyDown`.
+
+<Zoomable src={classWizardKeyDown} alt="ClassWizard with the class CTetrisView and the object CTetrisView selected. The messages list shows WM_CANCELMODE, WM_CHAR, WM_CREATE, WM_DESTROY, WM_DROPFILES, WM_ERASEBKGND, WM_HSCROLL and the selected, marked WM_KEYDOWN. The member functions are OnGameGrid, OnKeyDown with ON_WM_KEYDOWN, and OnUpdateGameGrid. Description: Indicates when a nonsystem key is pressed." caption="A message handler: the class itself as the object, and a WM_ message." />
+
 5. In **How to Play**, change the first line: only the left and right arrow keys move the piece.
 
 **Check:** the arrow keys move the piece, and the space bar rotates it. At the walls, the piece stops, and a rotation that would cross a wall does not happen.
@@ -482,7 +488,13 @@ The points of a row use the level before it rises, so the tenth row still counts
 
 ### The result
 
-Tetris plays. The changed files of the solution:
+Tetris plays.
+
+<Zoomable src={gameplay} alt="The Tetris window during a game: an S piece falls in the middle of the board, a few pieces lie at the bottom, and the score panel shows 35 lines, 9279 points and level 4." caption="A game in progress." />
+
+<Zoomable src={gameover} alt="The Tetris window at the end of a game: pieces piled up to the top of the board, the score panel shows 64 lines, 26065 points and level 7, and the red picture GAME OVER, with a mirrored R, below it." caption="Game over, as in the original: the picture below the score panel." />
+
+The changed files of the solution:
 
 <details>
 <summary>The complete solution</summary>
@@ -573,7 +585,7 @@ Tetris plays. The changed files of the solution:
 
 	</details>
 
-2. **Pause.** Add **Game > Pause** with the key <kbd>P</kbd>. While paused, the timer stops, the keys do nothing, and the menu item has a check mark. It is gray when the game is over. **New Game** ends a pause.
+2. **Pause.** Add **Game > Pause** with the key <kbd>P</kbd>. While paused, the piece stands still, the keys do nothing, and the menu item has a check mark. It is gray when the game is over. **New Game** ends a pause.
 
 	<details>
 	<summary>Solution</summary>
@@ -584,18 +596,13 @@ Tetris plays. The changed files of the solution:
 	// TETRIVW.H
 	BOOL m_bPaused;
 
-	// In the constructor, and in OnInitialUpdate before SetTimer
+	// In the constructor, and in OnInitialUpdate
 	m_bPaused = FALSE;
 
 	void CTetrisView::OnGamePause()
 	{
-	    if (GetDocument()->IsGameOver())
-	        return;
-	    m_bPaused = !m_bPaused;
-	    if (m_bPaused)
-	        KillTimer(ID_TIMER_DROP);
-	    else
-	        SetTimer(ID_TIMER_DROP, m_nInterval, NULL);
+	    if (!GetDocument()->IsGameOver())
+	        m_bPaused = !m_bPaused;
 	}
 
 	void CTetrisView::OnUpdateGamePause(CCmdUI* pCmdUI)
@@ -604,35 +611,45 @@ Tetris plays. The changed files of the solution:
 	    pCmdUI->SetCheck(m_bPaused);
 	}
 
-	// At the start of OnKeyDown
+	// In OnTimer, before Drop: the timer keeps running, its ticks are ignored
 	    if (m_bPaused)
 	        return;
+
+	// At the start of OnKeyDown: while paused, all keys are passed on
+	    if (m_bPaused)
+	    {
+	        CView::OnKeyDown(nChar, nRepCnt, nFlags);
+	        return;
+	    }
 	```
 
-	The update handler calls `Enable` itself, so the item is gray exactly when the game is over. The check in `OnGamePause` is still needed, because the accelerator could arrive between two menu updates.
+	The timer could also be stopped with `KillTimer` and started again with `SetTimer`, which would give it back to Windows during the pause. But timers are scarce, and `SetTimer` could fail when the game goes on. Then the game would stand still without a word. Ignoring the ticks costs one `WM_TIMER` per row that does nothing, and cannot fail. While paused, nothing falls, so the game cannot end then, and `OnTimer` still stops the timer at the end of the game.
+
+	The keys that the game does not use are passed on to `CView::OnKeyDown`, as the ClassWizard stub does. During a pause, that is all keys. The update handler calls `Enable` itself, so the item is gray exactly when the game is over. The check in `OnGamePause` is still needed, because the accelerator could arrive between two menu updates.
 
 	</details>
 
-3. **Pause in the background.** When the player switches to another program, the game goes on without them. Pause it when the application is deactivated. Which window gets the message, and how does it reach the view?
+3. **Pause when the player looks away.** When the player switches to another program, the game goes on without them. Pause it automatically. Which message tells the view that the player has turned to something else?
 
 	<details>
 	<summary>Solution</summary>
 
-	<ApiLink name="CWnd::OnActivateApp" /> goes to top-level windows, so the frame gets it. With ClassWizard, add a handler for `WM_ACTIVATEAPP` to `CMainFrame`. It finds the view with `GetActiveView`, and calls a public member of it. Make `OnGamePause`'s work available as `void Pause(BOOL bPause)`.
+	<Api name="CWnd::OnKillFocus" />
+
+	The view loses the keyboard focus whenever the player stops playing: when they switch to another program, minimize Tetris, or open **How to Play** or **About**, whose boxes take the focus. With ClassWizard, add a handler for `WM_KILLFOCUS` to `CTetrisView`:
 
 	```cpp
-	// MAINFRM.CPP, which now includes tetridoc.h and tetrivw.h
-	void CMainFrame::OnActivateApp(BOOL bActive, HTASK hTask)
+	void CTetrisView::OnKillFocus(CWnd* pNewWnd)
 	{
-	    CFrameWnd::OnActivateApp(bActive, hTask);
-
-	    CTetrisView* pView = (CTetrisView*)GetActiveView();
-	    if (!bActive && pView != NULL)
-	        pView->Pause(TRUE);
+	    CView::OnKillFocus(pNewWnd);
+	    if (!m_bPaused)
+	        OnGamePause();
 	}
 	```
 
-	The game stays paused when the player comes back, until they press <kbd>P</kbd>. That is kinder than starting again at once.
+	`OnGamePause` does nothing at the end of the game. The game stays paused when the player comes back, until they press <kbd>P</kbd>. That is kinder than starting again at once.
+
+	Another way is <ApiLink name="CWnd::OnActivateApp" />, which tells a program that it is activated or deactivated. But only the top-level windows get it, so here the frame, which would have to find the view with `GetActiveView`. And it does not come for the program's own message boxes. `WM_KILLFOCUS` reaches the view directly, and covers both.
 
 	</details>
 
@@ -675,17 +692,6 @@ Tetris plays. The changed files of the solution:
 	`DrawScore` still calls `DrawBitmap` first, and that is fine. In a full repaint, the bitmap draws the labels and the frames. When only the number fields are invalid, the DC clips the `BitBlt` to them, so GDI copies only those few pixels, and `ExtTextOut` covers them at once with the same yellow. The numbers still belong in `OnDraw`, and not straight onto the screen in `Drop`. The window must look right after every `WM_PAINT`, also after another window was on top of it.
 
 	</details>
-
-## Report back
-
-<Win31Window title="Feedback for Lesson 8" gray buttons={false} width="min(36rem, 100%)">
-1. Step 1: how did you delete the menu item in App Studio? Did App Studio also remove `ID_GAME_NEXTPIECE` from `RESOURCE.H`? Please send `TETRIS.RC` and `RESOURCE.H` at the end.
-2. Step 2: how does ClassWizard show `WM_KEYDOWN` for `CTetrisView`? A screenshot would help.
-3. Steps 3 and 6: does the speed on level 1 feel like the original? Do the levels feel right?
-4. The new rules for points and levels: do you want them like this, or closer to the original?
-5. A screenshot of a game in progress, and one of **GAME OVER**.
-6. Anything that was wrong, unclear, too slow or too fast.
-</Win31Window>
 
 ## Next
 
