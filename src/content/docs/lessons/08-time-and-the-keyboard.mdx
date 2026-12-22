@@ -381,7 +381,7 @@ The original ends when a landed piece leaves a cell in the top row. Then it show
 What to do:
 
 1. Add a member `BOOL m_bGameOver`, a public `IsGameOver()`, and a protected `IsTopRowTaken()`, as `IstGameOver`. Set `m_bGameOver` to `FALSE` in `OnNewDocument`, before `NewPiece`.
-2. In `Drop`, after the points: if the top row is taken, the game is over. Otherwise, start the next piece. In `NewPiece`, end the game if the new piece does not fit.
+2. In `Drop`, after the points: if the top row is taken, the game is over. Otherwise, start the next piece. Either way, `Drop` ends with `UpdateAllViews(NULL, HINT_BOARD)`, or the end of the game is never painted. In `NewPiece`, end the game if the new piece does not fit.
 3. `Move`, `Rotate` and `Drop` do nothing while the game is over.
 4. In `CTetrisView::OnTimer`, stop the timer after `Drop` if the game is over.
 5. Copy `GAMEOVER.BMP` from `SOLUTION\RES` on the disk into your project's `RES` folder. It is the original's `GAMEOVER.PRW`, 200 by 60 pixels, with the dark red of its palette. Import it in App Studio as `IDB_GAMEOVER`.
