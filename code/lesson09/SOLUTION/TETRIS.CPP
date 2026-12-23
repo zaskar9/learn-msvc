@@ -65,8 +65,8 @@ BOOL CTetrisApp::InitInstance()
 	// create a new (empty) document
 	OnFileNew();
 
-	// The picture of the original, over the board, until a key is pressed
-	CSplashDlg::Show(((CFrameWnd*)m_pMainWnd)->GetActiveView());
+	// The picture of the original, until a key is pressed
+	CSplashDlg::Show(m_pMainWnd);
 
 	if (m_lpCmdLine[0] != '\0')
 	{

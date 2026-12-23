@@ -3,7 +3,6 @@
 
 #include "stdafx.h"
 #include "tetris.h"
-#include "tetridoc.h"
 #include "splash.h"
 
 #ifdef _DEBUG
@@ -42,31 +41,31 @@ END_MESSAGE_MAP()
 /////////////////////////////////////////////////////////////////////////////
 // Showing and hiding
 
-// Create the dialog, and show it in the middle of the board, where the
-// original put it. The template has no WS_VISIBLE, so nothing appears
-// before it is in its place, and SW_SHOWNOACTIVATE leaves the keyboard
-// focus in the view.
-void CSplashDlg::Show(CView* pView)
+// Create the dialog, exactly as big as the picture, in the middle of
+// its owner, the frame. The template has no WS_VISIBLE, so nothing
+// appears before it is in its place, and SW_SHOWNOACTIVATE leaves the
+// keyboard focus in the view.
+void CSplashDlg::Show(CWnd* pOwner)
 {
 	if (c_pSplash != NULL)
 		return;
 
-	CSplashDlg* pSplash = new CSplashDlg;
-	if (!pSplash->Create(CSplashDlg::IDD, pView->GetParentFrame()))
+	// Set before Create: from now on, the view must not pause when it
+	// loses the focus
+	c_pSplash = new CSplashDlg;
+	if (!c_pSplash->Create(CSplashDlg::IDD, pOwner))
 	{
-		delete pSplash;     // no window, so no PostNcDestroy
+		delete c_pSplash;   // no window, so no PostNcDestroy
+		c_pSplash = NULL;
 		return;
 	}
-	c_pSplash = pSplash;
 
 	BITMAP bm;
-	pSplash->m_bmCopyright.GetObject(sizeof(bm), &bm);
-	CPoint pt(BOARD_X + (CTetrisDoc::COLS * CELL - bm.bmWidth) / 2,
-	          BOARD_Y + (CTetrisDoc::ROWS * CELL - bm.bmHeight) / 2);
-	pView->ClientToScreen(&pt);
-	pSplash->SetWindowPos(NULL, pt.x, pt.y, bm.bmWidth, bm.bmHeight,
-	                      SWP_NOZORDER | SWP_NOACTIVATE);
-	pSplash->ShowWindow(SW_SHOWNOACTIVATE);
+	c_pSplash->m_bmCopyright.GetObject(sizeof(bm), &bm);
+	c_pSplash->SetWindowPos(NULL, 0, 0, bm.bmWidth, bm.bmHeight,
+	                        SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
+	c_pSplash->CenterWindow();
+	c_pSplash->ShowWindow(SW_SHOWNOACTIVATE);
 }
 
 // A modeless dialog ends with DestroyWindow, not with EndDialog.

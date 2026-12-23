@@ -171,7 +171,7 @@ Copy `C:\LEARN\TETRIS9` to `C:\LEARN\TETRIS10` in File Manager, and open `TETRIS
 
 Add **Game > Options...** with a dialog for three settings: the level a game starts on, the grid, and the automatic pause.
 
-#### 1a: The settings in the document and the view
+#### The settings in the document and the view
 
 1. In `CTetrisDoc`, add a member `int m_nStartLevel`, with `GetStartLevel` and `SetStartLevel`. The constructor sets it to 1, because in SDI the document lives as long as the program. `OnNewDocument` starts on this level, and `Drop` counts the levels from it: `m_nStartLevel + m_nLines / 10`, up to 10.
 2. In `CTetrisView`, add `BOOL m_bAutoPause`, `TRUE` in the constructor. `OnKillFocus` pauses only if it is set.
@@ -223,7 +223,7 @@ void CTetrisView::OnKillFocus(CWnd* pNewWnd)
 
 </details>
 
-#### 1b: The template
+#### The template
 
 1. In App Studio, make a dialog `IDD_OPTIONS` with the caption **Options**. Keep **OK** and **Cancel**.
 2. Add the text **Start &level (1 to 10):** and an edit field `IDC_START_LEVEL` beside it.
@@ -232,12 +232,12 @@ void CTetrisView::OnKillFocus(CWnd* pNewWnd)
 
 **Check:** **Layout > Test** in App Studio shows the dialog. <kbd>Tab</kbd> and <kbd>Alt</kbd>+<kbd>L</kbd> move the focus as expected.
 
-#### 1c: The class and its variables
+#### The class and its variables
 
 1. With ClassWizard, give the dialog the class `COptionsDlg`, with the files `OPTIONS.H` and `OPTIONS.CPP`.
 2. With **Edit Variables...**, add the value variables `int m_nStartLevel` for `IDC_START_LEVEL`, with the range 1 to 10, `BOOL m_bGrid` for `IDC_GRID`, and `BOOL m_bAutoPause` for `IDC_AUTO_PAUSE`.
 
-**Check:** `OPTIONS.H` has the three members between the `AFX_DATA` markers, and `DoDataExchange` has four lines, as in the example in "Dialog data exchange".
+**Check:** `OPTIONS.H` has the three members between the `AFX_DATA` markers, and `DoDataExchange` has four lines.
 
 <details>
 <summary>Solution</summary>
@@ -266,10 +266,10 @@ void COptionsDlg::DoDataExchange(CDataExchange* pDX)
 
 </details>
 
-#### 1d: The command
+#### The command
 
 1. Add **&Options...** to the menu **Game**, below a separator, and give `CTetrisView` a handler for it with ClassWizard. The view owns two of the settings, and can reach the document for the third. Include `options.h` in `TETRIVW.CPP`.
-2. The handler copies the three settings into the dialog, calls `DoModal`, and copies them back if it returns `IDOK`, as the caller in the example. If the grid has changed, it invalidates the board.
+2. The handler copies the three settings into the dialog, calls `DoModal`, and copies them back if it returns `IDOK`. If the grid has changed, it invalidates the board.
 
 **Check:** **Options** shows the current settings. **OK** applies them: the grid appears at once, and the start level with the next **New Game**. A level of 0 or 11, or a letter, gives a message, and the dialog stays open. **Cancel** changes nothing. With the pause switched off, the game goes on behind the dialog.
 
@@ -312,7 +312,7 @@ Add a button **Colour...** to the options, which opens the common dialog for col
 
 <Api name="CColorDialog" />
 
-#### 2a: The controls and the members
+#### The controls and the members
 
 1. In `IDD_OPTIONS`, add the text **Board:**, an empty text `IDC_SAMPLE` with a border, and a button **&Colour...**, `IDC_COLOR`.
 2. In `COptionsDlg`, add by hand a public `COLORREF m_crBoard`, black in the constructor. It is not a control's value, so it has no DDX line.
@@ -320,7 +320,7 @@ Add a button **Colour...** to the options, which opens the common dialog for col
 
 **Check:** the dialog shows the new controls. The button does nothing yet.
 
-#### 2b: The common dialog
+#### The common dialog
 
 1. With ClassWizard, add a handler for `BN_CLICKED` of `IDC_COLOR` to `COptionsDlg`.
 2. It constructs a `CColorDialog` with `m_crBoard` and `CC_RGBINIT`, and calls `DoModal`. After `IDOK`, it takes `GetColor`, turns it into the nearest solid colour with a `CClientDC` of the dialog, and keeps that in `m_crBoard`.
@@ -361,15 +361,15 @@ void COptionsDlg::OnColor()
 
 </details>
 
-#### 2c: The sample
-
-<ApiLink name="CWnd::OnCtlColor" />
+#### The sample
 
 1. Add a protected `CBrush m_brSample` to `COptionsDlg`. With ClassWizard, add `OnInitDialog`, and create the brush there with `m_crBoard`. Not in the constructor: the caller sets `m_crBoard` after the constructor, before `DoModal`.
 2. With ClassWizard, add a handler for `WM_CTLCOLOR`. For the control `IDC_SAMPLE`, it returns `m_brSample`. For all others, it returns what `CDialog::OnCtlColor` returns.
 3. In `OnColor`, after the new colour, make the brush again, and invalidate the sample.
 
 **Check:** the sample shows the board's colour when the dialog opens, and the new one after the common dialog.
+
+**See also:** <ApiLink name="CWnd::OnCtlColor" />
 
 <details>
 <summary>Solution</summary>
@@ -413,7 +413,7 @@ HBRUSH COptionsDlg::OnCtlColor(CDC* pDC, CWnd* pWnd, UINT nCtlColor)
 
 </details>
 
-#### 2d: The board
+#### The board
 
 1. `DrawBoard` fills the board with `m_brBoard` instead of `PatBlt` with `BLACKNESS`.
 2. In `OnGameOptions`, take the colour back with the other settings. If the grid or the colour has changed, make `m_brBoard` again, and invalidate the board.
@@ -507,7 +507,7 @@ protected:
 
 At the end of a game that is good enough for the table, ask for the player's name. The table lives in `CTetrisApp`, because it lasts longer than a game. For now, it is an array of ten entries, best first. In Lesson 11, it becomes a collection that is saved to a file.
 
-#### 4a: The table
+#### The table
 
 1. In `TETRIS.H`, add a structure `HIGHSCORE` with `CString strName`, `long lPoints`, and `int` members for the lines and the level. `CString` is MFC's string class: it manages its own memory, and can be assigned and compared like a number. Lesson 11 explains it.
 2. Give `CTetrisApp` an array `m_aScores[NUM_SCORES]`, with `NUM_SCORES = 10`, and a count `m_nScores`, 0 in the constructor.
@@ -577,13 +577,13 @@ int CTetrisApp::AddHighScore(const CString& strName, long lPoints,
 
 </details>
 
-#### 4b: The dialog
+#### The dialog
 
 1. Make a dialog `IDD_NAME` with the caption **New High Score**: an empty text `IDC_MESSAGE` across the top, the text **Your &name:**, and an edit field `IDC_NAME`.
 2. Give it the class `CNameDlg`, in `NAMEDLG.H` and `NAMEDLG.CPP`, with a value variable `CString m_strName` of at most 20 characters.
 3. Add a public `long m_lPoints` by hand. With ClassWizard, add `OnInitDialog`. It puts the message, for example **3105 points: a place among the ten best!**, into `IDC_MESSAGE` with `SetDlgItemText`.
 
-**Check:** the program builds. The dialog appears in 4c.
+**Check:** the program builds. The dialog appears with the next sub-step.
 
 <details>
 <summary>Solution</summary>
@@ -625,7 +625,7 @@ Returning `TRUE` lets Windows put the focus on the first control that takes it. 
 
 </details>
 
-#### 4c: At the end of a game
+#### At the end of a game
 
 1. In `CTetrisView`, add a helper `EnterHighScore` of your own. `OnTimer` calls it after `KillTimer` at the end of the game. Include `namedlg.h` in `TETRIVW.CPP`.
 2. If the points are good enough, it calls `UpdateWindow`, asks for the name with the points in `m_lPoints`, and adds the game after `IDOK`. The application is `(CTetrisApp*)AfxGetApp()`.
@@ -676,7 +676,7 @@ void CTetrisView::EnterHighScore()
 
 Show the table after a new entry, with that entry selected, and with **Game > High Scores...** at any time.
 
-#### 5a: The template and the class
+#### The template and the class
 
 1. Make a dialog `IDD_HIGHSCORES` with the caption **High Scores**, about 220 by 150 dialog units. Add a list box `IDC_SCORES`. In its properties, switch **Sort** off, and **Use Tabstops** on. Leave only **OK**, centred at the bottom.
 2. Above the list box, add four texts as column headings: **Name**, **Points**, **Lines** and **Level**, at 16, 100, 140 and 170 dialog units right of the list box's left edge.
@@ -684,7 +684,7 @@ Show the table after a new entry, with that entry selected, and with **Game > Hi
 
 **Check:** the program builds.
 
-#### 5b: Filling the list
+#### Filling the list
 
 1. With ClassWizard, add `OnInitDialog`. After the base class, set the tab stops with `SetTabStops`: 16, 100, 140 and 170.
 2. Add one line per entry with `AddString`: the place, a tab, the name, a tab, the points, and so on, made with `wsprintf`. Pass the name as `(LPCSTR)hs.strName`: see the note in the solution.
@@ -742,7 +742,7 @@ The cast `(LPCSTR)hs.strName` matters. In the medium model, `CString` hands out 
 
 </details>
 
-#### 5c: Showing the table
+#### Showing the table
 
 1. Add **&High Scores...** to the menu **Game**, with a handler in `CTetrisApp` that shows the dialog. The table is the application's. Include `hiscore.h` in `TETRIS.CPP`.
 2. In `EnterHighScore`, show the dialog after `AddHighScore`, with the new place in `m_nSelect`. Include `hiscore.h` in `TETRIVW.CPP`.
@@ -942,7 +942,7 @@ Tetris has the dialogs of a Windows program: options, a name entry and a high sc
 <Win31Window title="Feedback for Lesson 10" gray buttons={false} width="min(36rem, 100%)">
 1. Were the concept sections enough to do each sub-step without the solution? Where was it still too brief?
 2. ClassWizard: how do **Edit Variables...** and **Add Variable...** look, and where do the range and the length go? Screenshots would help.
-3. Step 1b: is there a **Layout** menu with **Set Tab Order** and **Test**?
+3. Step 1: is there a **Layout** menu with **Set Tab Order** and **Test**?
 4. Step 5: do the headings stand above their columns? The tab stops of a list box may use a different dialog unit than the template.
 5. Screenshots of the options, the colour dialog, the name entry and the high score table. Please send `TETRIS.RC` and `RESOURCE.H` at the end.
 6. Anything that was wrong, unclear, too slow or too fast.

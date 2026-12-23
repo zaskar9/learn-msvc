@@ -12,7 +12,7 @@ public:
 	CSplashDlg(CWnd* pParent = NULL);	// standard constructor
 
 // Our own, not part of MFC: there is at most one picture at a time
-	static void Show(CView* pView);     // over the board of this view
+	static void Show(CWnd* pOwner);     // in the middle of the owner
 	static void Hide();
 	static BOOL IsShown()
 		{ return c_pSplash != NULL; }

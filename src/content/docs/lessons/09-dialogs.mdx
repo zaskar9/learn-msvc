@@ -33,7 +33,7 @@ After this lesson you will be able to:
 - create and destroy a modeless dialog, and keep its C++ object and its window in step,
 - see every message before it is dispatched, with `PreTranslateMessage`.
 
-At the end of this lesson, Tetris starts as the original did: with its picture over the board, until a key is pressed. The About box shows the same picture.
+At the end of this lesson, Tetris starts as the original did: with its picture, until a key is pressed. The About box shows the same picture.
 
 ## Dialogs
 
@@ -103,6 +103,7 @@ These functions of `CWnd` work on any window, a control as much as a dialog or t
 | `GetClientRect(&rc)` | the rectangle of its inside, in its own client coordinates |
 | `MoveWindow(x, y, cx, cy)` | moves and sizes it |
 | `SetWindowPos(...)` | moves and sizes it, with flags: for example without activating it |
+| `CenterWindow()` | centres a dialog or other popup over its owner |
 | `DestroyWindow()` | destroys the window, and its children with it |
 
 `SetDlgItemText(nID, "...")` is short for `GetDlgItem(nID)->SetWindowText("...")`.
@@ -261,7 +262,7 @@ This lesson needs **Pause** from Exercises 2 and 3 of Lesson 8: the command, its
 
 The original showed a picture when it started, `COPY.PRW`: a grey panel that says **TETRIS by Michael Grossniklaus**. Put it into the About box that AppWizard made. A static control of Windows 3.1 can show an icon, but not a bitmap, so the dialog paints the picture itself. A frame from the toolbox marks the place in the template.
 
-#### 1a: The template
+#### The template
 
 1. Copy `RES\COPY.BMP` from the `SOLUTION` folder into your `RES` folder. It is the original's `COPY.PRW`, 200 by 100 pixels, in the greys of the Windows palette. In App Studio, import it as `IDB_COPYRIGHT`.
 2. Open the dialog `IDD_ABOUTBOX`. Delete the icon and the two lines of text. Make the dialog about 200 by 130 dialog units, and give it the caption **About Tetris**.
@@ -270,17 +271,17 @@ The original showed a picture when it started, `COPY.PRW`: a grey panel that say
 
 **Check:** build and run. **Help > About Tetris** shows the new layout, with a black frame where the picture will go.
 
-#### 1b: The place of the picture
+#### The place of the picture
 
-The frame is a control, so it would paint over the picture. In `OnInitDialog`, take its place in the dialog's client coordinates, keep it, and hide the frame. This is the example from "Screen and client coordinates", with the frame instead of **Cancel**.
-
-<ApiLink name="CWnd::GetDlgItem" /> <ApiLink name="CWnd: position and size" /> <ApiLink name="CWnd::ShowWindow" />
+The frame is a control, so it would paint over the picture. In `OnInitDialog`, take its place in the dialog's client coordinates, keep it, and hide the frame.
 
 1. In ClassWizard, choose the class `CAboutDlg`, and add a handler for `WM_INITDIALOG`. ClassWizard writes `OnInitDialog` with a call of `CDialog::OnInitDialog` and `return TRUE`.
 2. Add a member `CRect m_rcPicture` to `CAboutDlg` by hand. The class is in `TETRIS.CPP`, because AppWizard put it there.
-3. In `OnInitDialog`, get the frame with `GetDlgItem(IDC_PICTURE)`. Put its rectangle into `m_rcPicture` with `GetWindowRect`, and convert it with the dialog's `ScreenToClient`. Then hide the frame with `ShowWindow(SW_HIDE)`.
+3. In `OnInitDialog`, put the frame's place into `m_rcPicture`, and hide the frame.
 
 **Check:** the About box shows an empty grey place where the frame was.
+
+**See also:** <ApiLink name="CWnd::GetDlgItem" />, <ApiLink name="CWnd: position and size" />, <ApiLink name="CWnd::ShowWindow" />
 
 <details>
 <summary>Solution</summary>
@@ -313,14 +314,14 @@ BOOL CAboutDlg::OnInitDialog()
 
 </details>
 
-#### 1c: The picture
-
-<ApiLink name="CDC: bitmaps" /> <ApiLink name="CBitmap" />
+#### The picture
 
 1. Add a member `CBitmap m_bmCopyright` to `CAboutDlg`, and load `IDB_COPYRIGHT` in the constructor.
 2. With ClassWizard, add a handler for `WM_PAINT`. Copy the bitmap into the middle of `m_rcPicture`, as `DrawBitmap` in the view copies its bitmaps. The bitmap's size is in a `BITMAP` from `GetObject`.
 
 **Check:** the About box shows the picture of the original, on the grey of the dialog, with its own white and dark grey edges.
+
+**See also:** <ApiLink name="CDC: bitmaps" />, <ApiLink name="CBitmap" />
 
 <details>
 <summary>Solution</summary>
@@ -366,11 +367,11 @@ The picture's greys are those of the dialog, (192, 192, 192), (128, 128, 128) an
 
 ### Step 2: The picture at the start
 
-The original showed the picture over the board when it started, and waited for a key. Do the same with a modeless dialog: the window appears, the picture lies over the board, and the first key or click removes it. Until then, the game waits.
+The original showed the picture in the middle of the screen when it started, and waited for a key. Do the same with a modeless dialog, in the middle of the Tetris window: the window appears with the picture, and the first key or click removes it. Until then, the game waits.
 
 There is only ever one picture. So the class keeps a pointer to it in a static member, `c_pSplash`, and offers three static functions of its own: `Show`, `Hide` and `IsShown`. Static, because the callers have no object: the application and the view only ask the class.
 
-#### 2a: The template and the class
+#### The template and the class
 
 1. In App Studio, make a new dialog `IDD_SPLASH`. Delete **OK** and **Cancel**. In its properties, choose the style **Popup**, no title bar, and the border **None**. Its size does not matter.
 2. With ClassWizard (<kbd>Ctrl</kbd>+<kbd>W</kbd>) in App Studio, give it a class: ClassWizard offers **Add Class** for a dialog without one. Call it `CSplashDlg`, with the files `SPLASH.H` and `SPLASH.CPP`.
@@ -378,18 +379,18 @@ There is only ever one picture. So the class keeps a pointer to it in a static m
 
 **Check:** the program builds. Nothing is shown yet.
 
-#### 2b: Create and show it
+#### Create and show it
 
-<ApiLink name="CDialog::Create" />
+`Show` keeps the pointer in `c_pSplash` as soon as the object exists, before `Create`. It shows the dialog with `SW_SHOWNOACTIVATE`, so that the view keeps the keyboard focus and gets the first key.
 
-`Show` creates the dialog as the **Find** dialog in "Modal and modeless dialogs" does, with two differences. It keeps the pointer in `c_pSplash`. And it shows the dialog with `SW_SHOWNOACTIVATE`, so that the view keeps the keyboard focus and gets the first key.
-
-1. In `SPLASH.H`, declare `static CSplashDlg* c_pSplash` (protected) and `static void Show(CView* pView)` (public). In `SPLASH.CPP`, define `c_pSplash` with the value `NULL`.
-2. Write `Show`. If `c_pSplash` is not `NULL`, it returns. Otherwise it makes the object with `new`, calls `Create` with `IDD` and the view's frame (`pView->GetParentFrame()`) as owner, keeps the pointer in `c_pSplash`, and calls `ShowWindow(SW_SHOWNOACTIVATE)`. If `Create` fails, it deletes the object.
+1. In `SPLASH.H`, declare `static CSplashDlg* c_pSplash` (protected) and `static void Show(CWnd* pOwner)` (public). In `SPLASH.CPP`, define `c_pSplash` with the value `NULL`.
+2. Write `Show`. If a picture is shown already, it does nothing. Otherwise it creates the dialog with `pOwner` as owner, and shows it. If `Create` fails, it deletes the object, and sets `c_pSplash` back to `NULL`.
 3. With ClassWizard, add `OnInitDialog`, and let it return `FALSE`. The dialog has no control for the focus, and `TRUE` would take the focus away from the view.
-4. In `CTetrisApp::InitInstance`, after `OnFileNew`, call `CSplashDlg::Show` with the view: `((CFrameWnd*)m_pMainWnd)->GetActiveView()`. `OnFileNew` has created the frame and the view, and shown them. Include `splash.h` in `TETRIS.CPP`.
+4. In `CTetrisApp::InitInstance`, after `OnFileNew`, call `CSplashDlg::Show` with the frame, `m_pMainWnd`. `OnFileNew` has created the frame and the view, and shown them. Include `splash.h` in `TETRIS.CPP`.
 
-**Check:** Tetris starts, and the picture appears, but not over the board yet: the template's position still applies, and its size in dialog units is only about that of the bitmap. The game runs underneath. The picture stays until you close Tetris.
+**Check:** Tetris starts, and the picture appears, but not in the middle of the window yet: the template's position still applies, and its size in dialog units is only about that of the bitmap. The picture stays until you close Tetris.
+
+**See also:** <ApiLink name="CDialog::Create" />, <ApiLink name="CWnd::ShowWindow" />
 
 <details>
 <summary>Solution</summary>
@@ -398,7 +399,7 @@ There is only ever one picture. So the class keeps a pointer to it in a static m
 // SPLASH.H
 public:
 // Our own, not part of MFC: there is at most one picture at a time
-	static void Show(CView* pView);     // over the board of this view
+	static void Show(CWnd* pOwner);     // in the middle of the owner
 
 protected:
 	static CSplashDlg* c_pSplash;       // the one on the screen, or NULL
@@ -412,19 +413,21 @@ protected:
 // SPLASH.CPP
 CSplashDlg* CSplashDlg::c_pSplash = NULL;
 
-void CSplashDlg::Show(CView* pView)
+void CSplashDlg::Show(CWnd* pOwner)
 {
 	if (c_pSplash != NULL)
 		return;
 
-	CSplashDlg* pSplash = new CSplashDlg;
-	if (!pSplash->Create(CSplashDlg::IDD, pView->GetParentFrame()))
+	// Set before Create: from now on, the view must not pause when it
+	// loses the focus
+	c_pSplash = new CSplashDlg;
+	if (!c_pSplash->Create(CSplashDlg::IDD, pOwner))
 	{
-		delete pSplash;     // no window, so no PostNcDestroy
+		delete c_pSplash;   // no window, so no PostNcDestroy
+		c_pSplash = NULL;
 		return;
 	}
-	c_pSplash = pSplash;
-	pSplash->ShowWindow(SW_SHOWNOACTIVATE);
+	c_pSplash->ShowWindow(SW_SHOWNOACTIVATE);
 }
 
 // TRUE would let Windows put the focus on the first control. This
@@ -452,25 +455,25 @@ void CSplashDlg::OnPaint()
 }
 
 // TETRIS.CPP: #include "splash.h". In InitInstance, after OnFileNew
-	// The picture of the original, over the board, until a key is pressed
-	CSplashDlg::Show(((CFrameWnd*)m_pMainWnd)->GetActiveView());
+	// The picture of the original, until a key is pressed
+	CSplashDlg::Show(m_pMainWnd);
 ```
 
-`Show` is a member of `CSplashDlg`, so it may call the protected `Create`. `Create` builds the dialog hidden, because the template has no `WS_VISIBLE`. The owner is the frame, so the picture stays above it, and Windows destroys the dialog's window with the frame. The object is not deleted yet: that comes in 2c.
+`Show` is a member of `CSplashDlg`, so it may call the protected `Create`. `Create` builds the dialog hidden, if the template has no `WS_VISIBLE`. The owner is the frame, so the picture stays above it, and Windows destroys the dialog's window with the frame. The object is not deleted yet: that comes with the next sub-step.
 
 </details>
 
-#### 2c: Remove it with the first key or click
+#### Remove it with the first key or click
 
-<ApiLink name="CWinApp::PreTranslateMessage" /> <ApiLink name="CDialog::Create" />
+The view would get the first key, and the frame would get a click on the menu bar. `CTetrisApp::PreTranslateMessage` sees both first.
 
-The view would get the first key, and the frame would get a click on the menu bar. `CTetrisApp::PreTranslateMessage` sees both first, as <kbd>F1</kbd> in "The first look at every message".
-
-1. Add `static void Hide()` and `static BOOL IsShown()` to `CSplashDlg`. `IsShown` returns whether `c_pSplash` is not `NULL`. `Hide` calls `DestroyWindow` on `c_pSplash`, if there is one.
-2. Override `PostNcDestroy` in `CSplashDlg` by hand. It sets `c_pSplash` back to `NULL`, and deletes the object.
+1. Add the static functions `Hide` and `IsShown` to `CSplashDlg`.
+2. Override `PostNcDestroy` in `CSplashDlg` by hand, so that the object goes with its window, and the class knows that no picture is shown any more.
 3. Override `PreTranslateMessage` in `CTetrisApp` by hand. While the picture is shown, these messages remove it and are swallowed: `WM_KEYDOWN` and `WM_SYSKEYDOWN`, `WM_LBUTTONDOWN` and `WM_RBUTTONDOWN` in a client area, and `WM_NCLBUTTONDOWN` and `WM_NCRBUTTONDOWN` on a caption, border or menu bar. All other messages go to the base class.
 
 **Check:** the first key, or a click anywhere in the Tetris window, removes the picture. The key does not move the piece. A click on the menu bar does not open the menu.
+
+**See also:** <ApiLink name="CWinApp::PreTranslateMessage" />, <ApiLink name="CDialog::Create" />
 
 <details>
 <summary>Solution</summary>
@@ -533,44 +536,42 @@ The original swallowed its key too: `While Keypressed Do Taste:=ReadKey` emptied
 
 </details>
 
-#### 2d: Over the board, in its own size
+#### In the middle of the window
 
-<ApiLink name="CWnd: position and size" />
+The dialog still has the template's position, and a size in dialog units. Give it the bitmap's size in pixels, and put it in the middle of the Tetris window. `CenterWindow` centres a window over its owner, or over another window you pass to it, and is made for dialogs and other popups like this one.
 
-The board's place is known in the view's client coordinates: `BOARD_X`, `BOARD_Y`, and `CTetrisDoc::COLS` and `ROWS` cells of `CELL` pixels. A dialog is a top-level window, so `SetWindowPos` wants screen coordinates.
+1. In `Show`, before `ShowWindow`, take the bitmap's size with `GetObject`.
+2. Set the dialog's size with `SetWindowPos`. The position comes next, so let `SWP_NOMOVE` ignore it. Keep the order of the windows and the focus as they are.
+3. Centre the dialog with `CenterWindow`.
 
-1. In `Show`, before `ShowWindow`, take the bitmap's size with `GetObject`. Compute the top left point that centres the bitmap on the board, in the view's client coordinates, as a `CPoint`.
-2. Convert the point with the view's `ClientToScreen`.
-3. Call `SetWindowPos` with that point and the bitmap's size, and the flags `SWP_NOZORDER | SWP_NOACTIVATE`. Include `tetridoc.h` in `SPLASH.CPP`, for the size of the board.
+**Check:** the picture lies in the middle of the Tetris window, exactly in its own size. Move the window, and start a new Tetris: the picture follows.
 
-**Check:** the picture lies in the middle of the board, exactly in its own size, as in the original. Move the Tetris window before starting it again: the picture follows.
+**See also:** <ApiLink name="CWnd: position and size" />
 
 <details>
 <summary>Solution</summary>
 
 ```cpp
-// SPLASH.CPP: #include "tetridoc.h". In Show, before ShowWindow
+// SPLASH.CPP, in Show, before ShowWindow
 	BITMAP bm;
-	pSplash->m_bmCopyright.GetObject(sizeof(bm), &bm);
-	CPoint pt(BOARD_X + (CTetrisDoc::COLS * CELL - bm.bmWidth) / 2,
-	          BOARD_Y + (CTetrisDoc::ROWS * CELL - bm.bmHeight) / 2);
-	pView->ClientToScreen(&pt);
-	pSplash->SetWindowPos(NULL, pt.x, pt.y, bm.bmWidth, bm.bmHeight,
-	                      SWP_NOZORDER | SWP_NOACTIVATE);
+	c_pSplash->m_bmCopyright.GetObject(sizeof(bm), &bm);
+	c_pSplash->SetWindowPos(NULL, 0, 0, bm.bmWidth, bm.bmHeight,
+	                        SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
+	c_pSplash->CenterWindow();
 ```
 
-`SWP_NOZORDER` keeps the dialog above the frame, where it is as an owned window, and lets the first argument be `NULL`. `SWP_NOACTIVATE` keeps the focus in the view. `ShowWindow` comes after `SetWindowPos`, so the picture appears in its place, and never anywhere else.
+Without an argument, `CenterWindow` centres over the owner, the frame. `CenterWindow(pOwner)` would do the same here. The size must come first, because `CenterWindow` centres the window with the size it has. `ShowWindow` comes last, so the picture appears in its place, and never anywhere else.
 
 </details>
 
-#### 2e: The game waits
+#### The game waits
 
-The game still runs under the picture: the timer ticks from `OnInitialUpdate` on. And a click on the picture activates the dialog before `WM_LBUTTONDOWN` arrives, so the view loses the focus, and the pause of Lesson 8 starts. `WM_KILLFOCUS` is sent directly to the view, so it never passes `PreTranslateMessage`.
+The timer ticks from `OnInitialUpdate` on, whether the picture is shown or not. And the view loses the focus whenever the dialog is activated: when it appears, if it is shown with activation, and when the player clicks on it. Then the pause of Lesson 8 starts. Depending on how your dialog appears, the first piece falls under the picture, or the game starts paused. It should do neither: wait under the picture, and start when the picture is gone.
 
 1. In `CTetrisView::OnTimer`, ignore the ticks while the picture is shown, as during a pause.
 2. In `CTetrisView::OnKillFocus`, do not pause while the picture is shown. Include `splash.h` in `TETRIVW.CPP`.
 
-**Check:** the first piece waits at the top until the picture is gone. A click on the picture removes it, and the game starts unpaused.
+**Check:** the first piece waits at the top until the picture is gone. A key, or a click on the picture, removes it, and the game starts unpaused.
 
 <details>
 <summary>Solution</summary>
@@ -590,13 +591,13 @@ void CTetrisView::OnKillFocus(CWnd* pNewWnd)
 }
 ```
 
-When the dialog is destroyed, Windows activates its owner, the frame, and the frame passes the focus to the view, as in Lesson 8.
+That is why `Show` sets `c_pSplash` before `Create`. If the template has `WS_VISIBLE`, `Create` shows the dialog with activation, and the view loses the focus inside `Create`. `IsShown` must already be `TRUE` then. `WM_KILLFOCUS` is sent to the view directly, so `PreTranslateMessage` never sees it. When the dialog is destroyed, Windows activates its owner, the frame, and the frame passes the focus to the view, as in Lesson 8.
 
 </details>
 
 ### The result
 
-Tetris starts like the original, with the picture over the board, and shows it again in its About box.
+Tetris starts like the original, with its picture, and shows it again in its About box.
 
 <details>
 <summary>The complete solution</summary>
@@ -776,7 +777,7 @@ Tetris starts like the original, with the picture over the board, and shows it a
 1. Were the concept sections enough to do each sub-step without the solution? Where was it still too brief?
 2. App Studio: how do you make a new dialog, and where are its style and border? A screenshot of the dialog editor with the toolbox would help.
 3. ClassWizard: does it offer **Add Class** for a new dialog by itself? Which file names does it propose? Does it add the new `.CPP` to the project? A screenshot would help.
-4. Step 2b: where does the picture appear before 2d puts it in its place?
+4. Step 2: where does the picture appear before `CenterWindow` puts it in its place? Did your template for `IDD_SPLASH` have **Visible** set?
 5. Step 2: does the first key start the game without moving the piece? And a click on the picture, and on the menu bar?
 6. Screenshots of the About box and of the picture at the start. Please send `TETRIS.RC` and `RESOURCE.H` at the end.
 7. Anything that was wrong, unclear, too slow or too fast.
