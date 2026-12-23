@@ -1,4 +1,4 @@
-Learn Visual C++ 1.0 - Lesson 9: Dialogs
+Learn Visual C++ 1.0 - Lesson 9: Dialogs and windows
 https://zaskar9.github.io/learn-msvc/
 
 This lesson continues with your project from Lesson 8. Copy

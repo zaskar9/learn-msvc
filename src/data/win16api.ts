@@ -678,6 +678,56 @@ ON_WM_SETFOCUS()     // calls  afx_msg void OnSetFocus(CWnd* pOldWnd);`,
 
 	// Dialogs
 	{
+		name: 'CWnd::GetDlgItem',
+		group: 'Dialogs',
+		lesson: 9,
+		proto: `CWnd* GetDlgItem(int nID) const;
+
+void SetDlgItemText(int nID, LPCSTR lpszString);
+int  GetDlgItemText(int nID, LPSTR lpStr, int nMaxCount) const;`,
+		desc: 'Finds the child window with the identifier <code>nID</code>: in a dialog, the control from the template. The pointer is to a temporary <code>CWnd</code>, unless MFC already knows the window: use it at once, and do not keep it, because MFC deletes temporary objects at idle time. It returns <code>NULL</code> if there is no such control. <code>SetDlgItemText</code> and <code>GetDlgItemText</code> are short for <code>GetDlgItem(nID)->SetWindowText(...)</code> and <code>GetWindowText</code>.',
+		params: [
+			{ name: 'nID', text: 'The identifier of the control, such as <code>IDOK</code> or <code>IDC_PICTURE</code>.' },
+		],
+	},
+	{
+		name: 'CWnd::ShowWindow',
+		group: 'Dialogs',
+		lesson: 9,
+		proto: `BOOL ShowWindow(int nCmdShow);
+BOOL IsWindowVisible() const;
+BOOL EnableWindow(BOOL bEnable = TRUE);`,
+		desc: 'Shows or hides any window, a control as much as a main window. A hidden control is still there, with its position and size, but it neither paints nor takes input. <code>EnableWindow(FALSE)</code> keeps a control visible but grey, without input.',
+		params: [
+			{ name: 'nCmdShow', text: '<code>SW_HIDE</code> hides. <code>SW_SHOW</code> shows and activates a top-level window. <code>SW_SHOWNOACTIVATE</code> shows it without activating it, so the keyboard focus stays where it was. Others: <code>SW_SHOWNORMAL</code>, <code>SW_MINIMIZE</code>, <code>SW_MAXIMIZE</code>.' },
+			{ name: 'Return value', text: 'Whether the window was visible before the call.' },
+		],
+	},
+	{
+		name: 'CWnd: position and size',
+		group: 'Dialogs',
+		lesson: 9,
+		proto: `void GetWindowRect(LPRECT lpRect) const;      // screen coordinates
+void GetClientRect(LPRECT lpRect) const;      // client: left, top = 0, 0
+
+void ClientToScreen(LPPOINT lpPoint) const;
+void ClientToScreen(LPRECT lpRect) const;
+void ScreenToClient(LPPOINT lpPoint) const;
+void ScreenToClient(LPRECT lpRect) const;
+
+void MoveWindow(int x, int y, int nWidth, int nHeight, BOOL bRepaint = TRUE);
+void MoveWindow(LPCRECT lpRect, BOOL bRepaint = TRUE);
+BOOL SetWindowPos(const CWnd* pWndInsertAfter, int x, int y,
+                  int cx, int cy, UINT nFlags);
+void CenterWindow(CWnd* pAlternateOwner = NULL);`,
+		desc: '<code>GetWindowRect</code> gives the whole window with its border and caption, in screen coordinates. <code>GetClientRect</code> gives the inside, in the window\'s own client coordinates, so its top left is always (0, 0). The conversions belong to the window whose client area is meant. <code>MoveWindow</code> and <code>SetWindowPos</code> take the position of a child window in its parent\'s client coordinates, and of a top-level window, such as a dialog, in screen coordinates. A <code>CRect</code> or <code>CPoint</code> can be passed where <code>LPRECT</code> or <code>LPPOINT</code> is asked.',
+		params: [
+			{ name: 'pWndInsertAfter', text: 'The window to put this one behind, or <code>&amp;wndTop</code>, <code>&amp;wndBottom</code>. Ignored with <code>SWP_NOZORDER</code>; then <code>NULL</code> is fine.' },
+			{ name: 'nFlags', text: '<code>SWP_NOZORDER</code> keeps the order of the windows; <code>SWP_NOACTIVATE</code> does not activate the window; <code>SWP_NOMOVE</code> and <code>SWP_NOSIZE</code> ignore the position or the size; <code>SWP_SHOWWINDOW</code> and <code>SWP_HIDEWINDOW</code> show or hide it.' },
+			{ name: 'CenterWindow', text: 'Centres a window over its owner, or over <code>pAlternateOwner</code>.' },
+		],
+	},
+	{
 		name: 'CDialog',
 		group: 'Dialogs',
 		lesson: 9,
@@ -735,7 +785,7 @@ protected:
 	{
 		name: 'DDX_Text, DDX_Check, DDV_MinMaxInt',
 		group: 'Dialogs',
-		lesson: 9,
+		lesson: 10,
 		proto: `void AFXAPI DDX_Text(CDataExchange* pDX, int nIDC, int& value);
 void AFXAPI DDX_Text(CDataExchange* pDX, int nIDC, long& value);
 void AFXAPI DDX_Text(CDataExchange* pDX, int nIDC, CString& value);
@@ -760,7 +810,7 @@ virtual void DoDataExchange(CDataExchange* pDX);`,
 	{
 		name: 'CColorDialog',
 		group: 'Dialogs',
-		lesson: 9,
+		lesson: 10,
 		proto: `class CColorDialog : public CDialog
 {
 public:
@@ -780,7 +830,7 @@ public:
 	{
 		name: 'CWnd::OnCtlColor',
 		group: 'Dialogs',
-		lesson: 9,
+		lesson: 10,
 		proto: `ON_WM_CTLCOLOR()
 // calls  afx_msg HBRUSH OnCtlColor(CDC* pDC, CWnd* pWnd, UINT nCtlColor);`,
 		desc: 'Handles <code>WM_CTLCOLOR</code>, which a control sends to its parent before it paints. Return the brush for the control\'s background; you may also set the text and background colours in <code>pDC</code>. The brush must live longer than the call: keep it as a member. <code>CDialog::OnCtlColor</code> returns the grey of <code>SetDialogBkColor</code>; call it for the controls you do not handle.',
@@ -793,7 +843,7 @@ public:
 	{
 		name: 'CListBox',
 		group: 'Dialogs',
-		lesson: 9,
+		lesson: 10,
 		proto: `class CListBox : public CWnd
 {
 public:

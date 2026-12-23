@@ -64,7 +64,8 @@ export default defineConfig({
 						{ label: '6. ClassWizard and command routing', slug: 'lessons/06-classwizard-and-command-routing' },
 						{ label: '7. Drawing in views', slug: 'lessons/07-drawing-in-views' },
 						{ label: '8. Time and the keyboard', slug: 'lessons/08-time-and-the-keyboard' },
-						{ label: '9. Dialogs', slug: 'lessons/09-dialogs' },
+						{ label: '9. Dialogs and windows', slug: 'lessons/09-dialogs' },
+						{ label: '10. Dialog data', slug: 'lessons/10-dialog-data' },
 					],
 				},
 				{

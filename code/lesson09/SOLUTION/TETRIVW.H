@@ -34,9 +34,6 @@ protected:
 
 	BOOL    m_bGrid;        // draw the grid, as R did in the original
 	BOOL    m_bPaused;      // the timer's ticks are ignored
-	BOOL    m_bAutoPause;   // pause when the view loses the focus
-	COLORREF m_crBoard;     // the colour of the empty board
-	CBrush  m_brBoard;      // a brush of that colour
 	CRect   m_rcPiece;      // where the falling piece was last drawn
 	CBitmap m_bmBoard;      // the board, off-screen
 
@@ -59,10 +56,7 @@ protected:
 	void DrawFrame(CDC* pDC);
 	void DrawGrid(CDC* pDC);
 	void DrawBitmap(CDC* pDC, CBitmap* pBitmap, int x, int y);
-	void DrawScore(CDC* pDC, int nLines, long lPoints, int nLevel);
-
-	// The end of a game: a new entry in the high score table
-	void EnterHighScore();
+	void DrawScore(CDC* pDC, int nLines, int nPoints, int nLevel);
 
 // Generated message map functions
 protected:
@@ -74,7 +68,6 @@ protected:
 	afx_msg void OnGamePause();
 	afx_msg void OnUpdateGamePause(CCmdUI* pCmdUI);
 	afx_msg void OnKillFocus(CWnd* pNewWnd);
-	afx_msg void OnGameOptions();
 	//}}AFX_MSG
 	DECLARE_MESSAGE_MAP()
 };

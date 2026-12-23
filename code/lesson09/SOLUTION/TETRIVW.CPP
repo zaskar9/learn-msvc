@@ -7,9 +7,6 @@
 #include "tetridoc.h"
 #include "tetrivw.h"
 #include "splash.h"
-#include "options.h"
-#include "namedlg.h"
-#include "hiscore.h"
 
 #ifdef _DEBUG
 #undef THIS_FILE
@@ -45,7 +42,6 @@ BEGIN_MESSAGE_MAP(CTetrisView, CView)
     ON_COMMAND(ID_GAME_PAUSE, OnGamePause)
     ON_UPDATE_COMMAND_UI(ID_GAME_PAUSE, OnUpdateGamePause)
     ON_WM_KILLFOCUS()
-    ON_COMMAND(ID_GAME_OPTIONS, OnGameOptions)
     //}}AFX_MSG_MAP
 END_MESSAGE_MAP()
 
@@ -56,9 +52,6 @@ CTetrisView::CTetrisView()
 {
     m_bGrid = FALSE;
     m_bPaused = FALSE;
-    m_bAutoPause = TRUE;
-    m_crBoard = RGB(0, 0, 0);
-    m_brBoard.CreateSolidBrush(m_crBoard);
     m_nInterval = 0;
     m_rcPiece.SetRectEmpty();
 
@@ -208,7 +201,8 @@ void CTetrisView::DrawBoard(CDC* pDC)
     // bitmap's (0, 0). The helpers then draw at the usual coordinates.
     dcMem.SetViewportOrg(-rcBoard.left, -rcBoard.top);
 
-    dcMem.FillRect(rcBoard, &m_brBoard);
+    dcMem.PatBlt(rcBoard.left, rcBoard.top,
+                 rcBoard.Width(), rcBoard.Height(), BLACKNESS);
     if (m_bGrid)
         DrawGrid(&dcMem);
 
@@ -311,7 +305,7 @@ void CTetrisView::DrawBitmap(CDC* pDC, CBitmap* pBitmap, int x, int y)
 }
 
 // The three numbers on the score panel. OnDraw copies the panel itself.
-void CTetrisView::DrawScore(CDC* pDC, int nLines, long lPoints, int nLevel)
+void CTetrisView::DrawScore(CDC* pDC, int nLines, int nPoints, int nLevel)
 {
     if (!pDC->RectVisible(BitmapRect(&m_bmScore, SCORE_X, SCORE_Y)))
         return;
@@ -322,13 +316,13 @@ void CTetrisView::DrawScore(CDC* pDC, int nLines, long lPoints, int nLevel)
     pDC->SetTextAlign(TA_RIGHT | TA_TOP);
 
     char sz[16];
-    long al[3];
-    al[0] = nLines;
-    al[1] = lPoints;
-    al[2] = nLevel;
+    int  an[3];
+    an[0] = nLines;
+    an[1] = nPoints;
+    an[2] = nLevel;
     for (int i = 0; i < 3; i++)
     {
-        wsprintf(sz, "%ld", al[i]);
+        wsprintf(sz, "%d", an[i]);
         pDC->TextOut(SCORE_X + 192, SCORE_Y + 8 + 50 * i, sz, lstrlen(sz));
     }
 
@@ -419,10 +413,7 @@ void CTetrisView::OnTimer(UINT nIDEvent)
     pDoc->Drop();
 
     if (pDoc->IsGameOver())
-    {
         KillTimer(ID_TIMER_DROP);
-        EnterHighScore();
-    }
     else if (pDoc->GetDropInterval() != m_nInterval)
     {
         m_nInterval = pDoc->GetDropInterval();
@@ -447,58 +438,6 @@ void CTetrisView::OnUpdateGamePause(CCmdUI* pCmdUI)
 void CTetrisView::OnKillFocus(CWnd* pNewWnd)
 {
     CView::OnKillFocus(pNewWnd);
-    if (m_bAutoPause && !m_bPaused && !CSplashDlg::IsShown())
+    if (!m_bPaused && !CSplashDlg::IsShown())
         OnGamePause();
-}
-
-// Game Options. The dialog gets copies of the settings, and gives them
-// back only if the player chooses OK.
-void CTetrisView::OnGameOptions()
-{
-    CTetrisDoc* pDoc = GetDocument();
-
-    COptionsDlg dlg;
-    dlg.m_nStartLevel = pDoc->GetStartLevel();
-    dlg.m_bGrid       = m_bGrid;
-    dlg.m_bAutoPause  = m_bAutoPause;
-    dlg.m_crBoard     = m_crBoard;
-    if (dlg.DoModal() != IDOK)
-        return;
-
-    pDoc->SetStartLevel(dlg.m_nStartLevel);     // from the next game on
-    m_bAutoPause = dlg.m_bAutoPause;
-    if (dlg.m_bGrid != m_bGrid || dlg.m_crBoard != m_crBoard)
-    {
-        m_bGrid = dlg.m_bGrid;
-        m_crBoard = dlg.m_crBoard;
-        m_brBoard.DeleteObject();
-        m_brBoard.CreateSolidBrush(m_crBoard);
-        InvalidateRect(BoardRect(), FALSE);
-    }
-}
-
-/////////////////////////////////////////////////////////////////////////////
-// The end of a game
-
-// If the points are good enough, ask for a name, put the game into the
-// table, and show it with the new entry selected.
-void CTetrisView::EnterHighScore()
-{
-    CTetrisDoc* pDoc = GetDocument();
-    CTetrisApp* pApp = (CTetrisApp*)AfxGetApp();
-    if (!pApp->IsHighScore(pDoc->GetPoints()))
-        return;
-
-    // Paint GAME OVER now, before the dialog covers the window
-    UpdateWindow();
-
-    CNameDlg dlgName;
-    dlgName.m_lPoints = pDoc->GetPoints();
-    if (dlgName.DoModal() != IDOK)
-        return;
-
-    CHighScoreDlg dlgScores;
-    dlgScores.m_nSelect = pApp->AddHighScore(dlgName.m_strName,
-        pDoc->GetPoints(), pDoc->GetLines(), pDoc->GetLevel());
-    dlgScores.DoModal();
 }

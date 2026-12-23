@@ -33,31 +33,34 @@ Segments, near and far pointers, and memory models. Handles, the local and globa
 **[5. AppWizard and the document/view architecture](/learn-msvc/lessons/05-appwizard-and-document-view/)**
 Planning the port from the Pascal sources. Generating the Tetris skeleton with AppWizard and reading every generated file. `CDocument`, `CView` and document templates.
 
-**6. ClassWizard and command routing**
+**[6. ClassWizard and command routing](/learn-msvc/lessons/06-classwizard-and-command-routing/)**
 Menus and commands for the game. `ON_COMMAND`, `ON_UPDATE_COMMAND_UI`, and the path a command takes through the frame, the view, the document and the application.
 
-**7. Drawing in views**
+**[7. Drawing in views](/learn-msvc/lessons/07-drawing-in-views/)**
 `CDC` and the GDI classes, mapping modes, invalidating only what changed, and avoiding flicker. The board and the falling pieces come to life.
 
-**8. Time and the keyboard**
+**[8. Time and the keyboard](/learn-msvc/lessons/08-time-and-the-keyboard/)**
 Timers and keyboard messages. A game loop in a cooperative multitasking world. The game becomes playable.
 
-**9. Dialogs**
-The dialog editor, `CDialog`, and dialog data exchange and validation (DDX/DDV). Modal and modeless dialogs. The common dialogs. An options dialog and a high score entry.
+**[9. Dialogs and windows](/learn-msvc/lessons/09-dialogs/)**
+The dialog editor and `CDialog`. Controls as windows, screen and client coordinates, and the life of a window and its C++ object. Modal and modeless dialogs, and a first look at every message. The picture of the original at the start and in the About box.
 
-**10. Objects, collections and files**
+**[10. Dialog data](/learn-msvc/lessons/10-dialog-data/)**
+Dialog data exchange and validation (DDX/DDV), control classes, the colours of controls, and the common dialogs. An options dialog, a high score entry and a high score table.
+
+**11. Objects, collections and files**
 `CObject` and run-time class information, `CString`, and the MFC collection classes, which work without templates. Saving and loading with `CArchive`. A persistent high score table.
 
-**11. Polish**
+**12. Polish**
 Toolbar and status bar. Settings in an .INI file. A short look at MDI and splitter windows, which a game does not need but most applications of the time did.
 
-**12. Printing and print preview**
+**13. Printing and print preview**
 How MFC prints a view, and how print preview reuses the same drawing code. We print the high score table.
 
-**13. Debugging and diagnostics**
+**14. Debugging and diagnostics**
 `TRACE`, `ASSERT`, `AssertValid` and `Dump`. Finding memory leaks. The integrated debugger, CodeView and Spy.
 
 ## Part III: Beyond (optional)
 
-**14. A choice of advanced topics**
+**15. A choice of advanced topics**
 Sound with the multimedia extensions of Windows 3.1, dynamic link libraries, the clipboard, and getting the finished game ready to ship.

@@ -30,8 +30,8 @@ public:
 	// The score
 	int GetLines() const
 		{ return m_nLines; }
-	long GetPoints() const              // more than an int's 32767
-		{ return m_lPoints; }
+	int GetPoints() const
+		{ return m_nPoints; }
 	int GetLevel() const
 		{ return m_nLevel; }
 
@@ -39,12 +39,6 @@ public:
 	BOOL IsGameOver() const
 		{ return m_bGameOver; }
 	UINT GetDropInterval() const;       // milliseconds per row
-
-	// The level a new game starts on, 1 to MAX_LEVEL
-	int GetStartLevel() const
-		{ return m_nStartLevel; }
-	void SetStartLevel(int nLevel)
-		{ m_nStartLevel = nLevel; }
 
 // Operations
 public:
@@ -79,9 +73,8 @@ protected:
 	int  m_xPiece;                      // its top left corner in cells
 	int  m_yPiece;
 	int  m_nLines;
-	long m_lPoints;
+	int  m_nPoints;
 	int  m_nLevel;
-	int  m_nStartLevel;                 // kept from game to game
 	BOOL m_bGameOver;
 
 // Generated message map functions

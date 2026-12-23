@@ -79,7 +79,7 @@ xDevice = (xLogical - xWindowOrg) * xViewportExt / xWindowExt + xViewportOrg
 The **mapping mode** decides which of the four settings you may change:
 
 - In `MM_TEXT`, the default, both extents are fixed at (1, 1): one logical unit is one pixel, and y grows downwards. Only the origins can move. Until now, both origins were (0, 0), so logical and device coordinates were the same.
-- `MM_LOMETRIC`, `MM_HIMETRIC`, `MM_LOENGLISH`, `MM_HIENGLISH` and `MM_TWIPS` fix the extents so that a logical unit is 0.1 mm, 0.01 mm, 0.01 inch, 0.001 inch or 1/1440 inch. Their y extents have different signs, so y grows upwards. They draw the same size on any device, which matters for printing in Lesson 12.
+- `MM_LOMETRIC`, `MM_HIMETRIC`, `MM_LOENGLISH`, `MM_HIENGLISH` and `MM_TWIPS` fix the extents so that a logical unit is 0.1 mm, 0.01 mm, 0.01 inch, 0.001 inch or 1/1440 inch. Their y extents have different signs, so y grows upwards. They draw the same size on any device, which matters for printing in Lesson 13.
 - In `MM_ISOTROPIC` and `MM_ANISOTROPIC`, you set the extents yourself, for example to scale a drawing to the window. `MM_ANISOTROPIC` uses them as given, so x and y can scale differently and the drawing stretches. `MM_ISOTROPIC` keeps the same scale in both: GDI shrinks one of the viewport extents you set, so that the drawing keeps its proportions. That is why you set the window extent first.
 
 In this lesson you need only the viewport origin. With `SetViewportOrg(-40, -80)`, the logical point (40, 80) lands on the device pixel (0, 0): (40 - 0) * 1 / 1 + (-40) = 0. Some functions always take device coordinates, because they work on the window and not on a DC: `InvalidateRect` and `GetClientRect` are two of them.

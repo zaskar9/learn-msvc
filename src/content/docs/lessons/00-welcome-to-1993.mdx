@@ -153,7 +153,7 @@ MFC's macros are a hand-rolled version of language features that did not exist y
 			code: 'try {\n    Load();\n} catch (...) {\n    Report();\n}',
 			options: ['Yes', 'No'],
 			answer: 1,
-			explain: 'The compiler has no exception handling. MFC code uses TRY and CATCH macros instead, which you will see in Lesson 10.',
+			explain: 'The compiler has no exception handling. MFC code uses TRY and CATCH macros instead, which you will see in Lesson 11.',
 		},
 		{
 			q: 'Using a loop variable after the loop:',
@@ -218,11 +218,11 @@ Most of the tools come from the Windows 3.1 SDK. You will meet them as the cours
 | **StressApp** | Uses up memory, disk space or other resources, so you can test how your program copes when they run short. |
 | **ZoomIn** | Magnifies part of the screen. Handy for checking pixels in icons and drawings. |
 | **DebugWin** | Shows the debug output of programs, such as MFC's `TRACE` messages. |
-| **AFX Tracer** | Selects which kinds of `TRACE` messages MFC prints. Lesson 13 uses it. |
+| **AFX Tracer** | Selects which kinds of `TRACE` messages MFC prints. Lesson 14 uses it. |
 
 ## A tour of Visual Workbench
 
-Start Visual Workbench with the **Visual C++** icon. The first thing to notice is that it is itself an MDI application, the classic Windows 3.1 layout with one main window and many child windows inside it. Source files, the build output and the debugger windows, such as the watch window and the registers, are all child windows of the same frame. Lesson 11 shows how MFC builds such applications.
+Start Visual Workbench with the **Visual C++** icon. The first thing to notice is that it is itself an MDI application, the classic Windows 3.1 layout with one main window and many child windows inside it. Source files, the build output and the debugger windows, such as the watch window and the registers, are all child windows of the same frame. Lesson 12 shows how MFC builds such applications.
 
 <Zoomable
 	src={workbench}

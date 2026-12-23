@@ -47,8 +47,6 @@ END_MESSAGE_MAP()
 
 CTetrisDoc::CTetrisDoc()
 {
-	// Only once: in SDI, New Game reuses the document
-	m_nStartLevel = 1;
 }
 
 CTetrisDoc::~CTetrisDoc()
@@ -68,8 +66,8 @@ BOOL CTetrisDoc::OnNewDocument()
 	NewPiece();
 
 	m_nLines  = 0;
-	m_lPoints = 0;
-	m_nLevel  = m_nStartLevel;
+	m_nPoints = 0;
+	m_nLevel  = 1;
 	return TRUE;
 }
 
@@ -217,11 +215,11 @@ void CTetrisDoc::Drop()
 
 	// The points of the original for the piece, and new ones for the
 	// lines: 100 per line, times the level
-	m_lPoints += anPoints[m_nPiece - 1] + 100 * nLines * m_nLevel;
+	m_nPoints += anPoints[m_nPiece - 1] + 100 * nLines * m_nLevel;
 	m_nLines  += nLines;
 
-	// A new level every 10 lines, from the start level on
-	m_nLevel = m_nStartLevel + m_nLines / 10;
+	// A new level every 10 lines
+	m_nLevel = 1 + m_nLines / 10;
 	if (m_nLevel > MAX_LEVEL)
 		m_nLevel = MAX_LEVEL;
 

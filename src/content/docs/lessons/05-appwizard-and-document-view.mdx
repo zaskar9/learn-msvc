@@ -91,7 +91,7 @@ This table lists the routines and where each one goes in the Windows port:
 | `ElementWaehlen` (TETUTIL) | Chooses a random piece, its colour and its points | The document; the colour goes to the view |
 | `Passt`, `Platziere`, `IstGameOver` (TETUTIL) | Check whether a piece fits, make it part of the board, check for the end of the game | The document |
 | `TastenAbfrage` (TETUTIL) | Reads a key and moves or rotates the piece if `Passt` allows it; switches the grid and the music | Key messages to the view (Lesson 8), which asks the document to move the piece |
-| `GrundBild` (TETDRAW) | Draws the title, the score panel, the domes and the pillars | The view. Lesson 3 brought the title and the panel, Lesson 11 brings the decoration |
+| `GrundBild` (TETDRAW) | Draws the title, the score panel, the domes and the pillars | The view. Lesson 3 brought the title and the panel, Lesson 12 brings the decoration |
 | `TetrisFeld` (TETDRAW) | Draws the frame of the board, and a grid if wanted | The view |
 | `Copyright` (TETDRAW) | Shows the splash screen until a key is pressed | The About dialog, Lesson 9 |
 | `ZeichneZelle`, `ZeichneElement` (TETDRAW) | Draw a cell and a piece | The view |
@@ -179,7 +179,7 @@ Each points to a `CRuntimeClass` object, which the macros `DECLARE_DYNCREATE` an
 
 <Zoomable src={wizClasses} alt="The AppWizard Classes dialog listing CTetrisApp, CMainFrame, CTetrisDoc and CTetrisView, with fields for the class name, base class, header file and implementation file of the selected class." caption="The classes AppWizard will create, and their files." />
 
-The options decide what the skeleton contains: an MDI instead of an SDI program, a toolbar and a status bar, printing, online help, VBX controls (the controls of Visual Basic) and OLE. For Tetris, you turn all of them off. The status bar and the toolbar come back in Lesson 11, added by hand, so that you see what AppWizard would have written. Before it writes anything, AppWizard summarizes what it will create:
+The options decide what the skeleton contains: an MDI instead of an SDI program, a toolbar and a status bar, printing, online help, VBX controls (the controls of Visual Basic) and OLE. For Tetris, you turn all of them off. The status bar and the toolbar come back in Lesson 12, added by hand, so that you see what AppWizard would have written. Before it writes anything, AppWizard summarizes what it will create:
 
 <Zoomable src={wizSummary} alt="The New Application Information dialog: classes CTetrisApp in TETRIS.H and TETRIS.CPP, CMainFrame in MAINFRM.H and MAINFRM.CPP, CTetrisDoc in TETRIDOC.H and TETRIDOC.CPP, CTetrisView in TETRIVW.H and TETRIVW.CPP; features: Single Document Interface and an MSVC compatible project file TETRIS.MAK." caption="The summary. Note the file names." />
 
@@ -200,7 +200,7 @@ A few things in these files are new:
 
 - **File names.** MS-DOS allows eight characters, so `CTetrisDoc` lives in `TETRIDOC.CPP` and `CTetrisView` in `TETRIVW.CPP`.
 - **Comments in braces**, such as `//{{AFX_MSG(CTetrisView)` and `//}}AFX_MSG`, mark the sections that ClassWizard maintains. Lesson 6 explains them. Until then, leave them alone.
-- **`AssertValid` and `Dump`** exist only in the Debug build. They check and print an object's state, for the debugging aids of Lesson 13. `THIS_FILE` holds the file name for the same purpose.
+- **`AssertValid` and `Dump`** exist only in the Debug build. They check and print an object's state, for the debugging aids of Lesson 14. `THIS_FILE` holds the file name for the same purpose.
 - **`IDR_MAINFRAME`** is one identifier for four resources: the frame's menu, its icon, its keyboard accelerators and a string. The string has several parts, separated by `\n`. The first is the title of the main window, and the second the name of a new document.
 - **The About box** says *Copyright © 1926*. AppWizard apparently writes the current year as "19" followed by its last two digits, which in 2026 gives 1926. It was not written for a clock past 1999. Lesson 9 replaces the dialog anyway.
 

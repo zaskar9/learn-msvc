@@ -21,17 +21,6 @@
 #define CLIENT_CY   (BOARD_Y + 15 * CELL + 40)  // the board is 15 cells high
 
 /////////////////////////////////////////////////////////////////////////////
-// One entry of the high score table
-
-struct HIGHSCORE
-{
-	CString strName;
-	long    lPoints;
-	int     nLines;
-	int     nLevel;
-};
-
-/////////////////////////////////////////////////////////////////////////////
 // CTetrisApp:
 // See tetris.cpp for the implementation of this class
 //
@@ -45,25 +34,11 @@ public:
 	virtual BOOL InitInstance();
 	virtual BOOL PreTranslateMessage(MSG* pMsg);
 
-// The high score table: the ten best games since the program started
-	enum { NUM_SCORES = 10 };
-	int GetScoreCount() const
-		{ return m_nScores; }
-	const HIGHSCORE& GetScore(int i) const
-		{ return m_aScores[i]; }
-	BOOL IsHighScore(long lPoints) const;
-	int  AddHighScore(const CString& strName, long lPoints, int nLines, int nLevel);
-
 // Implementation
-protected:
-	HIGHSCORE m_aScores[NUM_SCORES];    // best first
-	int       m_nScores;                // entries in use, 0 to 10
 
-public:
 	//{{AFX_MSG(CTetrisApp)
 	afx_msg void OnAppAbout();
 	afx_msg void OnHelpHowtoplay();
-	afx_msg void OnGameHighscores();
 	//}}AFX_MSG
 	DECLARE_MESSAGE_MAP()
 };

@@ -8,7 +8,6 @@
 #include "tetridoc.h"
 #include "tetrivw.h"
 #include "splash.h"
-#include "hiscore.h"
 
 #include <stdlib.h>
 
@@ -24,7 +23,6 @@ BEGIN_MESSAGE_MAP(CTetrisApp, CWinApp)
 	//{{AFX_MSG_MAP(CTetrisApp)
 	ON_COMMAND(ID_APP_ABOUT, OnAppAbout)
 	ON_COMMAND(ID_HELP_HOWTOPLAY, OnHelpHowtoplay)
-	ON_COMMAND(ID_GAME_HIGHSCORES, OnGameHighscores)
 	//}}AFX_MSG_MAP
 	// Standard file based document commands
 	ON_COMMAND(ID_FILE_NEW, CWinApp::OnFileNew)
@@ -36,7 +34,6 @@ END_MESSAGE_MAP()
 
 CTetrisApp::CTetrisApp()
 {
-	m_nScores = 0;
 }
 
 /////////////////////////////////////////////////////////////////////////////
@@ -196,46 +193,4 @@ void CTetrisApp::OnHelpHowtoplay()
 	              "The space bar rotates it.\n"
 	              "P pauses the game, R switches the grid on and off.",
 	              MB_OK | MB_ICONINFORMATION);
-}
-
-// Game High Scores: the table, without a new entry
-void CTetrisApp::OnGameHighscores()
-{
-	CHighScoreDlg dlg;
-	dlg.DoModal();
-}
-
-/////////////////////////////////////////////////////////////////////////////
-// The high score table
-
-// Is a game with these points good enough for the table?
-BOOL CTetrisApp::IsHighScore(long lPoints) const
-{
-	if (lPoints <= 0)
-		return FALSE;
-	return m_nScores < NUM_SCORES ||
-	       lPoints > m_aScores[NUM_SCORES - 1].lPoints;
-}
-
-// Insert a game at its place, and return the place, 0 to 9 (or -1 if the
-// points are too few). An equal score goes below the older one.
-int CTetrisApp::AddHighScore(const CString& strName, long lPoints,
-                             int nLines, int nLevel)
-{
-	int i = 0;
-	while (i < m_nScores && m_aScores[i].lPoints >= lPoints)
-		i++;
-	if (i == NUM_SCORES)
-		return -1;
-
-	if (m_nScores < NUM_SCORES)
-		m_nScores++;
-	for (int j = m_nScores - 1; j > i; j--)     // the last one falls out
-		m_aScores[j] = m_aScores[j - 1];
-
-	m_aScores[i].strName = strName;
-	m_aScores[i].lPoints = lPoints;
-	m_aScores[i].nLines  = nLines;
-	m_aScores[i].nLevel  = nLevel;
-	return i;
 }
