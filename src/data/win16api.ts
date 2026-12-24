@@ -696,8 +696,9 @@ int  GetDlgItemText(int nID, LPSTR lpStr, int nMaxCount) const;`,
 		lesson: 9,
 		proto: `BOOL ShowWindow(int nCmdShow);
 BOOL IsWindowVisible() const;
-BOOL EnableWindow(BOOL bEnable = TRUE);`,
-		desc: 'Shows or hides any window, a control as much as a main window. A hidden control is still there, with its position and size, but it neither paints nor takes input. <code>EnableWindow(FALSE)</code> keeps a control visible but grey, without input.',
+BOOL EnableWindow(BOOL bEnable = TRUE);
+CWnd* SetActiveWindow();`,
+		desc: 'Shows or hides any window, a control as much as a main window. A hidden control is still there, with its position and size, but it neither paints nor takes input. <code>EnableWindow(FALSE)</code> keeps a control visible but grey, without input. <code>SetActiveWindow</code> makes a top-level window of the program the active one, and returns the one that was active before.',
 		params: [
 			{ name: 'nCmdShow', text: '<code>SW_HIDE</code> hides. <code>SW_SHOW</code> shows and activates a top-level window. <code>SW_SHOWNOACTIVATE</code> shows it without activating it, so the keyboard focus stays where it was. Others: <code>SW_SHOWNORMAL</code>, <code>SW_MINIMIZE</code>, <code>SW_MAXIMIZE</code>.' },
 			{ name: 'Return value', text: 'Whether the window was visible before the call.' },

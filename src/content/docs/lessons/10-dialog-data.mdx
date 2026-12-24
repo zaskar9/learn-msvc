@@ -225,16 +225,16 @@ void CTetrisView::OnKillFocus(CWnd* pNewWnd)
 
 #### The template
 
-1. In App Studio, make a dialog `IDD_OPTIONS` with the caption **Options**. Keep **OK** and **Cancel**.
+1. In App Studio, make a dialog `IDD_OPTIONS` (**Resource > New...**, **Dialog**) with the caption **Options**. Keep **OK** and **Cancel**.
 2. Add the text **Start &level (1 to 10):** and an edit field `IDC_START_LEVEL` beside it.
 3. Add two check boxes: **Show the &grid**, `IDC_GRID`, and **&Pause when Tetris is not active**, `IDC_AUTO_PAUSE`.
-4. Check the order of the controls with **Layout > Set Tab Order**: the text comes just before its edit field. A mnemonic on a text moves the focus to the next control in this order, so that <kbd>Alt</kbd>+<kbd>L</kbd> reaches the edit field.
+4. Check the order of the controls with **Layout > Set Tab Order** (<kbd>Ctrl</kbd>+<kbd>D</kbd>): the text comes just before its edit field. A mnemonic on a text moves the focus to the next control in this order, so that <kbd>Alt</kbd>+<kbd>L</kbd> reaches the edit field.
 
 **Check:** **Layout > Test** in App Studio shows the dialog. <kbd>Tab</kbd> and <kbd>Alt</kbd>+<kbd>L</kbd> move the focus as expected.
 
 #### The class and its variables
 
-1. With ClassWizard, give the dialog the class `COptionsDlg`, with the files `OPTIONS.H` and `OPTIONS.CPP`.
+1. With **Add Class...** in ClassWizard, give the dialog the class `COptionsDlg`, with the class type `CDialog`, the dialog ID `IDD_OPTIONS`, and the files `OPTIONS.H` and `OPTIONS.CPP`.
 2. With **Edit Variables...**, add the value variables `int m_nStartLevel` for `IDC_START_LEVEL`, with the range 1 to 10, `BOOL m_bGrid` for `IDC_GRID`, and `BOOL m_bAutoPause` for `IDC_AUTO_PAUSE`.
 
 **Check:** `OPTIONS.H` has the three members between the `AFX_DATA` markers, and `DoDataExchange` has four lines.
@@ -942,7 +942,7 @@ Tetris has the dialogs of a Windows program: options, a name entry and a high sc
 <Win31Window title="Feedback for Lesson 10" gray buttons={false} width="min(36rem, 100%)">
 1. Were the concept sections enough to do each sub-step without the solution? Where was it still too brief?
 2. ClassWizard: how do **Edit Variables...** and **Add Variable...** look, and where do the range and the length go? Screenshots would help.
-3. Step 1: is there a **Layout** menu with **Set Tab Order** and **Test**?
+3. Step 1: how do you test a dialog in App Studio? Is there a **Test** in the menu **Layout**?
 4. Step 5: do the headings stand above their columns? The tab stops of a list box may use a different dialog unit than the template.
 5. Screenshots of the options, the colour dialog, the name entry and the high score table. Please send `TETRIS.RC` and `RESOURCE.H` at the end.
 6. Anything that was wrong, unclear, too slow or too fast.

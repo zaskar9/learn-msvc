@@ -9,13 +9,20 @@ import Quiz from '../../../components/Quiz.astro';
 import Api from '../../../components/Api.astro';
 import ApiLink from '../../../components/ApiLink.astro';
 import CallChain from '../../../components/CallChain.astro';
-import Win31Window from '../../../components/Win31Window.astro';
+import Zoomable from '../../../components/Zoomable.astro';
 import tetrisH from '../../../../code/lesson09/SOLUTION/TETRIS.H?raw';
 import tetrisCpp from '../../../../code/lesson09/SOLUTION/TETRIS.CPP?raw';
 import tetrivwH from '../../../../code/lesson09/SOLUTION/TETRIVW.H?raw';
 import tetrivwCpp from '../../../../code/lesson09/SOLUTION/TETRIVW.CPP?raw';
 import splashH from '../../../../code/lesson09/SOLUTION/SPLASH.H?raw';
 import splashCpp from '../../../../code/lesson09/SOLUTION/SPLASH.CPP?raw';
+import dialogEditor from '../../../assets/lesson09/dialog-editor.png';
+import dialogGeneral from '../../../assets/lesson09/dialog-general.png';
+import dialogStyles from '../../../assets/lesson09/dialog-styles.png';
+import tabOrder from '../../../assets/lesson09/tab-order.png';
+import addClass from '../../../assets/lesson09/add-class.png';
+import splashTemplate from '../../../assets/lesson09/splash-template.png';
+import splashCentred from '../../../assets/lesson09/splash-centred.png';
 
 <div class="lesson-meta">
 	<span><strong>Part II</strong> MFC 2.0</span>
@@ -51,7 +58,7 @@ BEGIN
 END
 ```
 
-Positions and sizes in a template are in **dialog units**, not in pixels. A horizontal dialog unit is a quarter of the average character width of the dialog's font, and a vertical one is an eighth of its height. With MS Sans Serif 8 on a VGA screen, that is about 1.5 pixels across and 1.6 pixels down. So a dialog grows with its font, and its text always fits. A bitmap, though, has a size in pixels, and does not fit a size in dialog units exactly.
+Positions and sizes in a template are in **dialog units**, not in pixels. A horizontal dialog unit is a quarter of the average character width of the dialog's font, and a vertical one is an eighth of its height. With MS Sans Serif 8 on a VGA screen, that is about 1.75 pixels across and 1.6 pixels down. So a dialog grows with its font, and its text always fits. A bitmap, though, has a size in pixels, and does not fit a size in dialog units exactly.
 
 Windows' **dialog manager** runs a dialog. It moves the focus with <kbd>Tab</kbd>, follows the mnemonics such as <kbd>Alt</kbd>+<kbd>L</kbd>, and turns <kbd>Enter</kbd> and <kbd>Esc</kbd> into the commands `IDOK` and `IDCANCEL`.
 
@@ -104,6 +111,7 @@ These functions of `CWnd` work on any window, a control as much as a dialog or t
 | `MoveWindow(x, y, cx, cy)` | moves and sizes it |
 | `SetWindowPos(...)` | moves and sizes it, with flags: for example without activating it |
 | `CenterWindow()` | centres a dialog or other popup over its owner |
+| `SetActiveWindow()` | makes a top-level window the active one: its title bar is coloured, and the keyboard belongs to it |
 | `DestroyWindow()` | destroys the window, and its children with it |
 
 `SetDlgItemText(nID, "...")` is short for `GetDlgItem(nID)->SetWindowText("...")`.
@@ -265,9 +273,17 @@ The original showed a picture when it started, `COPY.PRW`: a grey panel that say
 #### The template
 
 1. Copy `RES\COPY.BMP` from the `SOLUTION` folder into your `RES` folder. It is the original's `COPY.PRW`, 200 by 100 pixels, in the greys of the Windows palette. In App Studio, import it as `IDB_COPYRIGHT`.
-2. Open the dialog `IDD_ABOUTBOX`. Delete the icon and the two lines of text. Make the dialog about 200 by 130 dialog units, and give it the caption **About Tetris**.
-3. From the toolbox, add a **Picture** control of the type **Frame**, about 140 by 66 dialog units, centred at the top. Call it `IDC_PICTURE`.
-4. Below it, add two centred texts: **Tetris for Windows, Version 1.0**, and **Ported from the Turbo Pascal 6.0 original of 1993**. Move **OK** to the bottom, centred.
+2. Open the dialog `IDD_ABOUTBOX`. Delete the icon and the two lines of text. Make the dialog about 175 by 125 dialog units: the status bar shows its position and size.
+3. Double-click the dialog, or choose **Window > Show Properties** (<kbd>Shift</kbd>+<kbd>F2</kbd>). The properties have two pages, **General** and **Styles**, which you select at the top right. On the page **General**, give the dialog the caption **About Tetris**.
+4. From the toolbox, add a **Picture** control of the type **Frame**, about 140 by 66 dialog units, centred at the top. Call it `IDC_PICTURE`.
+5. Below it, add two texts, centred: **Tetris for Windows, Version 1.0**, and **Ported from the Turbo Pascal 6.0 original of 1993**. Move **OK** to the bottom, centred.
+6. **Layout > Set Tab Order** (<kbd>Ctrl</kbd>+<kbd>D</kbd>) numbers the controls in the order in which <kbd>Tab</kbd> visits them. To change it, click the controls in the new order. Here, **OK** is the only control that takes the focus, so any order will do.
+
+<Zoomable src={dialogEditor} alt="App Studio with the dialog IDD_ABOUTBOX open: an empty frame at the top, the two lines of text and the OK button below it. The toolbox with the controls floats at the right, and the status bar shows the position 34,22 and the size 175x125." caption="The dialog editor, with the toolbox at the right." />
+
+<Zoomable src={dialogGeneral} alt="The Dialog Properties, page General: ID IDD_ABOUTBOX, caption About Tetris, font MS Sans Serif, size 8, X position 34, Y position 22, and an empty menu." caption="The properties of the dialog, page General." />
+
+<Zoomable src={tabOrder} alt="The dialog IDD_ABOUTBOX with numbers on its controls: OK is 1, the frame 2, and the two lines of text 3 and 4." caption="The tab order." />
 
 **Check:** build and run. **Help > About Tetris** shows the new layout, with a black frame where the picture will go.
 
@@ -373,9 +389,15 @@ There is only ever one picture. So the class keeps a pointer to it in a static m
 
 #### The template and the class
 
-1. In App Studio, make a new dialog `IDD_SPLASH`. Delete **OK** and **Cancel**. In its properties, choose the style **Popup**, no title bar, and the border **None**. Its size does not matter.
-2. With ClassWizard (<kbd>Ctrl</kbd>+<kbd>W</kbd>) in App Studio, give it a class: ClassWizard offers **Add Class** for a dialog without one. Call it `CSplashDlg`, with the files `SPLASH.H` and `SPLASH.CPP`.
-3. Add a member `CBitmap m_bmCopyright`, loaded in the constructor. With ClassWizard, add a handler for `WM_PAINT` that copies the bitmap to (0, 0).
+1. In App Studio, choose **Resource > New...**, and select **Dialog**. Call it `IDD_SPLASH`. Delete **OK** and **Cancel**. Its size does not matter.
+2. On the page **Styles** of its properties, choose the style **Popup** and the border **None**. Switch off **Titlebar** and **Visible**: `Create` would show a visible dialog at once, and activate it.
+3. In ClassWizard, click **Add Class...**. The class name is `CSplashDlg`, and the files are `SPLASH.H` and `SPLASH.CPP`. Choose the class type `CDialog`: only then does the field **Dialog ID** appear, where you select `IDD_SPLASH`. ClassWizard adds `SPLASH.CPP` to the project.
+4. **Project > Scan All Dependencies** adds `SPLASH.H` to the list of project files too, which the first button of the toolbar opens.
+5. Add a member `CBitmap m_bmCopyright`, loaded in the constructor. With ClassWizard, add a handler for `WM_PAINT` that copies the bitmap to (0, 0).
+
+<Zoomable src={dialogStyles} alt="The Dialog Properties, page Styles, here of the About box: style Popup, border Dialog Frame, and the check boxes Titlebar and System Menu switched on. Visible and all others are off." caption="The page Styles, here of the About box. The splash screen has the border None, and no box checked." />
+
+<Zoomable src={addClass} alt="The dialog Add Class: class name CSplashDlg, header file splash.h, class type CDialog, implementation file splash.cpp, and dialog ID IDD_SPLASH." caption="A class for a dialog. The dialog ID appears with the class type CDialog." />
 
 **Check:** the program builds. Nothing is shown yet.
 
@@ -388,7 +410,9 @@ There is only ever one picture. So the class keeps a pointer to it in a static m
 3. With ClassWizard, add `OnInitDialog`, and let it return `FALSE`. The dialog has no control for the focus, and `TRUE` would take the focus away from the view.
 4. In `CTetrisApp::InitInstance`, after `OnFileNew`, call `CSplashDlg::Show` with the frame, `m_pMainWnd`. `OnFileNew` has created the frame and the view, and shown them. Include `splash.h` in `TETRIS.CPP`.
 
-**Check:** Tetris starts, and the picture appears, but not in the middle of the window yet: the template's position still applies, and its size in dialog units is only about that of the bitmap. The picture stays until you close Tetris.
+**Check:** Tetris starts, and the picture appears, but not in the middle of the window yet: the dialog still has the template's position and size. If the template is larger than the bitmap, the rest of the dialog is empty. The picture stays until you close Tetris.
+
+<Zoomable src={splashTemplate} alt="The Tetris window with the dialog in the top left corner of its client area. The picture of the original fills the upper left part of the dialog, and the rest is empty and grey. The title bar of Tetris is blue." caption="The picture in the size of the template, here 185 by 92 dialog units. The title bar is blue: Tetris is still the active window." />
 
 **See also:** <ApiLink name="CDialog::Create" />, <ApiLink name="CWnd::ShowWindow" />
 
@@ -543,30 +567,38 @@ The dialog still has the template's position, and a size in dialog units. Give i
 1. In `Show`, before `ShowWindow`, take the bitmap's size with `GetObject`.
 2. Set the dialog's size with `SetWindowPos`. The position comes next, so let `SWP_NOMOVE` ignore it. Keep the order of the windows and the focus as they are.
 3. Centre the dialog with `CenterWindow`.
+4. `SetWindowPos` activates a window, unless you tell it not to with `SWP_NOACTIVATE`. `CenterWindow` has no such flag. If the title bar of Tetris turns white, the dialog has become the active window. After `ShowWindow`, make the owner the active window again.
 
-**Check:** the picture lies in the middle of the Tetris window, exactly in its own size. Move the window, and start a new Tetris: the picture follows.
+<Zoomable src={splashCentred} alt="The Tetris window with the picture of the original in its middle, exactly in its own size, over the board and the score panel. The title bar of Tetris is white." caption="The picture in its place, but the title bar is white: the dialog is the active window, not Tetris." />
 
-**See also:** <ApiLink name="CWnd: position and size" />
+**Check:** the picture lies in the middle of the Tetris window, exactly in its own size, and the title bar of Tetris is blue. Move the window, and start a new Tetris: the picture follows.
+
+**See also:** <ApiLink name="CWnd: position and size" />, <ApiLink name="CWnd::ShowWindow" />
 
 <details>
 <summary>Solution</summary>
 
 ```cpp
-// SPLASH.CPP, in Show, before ShowWindow
+// SPLASH.CPP, at the end of Show
 	BITMAP bm;
 	c_pSplash->m_bmCopyright.GetObject(sizeof(bm), &bm);
 	c_pSplash->SetWindowPos(NULL, 0, 0, bm.bmWidth, bm.bmHeight,
 	                        SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
 	c_pSplash->CenterWindow();
+	c_pSplash->ShowWindow(SW_SHOWNOACTIVATE);
+
+	// CenterWindow has no flag like SWP_NOACTIVATE. Make sure that the
+	// owner is the active window, with the keyboard focus in the view.
+	pOwner->SetActiveWindow();
 ```
 
-Without an argument, `CenterWindow` centres over the owner, the frame. `CenterWindow(pOwner)` would do the same here. The size must come first, because `CenterWindow` centres the window with the size it has. `ShowWindow` comes last, so the picture appears in its place, and never anywhere else.
+Without an argument, `CenterWindow` centres over the owner, the frame. `CenterWindow(pOwner)` would do the same here. The size must come first, because `CenterWindow` centres the window with the size it has. `ShowWindow` comes after both, so the picture appears in its place, and never anywhere else. An owned window always lies above its owner, so the picture stays visible when the frame becomes active. The frame then passes the focus to the view.
 
 </details>
 
 #### The game waits
 
-The timer ticks from `OnInitialUpdate` on, whether the picture is shown or not. And the view loses the focus whenever the dialog is activated: when it appears, if it is shown with activation, and when the player clicks on it. Then the pause of Lesson 8 starts. Depending on how your dialog appears, the first piece falls under the picture, or the game starts paused. It should do neither: wait under the picture, and start when the picture is gone.
+The timer ticks from `OnInitialUpdate` on, whether the picture is shown or not. And the view loses the focus whenever the dialog is activated: when it appears, if its template has **Visible** switched on, when it is moved without `SWP_NOACTIVATE`, and when the player clicks on it. Then the pause of Lesson 8 starts. Depending on how your dialog appears, the first piece falls under the picture, or the game starts paused. It should do neither: wait under the picture, and start when the picture is gone.
 
 1. In `CTetrisView::OnTimer`, ignore the ticks while the picture is shown, as during a pause.
 2. In `CTetrisView::OnKillFocus`, do not pause while the picture is shown. Include `splash.h` in `TETRIVW.CPP`.
@@ -770,18 +802,6 @@ Tetris starts like the original, with its picture, and shows it again in its Abo
 	When the dialog is active, the view has lost the focus, and the game pauses. A click into the Tetris window activates the frame again. The game stays paused until <kbd>P</kbd>, so the player can read first.
 
 	</details>
-
-## Report back
-
-<Win31Window title="Feedback for Lesson 9" gray buttons={false} width="min(36rem, 100%)">
-1. Were the concept sections enough to do each sub-step without the solution? Where was it still too brief?
-2. App Studio: how do you make a new dialog, and where are its style and border? A screenshot of the dialog editor with the toolbox would help.
-3. ClassWizard: does it offer **Add Class** for a new dialog by itself? Which file names does it propose? Does it add the new `.CPP` to the project? A screenshot would help.
-4. Step 2: where does the picture appear before `CenterWindow` puts it in its place? Did your template for `IDD_SPLASH` have **Visible** set?
-5. Step 2: does the first key start the game without moving the piece? And a click on the picture, and on the menu bar?
-6. Screenshots of the About box and of the picture at the start. Please send `TETRIS.RC` and `RESOURCE.H` at the end.
-7. Anything that was wrong, unclear, too slow or too fast.
-</Win31Window>
 
 ## Next
 

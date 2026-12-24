@@ -43,8 +43,7 @@ END_MESSAGE_MAP()
 
 // Create the dialog, exactly as big as the picture, in the middle of
 // its owner, the frame. The template has no WS_VISIBLE, so nothing
-// appears before it is in its place, and SW_SHOWNOACTIVATE leaves the
-// keyboard focus in the view.
+// appears before it is in its place.
 void CSplashDlg::Show(CWnd* pOwner)
 {
 	if (c_pSplash != NULL)
@@ -66,6 +65,10 @@ void CSplashDlg::Show(CWnd* pOwner)
 	                        SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
 	c_pSplash->CenterWindow();
 	c_pSplash->ShowWindow(SW_SHOWNOACTIVATE);
+
+	// CenterWindow has no flag like SWP_NOACTIVATE. Make sure that the
+	// owner is the active window, with the keyboard focus in the view.
+	pOwner->SetActiveWindow();
 }
 
 // A modeless dialog ends with DestroyWindow, not with EndDialog.

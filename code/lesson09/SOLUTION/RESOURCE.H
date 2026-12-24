@@ -5,11 +5,11 @@
 #define IDR_MAINFRAME                   2
 #define IDD_ABOUTBOX                    100
 #define IDB_TITLE                       101
+#define IDC_PICTURE                     101
 #define IDB_SCORE                       102
 #define IDB_GAMEOVER                    103
 #define IDB_COPYRIGHT                   104
 #define IDD_SPLASH                      105
-#define IDC_PICTURE                     101
 #define ID_HELP_HOWTOPLAY               32768
 #define ID_GAME_GRID                    32769
 #define ID_GAME_NEXTPIECE               32770
