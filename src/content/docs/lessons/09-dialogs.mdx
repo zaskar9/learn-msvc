@@ -206,7 +206,7 @@ That works even if `Create` fails: MFC then calls `PostNcDestroy` too, before `C
 void CFindDlg::Open()
 {
 	CFindDlg* pDlg = new CFindDlg;
-	if (!pDlg->Create(CFindDlg::IDD, AfxGetMainWnd()))
+	if (!pDlg->Create(CFindDlg::IDD, AfxGetApp()->m_pMainWnd))
 		return;                 // PostNcDestroy has deleted the object already
 	pDlg->ShowWindow(SW_SHOW);  // the template has no WS_VISIBLE
 }
@@ -732,17 +732,19 @@ Tetris starts like the original, with its picture, and shows it again in its Abo
 	<details>
 	<summary>Solution</summary>
 
-	Add a handler for `WM_LBUTTONDOWN` to `CAboutDlg` with ClassWizard. The point comes in the dialog's client coordinates, the same as `m_rcPicture`:
+	Add a handler for `WM_LBUTTONUP` to `CAboutDlg` with ClassWizard. The point comes in the dialog's client coordinates, the same as `m_rcPicture`:
 
 	```cpp
-	void CAboutDlg::OnLButtonDown(UINT nFlags, CPoint point)
+	void CAboutDlg::OnLButtonUp(UINT nFlags, CPoint point)
 	{
 		if (m_rcPicture.PtInRect(point))
-			EndDialog(IDOK);
+			OnOK();
 		else
-			CDialog::OnLButtonDown(nFlags, point);
+			CDialog::OnLButtonUp(nFlags, point);
 	}
 	```
+
+	Why not `WM_LBUTTONDOWN`? A button acts when the mouse button is released, not when it is pressed, and the picture should do the same. It also matters here: when the dialog ended in `OnLButtonDown`, the Tetris window stayed disabled, behind the windows of all other programs.
 
 	A click on a control goes to the control, not to the dialog. That is why the frame had to be hidden for this too.
 
@@ -764,7 +766,7 @@ Tetris starts like the original, with its picture, and shows it again in its Abo
 			return;
 		}
 		CHowToPlayDlg* pDlg = new CHowToPlayDlg;
-		if (!pDlg->Create(CHowToPlayDlg::IDD, AfxGetMainWnd()))
+		if (!pDlg->Create(CHowToPlayDlg::IDD, AfxGetApp()->m_pMainWnd))
 			return;     // PostNcDestroy has deleted the object already
 		c_pDlg = pDlg;
 		pDlg->ShowWindow(SW_SHOW);
