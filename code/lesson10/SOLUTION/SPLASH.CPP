@@ -53,11 +53,7 @@ void CSplashDlg::Show(CWnd* pOwner)
 	// loses the focus
 	c_pSplash = new CSplashDlg;
 	if (!c_pSplash->Create(CSplashDlg::IDD, pOwner))
-	{
-		delete c_pSplash;   // no window, so no PostNcDestroy
-		c_pSplash = NULL;
-		return;
-	}
+		return;     // PostNcDestroy has deleted the object already
 
 	BITMAP bm;
 	c_pSplash->m_bmCopyright.GetObject(sizeof(bm), &bm);
@@ -66,8 +62,8 @@ void CSplashDlg::Show(CWnd* pOwner)
 	c_pSplash->CenterWindow();
 	c_pSplash->ShowWindow(SW_SHOWNOACTIVATE);
 
-	// CenterWindow has no flag like SWP_NOACTIVATE. Make sure that the
-	// owner is the active window, with the keyboard focus in the view.
+	// CenterWindow has activated the dialog. Make the owner the active
+	// window again, with the keyboard focus in the view.
 	pOwner->SetActiveWindow();
 }
 

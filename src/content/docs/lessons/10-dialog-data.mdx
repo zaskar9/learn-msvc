@@ -82,7 +82,7 @@ void CSpeedDlg::DoDataExchange(CDataExchange* pDX)
 | `DDX_Check(pDX, IDC_X, m_bX)` | a check box and a `BOOL`: 0 or 1 |
 | `DDX_Control(pDX, IDC_X, m_lbX)` | attaches a control object, such as a `CListBox`, to the control, to call its member functions |
 | `DDV_MinMaxInt(pDX, m_nX, 1, 10)` | checks that the number is between 1 and 10. It follows the `DDX` line of the same control |
-| `DDV_MaxChars(pDX, m_strX, 20)` | checks the length of a string, and limits the edit field to it |
+| `DDV_MaxChars(pDX, m_strX, 20)` | checks the length of a string. The player can type more, but **OK** then gives a message |
 
 `UpdateData(FALSE)` runs `DoDataExchange` from the members to the controls. `UpdateData(TRUE)` runs it from the controls to the members, with the checks. If a check fails, DDV shows a message box, puts the focus on the control, and `UpdateData` returns `FALSE`. `CDialog` calls `UpdateData` at the right moments:
 
@@ -125,7 +125,7 @@ A static text has no value for DDX. Set it in `OnInitDialog` with `SetDlgItemTex
 
 ## The colours of controls
 
-Before a control paints itself, it asks its dialog with `WM_CTLCOLOR`: which brush for my background? The handler `OnCtlColor` returns the brush, and may set the text colour in the device context. `CDialog::OnCtlColor` returns the grey of `SetDialogBkColor`, which `InitInstance` calls: that is why all dialogs of Tetris are grey. As an example, red text for a warning `IDC_WARNING`, and the usual background:
+Before a control paints itself, it asks its dialog with `WM_CTLCOLOR`: which brush for my background? The handler `OnCtlColor` returns the brush, and may set the text colour in the device context. `CDialog::OnCtlColor` returns the grey of `SetDialogBkColor`, which `InitInstance` calls: that is why the dialogs of Tetris are grey. Edit fields and list boxes keep their white background. As an example, red text for a warning `IDC_WARNING`, and the usual background:
 
 ```cpp
 HBRUSH CSpeedDlg::OnCtlColor(CDC* pDC, CWnd* pWnd, UINT nCtlColor)
@@ -225,7 +225,7 @@ void CTetrisView::OnKillFocus(CWnd* pNewWnd)
 
 #### The template
 
-1. In App Studio, make a dialog `IDD_OPTIONS` (**Resource > New...**, **Dialog**) with the caption **Options**. Keep **OK** and **Cancel**.
+1. In App Studio, make a dialog `IDD_OPTIONS` (**Resource > New...**, <kbd>Ctrl</kbd>+<kbd>R</kbd>, **Dialog**) with the caption **Options**. Keep **OK** and **Cancel**.
 2. Add the text **Start &level (1 to 10):** and an edit field `IDC_START_LEVEL` beside it.
 3. Add two check boxes: **Show the &grid**, `IDC_GRID`, and **&Pause when Tetris is not active**, `IDC_AUTO_PAUSE`.
 4. Check the order of the controls with **Layout > Set Tab Order** (<kbd>Ctrl</kbd>+<kbd>D</kbd>): the text comes just before its edit field. A mnemonic on a text moves the focus to the next control in this order, so that <kbd>Alt</kbd>+<kbd>L</kbd> reaches the edit field.
@@ -357,7 +357,7 @@ void COptionsDlg::OnColor()
 }
 ```
 
-`CC_RGBINIT` tells the common dialog to start with the given colour. `this` makes the options dialog its owner, so the options are disabled while it is open.
+`CC_RGBINIT` tells the common dialog to start with the given colour. MFC sets this flag itself for every colour except black, which is 0, so the board's first colour needs it. The common dialog keeps its white background: MFC leaves its `WM_CTLCOLOR` alone, because its colour field cannot handle grey. `this` makes the options dialog its owner, so the options are disabled while it is open.
 
 </details>
 
@@ -409,7 +409,7 @@ HBRUSH COptionsDlg::OnCtlColor(CDC* pDC, CWnd* pWnd, UINT nCtlColor)
 }
 ```
 
-`pWnd` is a temporary object, as from `GetDlgItem`: ask it at once, and do not keep it. Without `CDialog::OnCtlColor`, the other controls would be white on a grey dialog.
+`pWnd` is a temporary object, as from `GetDlgItem`: ask it at once, and do not keep it. Without `CDialog::OnCtlColor`, the texts, the check boxes and the dialog itself would be white too.
 
 </details>
 
@@ -623,6 +623,8 @@ BOOL CNameDlg::OnInitDialog()
 
 Returning `TRUE` lets Windows put the focus on the first control that takes it. The texts do not, so the edit field gets it.
 
+`DDV_MaxChars` checks the length only after **OK**. To stop the player from typing more, limit the edit field in `OnInitDialog`: `((CEdit*)GetDlgItem(IDC_NAME))->LimitText(20);`
+
 </details>
 
 #### At the end of a game
@@ -630,7 +632,7 @@ Returning `TRUE` lets Windows put the focus on the first control that takes it. 
 1. In `CTetrisView`, add a helper `EnterHighScore` of your own. `OnTimer` calls it after `KillTimer` at the end of the game. Include `namedlg.h` in `TETRIVW.CPP`.
 2. If the points are good enough, it calls `UpdateWindow`, asks for the name with the points in `m_lPoints`, and adds the game after `IDOK`. The application is `(CTetrisApp*)AfxGetApp()`.
 
-**Check:** at the end of the first game with points, **GAME OVER** appears, then the dialog with the points. The edit field has the focus. A name longer than 20 characters cannot be typed. **Cancel** adds nothing.
+**Check:** at the end of the first game with points, **GAME OVER** appears, then the dialog with the points. The edit field has the focus. A name longer than 20 characters gives a message, and the dialog stays open. **Cancel** adds nothing.
 
 <details>
 <summary>Solution</summary>

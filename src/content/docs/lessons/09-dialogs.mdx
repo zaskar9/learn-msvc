@@ -23,6 +23,7 @@ import tabOrder from '../../../assets/lesson09/tab-order.png';
 import addClass from '../../../assets/lesson09/add-class.png';
 import splashTemplate from '../../../assets/lesson09/splash-template.png';
 import splashCentred from '../../../assets/lesson09/splash-centred.png';
+import splashActive from '../../../assets/lesson09/splash-active.png';
 
 <div class="lesson-meta">
 	<span><strong>Part II</strong> MFC 2.0</span>
@@ -110,7 +111,7 @@ These functions of `CWnd` work on any window, a control as much as a dialog or t
 | `GetClientRect(&rc)` | the rectangle of its inside, in its own client coordinates |
 | `MoveWindow(x, y, cx, cy)` | moves and sizes it |
 | `SetWindowPos(...)` | moves and sizes it, with flags: for example without activating it |
-| `CenterWindow()` | centres a dialog or other popup over its owner |
+| `CenterWindow()` | centres a dialog or other popup over its owner, and activates it |
 | `SetActiveWindow()` | makes a top-level window the active one: its title bar is coloured, and the keyboard belongs to it |
 | `DestroyWindow()` | destroys the window, and its children with it |
 
@@ -196,6 +197,8 @@ A modal dialog takes this path:
 
 A modeless dialog has no loop of its own. The program's message loop serves it. Its C++ object must outlive the function that created it, so it is made with `new`. It must not end with `EndDialog`, which only hides a modeless dialog, but with `DestroyWindow`. And because nobody else knows when its window is gone, it deletes its object itself in `PostNcDestroy`, as the frame does.
 
+That works even if `Create` fails: MFC then calls `PostNcDestroy` too, before `Create` returns `FALSE`. So do not delete the object after a failed `Create`, or it is deleted twice.
+
 `CDialog::Create` is protected: only a member function of the dialog's own class can call it. A static member function does well, because the caller has no object yet. As an example, a modeless **Find** dialog that closes with **Cancel**:
 
 ```cpp
@@ -204,10 +207,7 @@ void CFindDlg::Open()
 {
 	CFindDlg* pDlg = new CFindDlg;
 	if (!pDlg->Create(CFindDlg::IDD, AfxGetMainWnd()))
-	{
-		delete pDlg;            // no window, so no PostNcDestroy
-		return;
-	}
+		return;                 // PostNcDestroy has deleted the object already
 	pDlg->ShowWindow(SW_SHOW);  // the template has no WS_VISIBLE
 }
 
@@ -389,7 +389,7 @@ There is only ever one picture. So the class keeps a pointer to it in a static m
 
 #### The template and the class
 
-1. In App Studio, choose **Resource > New...**, and select **Dialog**. Call it `IDD_SPLASH`. Delete **OK** and **Cancel**. Its size does not matter.
+1. In App Studio, choose **Resource > New...** (<kbd>Ctrl</kbd>+<kbd>R</kbd>), and select **Dialog**. Call it `IDD_SPLASH`. Delete **OK** and **Cancel**. Its size does not matter.
 2. On the page **Styles** of its properties, choose the style **Popup** and the border **None**. Switch off **Titlebar** and **Visible**: `Create` would show a visible dialog at once, and activate it.
 3. In ClassWizard, click **Add Class...**. The class name is `CSplashDlg`, and the files are `SPLASH.H` and `SPLASH.CPP`. Choose the class type `CDialog`: only then does the field **Dialog ID** appear, where you select `IDD_SPLASH`. ClassWizard adds `SPLASH.CPP` to the project.
 4. **Project > Scan All Dependencies** adds `SPLASH.H` to the list of project files too, which the first button of the toolbar opens.
@@ -406,9 +406,10 @@ There is only ever one picture. So the class keeps a pointer to it in a static m
 `Show` keeps the pointer in `c_pSplash` as soon as the object exists, before `Create`. It shows the dialog with `SW_SHOWNOACTIVATE`, so that the view keeps the keyboard focus and gets the first key.
 
 1. In `SPLASH.H`, declare `static CSplashDlg* c_pSplash` (protected) and `static void Show(CWnd* pOwner)` (public). In `SPLASH.CPP`, define `c_pSplash` with the value `NULL`.
-2. Write `Show`. If a picture is shown already, it does nothing. Otherwise it creates the dialog with `pOwner` as owner, and shows it. If `Create` fails, it deletes the object, and sets `c_pSplash` back to `NULL`.
-3. With ClassWizard, add `OnInitDialog`, and let it return `FALSE`. The dialog has no control for the focus, and `TRUE` would take the focus away from the view.
-4. In `CTetrisApp::InitInstance`, after `OnFileNew`, call `CSplashDlg::Show` with the frame, `m_pMainWnd`. `OnFileNew` has created the frame and the view, and shown them. Include `splash.h` in `TETRIS.CPP`.
+2. Write `Show`. If a picture is shown already, it does nothing. Otherwise it creates the dialog with `pOwner` as owner, and shows it. If `Create` fails, it returns.
+3. Override `PostNcDestroy` by hand, so that the object goes with its window, and the class knows that no picture is shown any more.
+4. With ClassWizard, add `OnInitDialog`, and let it return `FALSE`. The dialog has no control for the focus, and `TRUE` would take the focus away from the view.
+5. In `CTetrisApp::InitInstance`, after `OnFileNew`, call `CSplashDlg::Show` with the frame, `m_pMainWnd`. `OnFileNew` has created the frame and the view, and shown them. Include `splash.h` in `TETRIS.CPP`.
 
 **Check:** Tetris starts, and the picture appears, but not in the middle of the window yet: the dialog still has the template's position and size. If the template is larger than the bitmap, the rest of the dialog is empty. The picture stays until you close Tetris.
 
@@ -429,6 +430,8 @@ protected:
 	static CSplashDlg* c_pSplash;       // the one on the screen, or NULL
 	CBitmap m_bmCopyright;
 
+	virtual void PostNcDestroy();
+
 	//{{AFX_MSG(CSplashDlg)
 	virtual BOOL OnInitDialog();
 	afx_msg void OnPaint();
@@ -446,12 +449,16 @@ void CSplashDlg::Show(CWnd* pOwner)
 	// loses the focus
 	c_pSplash = new CSplashDlg;
 	if (!c_pSplash->Create(CSplashDlg::IDD, pOwner))
-	{
-		delete c_pSplash;   // no window, so no PostNcDestroy
-		c_pSplash = NULL;
-		return;
-	}
+		return;     // PostNcDestroy has deleted the object already
 	c_pSplash->ShowWindow(SW_SHOWNOACTIVATE);
+}
+
+// The window is gone. The C++ object was made with new, so it deletes
+// itself: nobody else knows when this happens.
+void CSplashDlg::PostNcDestroy()
+{
+	c_pSplash = NULL;
+	delete this;
 }
 
 // TRUE would let Windows put the focus on the first control. This
@@ -483,7 +490,7 @@ void CSplashDlg::OnPaint()
 	CSplashDlg::Show(m_pMainWnd);
 ```
 
-`Show` is a member of `CSplashDlg`, so it may call the protected `Create`. `Create` builds the dialog hidden, if the template has no `WS_VISIBLE`. The owner is the frame, so the picture stays above it, and Windows destroys the dialog's window with the frame. The object is not deleted yet: that comes with the next sub-step.
+`Show` is a member of `CSplashDlg`, so it may call the protected `Create`. `Create` builds the dialog hidden, if the template has no `WS_VISIBLE`. The owner is the frame, so the picture stays above it, and Windows destroys the dialog's window with the frame. `PostNcDestroy` then deletes the object.
 
 </details>
 
@@ -492,8 +499,7 @@ void CSplashDlg::OnPaint()
 The view would get the first key, and the frame would get a click on the menu bar. `CTetrisApp::PreTranslateMessage` sees both first.
 
 1. Add the static functions `Hide` and `IsShown` to `CSplashDlg`.
-2. Override `PostNcDestroy` in `CSplashDlg` by hand, so that the object goes with its window, and the class knows that no picture is shown any more.
-3. Override `PreTranslateMessage` in `CTetrisApp` by hand. While the picture is shown, these messages remove it and are swallowed: `WM_KEYDOWN` and `WM_SYSKEYDOWN`, `WM_LBUTTONDOWN` and `WM_RBUTTONDOWN` in a client area, and `WM_NCLBUTTONDOWN` and `WM_NCRBUTTONDOWN` on a caption, border or menu bar. All other messages go to the base class.
+2. Override `PreTranslateMessage` in `CTetrisApp` by hand. While the picture is shown, these messages remove it and are swallowed: `WM_KEYDOWN` and `WM_SYSKEYDOWN`, `WM_LBUTTONDOWN` and `WM_RBUTTONDOWN` in a client area, and `WM_NCLBUTTONDOWN` and `WM_NCRBUTTONDOWN` on a caption, border or menu bar. All other messages go to the base class.
 
 **Check:** the first key, or a click anywhere in the Tetris window, removes the picture. The key does not move the piece. A click on the menu bar does not open the menu.
 
@@ -508,23 +514,12 @@ The view would get the first key, and the frame would get a click on the menu ba
 	static BOOL IsShown()
 		{ return c_pSplash != NULL; }
 
-// SPLASH.H, protected
-	virtual void PostNcDestroy();
-
 // SPLASH.CPP
 // A modeless dialog ends with DestroyWindow, not with EndDialog.
 void CSplashDlg::Hide()
 {
 	if (c_pSplash != NULL)
 		c_pSplash->DestroyWindow();
-}
-
-// The window is gone. The C++ object was made with new, so it deletes
-// itself: nobody else knows when this happens.
-void CSplashDlg::PostNcDestroy()
-{
-	c_pSplash = NULL;
-	delete this;
 }
 
 // TETRIS.H, in CTetrisApp
@@ -554,7 +549,7 @@ BOOL CTetrisApp::PreTranslateMessage(MSG* pMsg)
 }
 ```
 
-`DestroyWindow` ends with `WM_NCDESTROY`, and so with `PostNcDestroy`, before it returns. After `Hide`, `IsShown` is already `FALSE`. If Tetris is closed while the picture is shown, Windows destroys the dialog with its owner, and `PostNcDestroy` deletes the object too.
+`DestroyWindow` ends with `WM_NCDESTROY`, and so with `PostNcDestroy`, before it returns. After `Hide`, `IsShown` is already `FALSE`.
 
 The original swallowed its key too: `While Keypressed Do Taste:=ReadKey` emptied the keyboard buffer before the game began.
 
@@ -567,7 +562,7 @@ The dialog still has the template's position, and a size in dialog units. Give i
 1. In `Show`, before `ShowWindow`, take the bitmap's size with `GetObject`.
 2. Set the dialog's size with `SetWindowPos`. The position comes next, so let `SWP_NOMOVE` ignore it. Keep the order of the windows and the focus as they are.
 3. Centre the dialog with `CenterWindow`.
-4. `SetWindowPos` activates a window, unless you tell it not to with `SWP_NOACTIVATE`. `CenterWindow` has no such flag. If the title bar of Tetris turns white, the dialog has become the active window. After `ShowWindow`, make the owner the active window again.
+4. `SetWindowPos` activates a window, unless you tell it not to with `SWP_NOACTIVATE`. `CenterWindow` calls `SetWindowPos` without this flag, so the dialog becomes the active window, and the title bar of Tetris turns white. After `ShowWindow`, make the owner the active window again.
 
 <Zoomable src={splashCentred} alt="The Tetris window with the picture of the original in its middle, exactly in its own size, over the board and the score panel. The title bar of Tetris is white." caption="The picture in its place, but the title bar is white: the dialog is the active window, not Tetris." />
 
@@ -587,18 +582,18 @@ The dialog still has the template's position, and a size in dialog units. Give i
 	c_pSplash->CenterWindow();
 	c_pSplash->ShowWindow(SW_SHOWNOACTIVATE);
 
-	// CenterWindow has no flag like SWP_NOACTIVATE. Make sure that the
-	// owner is the active window, with the keyboard focus in the view.
+	// CenterWindow has activated the dialog. Make the owner the active
+	// window again, with the keyboard focus in the view.
 	pOwner->SetActiveWindow();
 ```
 
-Without an argument, `CenterWindow` centres over the owner, the frame. `CenterWindow(pOwner)` would do the same here. The size must come first, because `CenterWindow` centres the window with the size it has. `ShowWindow` comes after both, so the picture appears in its place, and never anywhere else. An owned window always lies above its owner, so the picture stays visible when the frame becomes active. The frame then passes the focus to the view.
+Without an argument, `CenterWindow` centres over the owner, the frame. `CenterWindow(pOwner)` would do the same here. The size must come first, because `CenterWindow` centres the window with the size it has. If the window would not fit on the screen there, `CenterWindow` moves it back inside. `ShowWindow` comes after both, so the picture appears in its place, and never anywhere else. An owned window always lies above its owner, so the picture stays visible when the frame becomes active. The frame then passes the focus to the view.
 
 </details>
 
 #### The game waits
 
-The timer ticks from `OnInitialUpdate` on, whether the picture is shown or not. And the view loses the focus whenever the dialog is activated: when it appears, if its template has **Visible** switched on, when it is moved without `SWP_NOACTIVATE`, and when the player clicks on it. Then the pause of Lesson 8 starts. Depending on how your dialog appears, the first piece falls under the picture, or the game starts paused. It should do neither: wait under the picture, and start when the picture is gone.
+The timer ticks from `OnInitialUpdate` on, whether the picture is shown or not. And the view loses the focus whenever the dialog is activated: when it appears, if its template has **Visible** switched on, when `CenterWindow` moves it, and when the player clicks on it. Then the pause of Lesson 8 starts. Depending on how your dialog appears, the first piece falls under the picture, or the game starts paused. It should do neither: wait under the picture, and start when the picture is gone.
 
 1. In `CTetrisView::OnTimer`, ignore the ticks while the picture is shown, as during a pause.
 2. In `CTetrisView::OnKillFocus`, do not pause while the picture is shown. Include `splash.h` in `TETRIVW.CPP`.
@@ -630,6 +625,8 @@ That is why `Show` sets `c_pSplash` before `Create`. If the template has `WS_VIS
 ### The result
 
 Tetris starts like the original, with its picture, and shows it again in its About box.
+
+<Zoomable src={splashActive} alt="The Tetris window with the picture of the original in its middle. The title bar is blue, and the first piece waits at the top of the board." caption="Tetris at the start: the picture in the middle, the title bar blue, and the first piece waiting." />
 
 <details>
 <summary>The complete solution</summary>
@@ -768,10 +765,7 @@ Tetris starts like the original, with its picture, and shows it again in its Abo
 		}
 		CHowToPlayDlg* pDlg = new CHowToPlayDlg;
 		if (!pDlg->Create(CHowToPlayDlg::IDD, AfxGetMainWnd()))
-		{
-			delete pDlg;
-			return;
-		}
+			return;     // PostNcDestroy has deleted the object already
 		c_pDlg = pDlg;
 		pDlg->ShowWindow(SW_SHOW);
 	}

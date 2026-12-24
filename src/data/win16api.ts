@@ -725,7 +725,7 @@ void CenterWindow(CWnd* pAlternateOwner = NULL);`,
 		params: [
 			{ name: 'pWndInsertAfter', text: 'The window to put this one behind, or <code>&amp;wndTop</code>, <code>&amp;wndBottom</code>. Ignored with <code>SWP_NOZORDER</code>; then <code>NULL</code> is fine.' },
 			{ name: 'nFlags', text: '<code>SWP_NOZORDER</code> keeps the order of the windows; <code>SWP_NOACTIVATE</code> does not activate the window; <code>SWP_NOMOVE</code> and <code>SWP_NOSIZE</code> ignore the position or the size; <code>SWP_SHOWWINDOW</code> and <code>SWP_HIDEWINDOW</code> show or hide it.' },
-			{ name: 'CenterWindow', text: 'Centres a window over its owner, or over <code>pAlternateOwner</code>.' },
+			{ name: 'CenterWindow', text: 'Centres a dialog or other popup over its owner, or over <code>pAlternateOwner</code>, but always inside the screen. It calls <code>SetWindowPos</code> without <code>SWP_NOACTIVATE</code>, so it activates the window.' },
 		],
 	},
 	{
@@ -780,7 +780,7 @@ protected:
 		desc: 'Creates a modeless dialog and returns at once. It is protected, so only a class derived from <code>CDialog</code> can call it. Make the object with <code>new</code>. Without <code>WS_VISIBLE</code> in the template, the dialog stays hidden until <code>ShowWindow</code>. End it with <code>DestroyWindow</code>, not <code>EndDialog</code>, which would only hide it. Override <code>PostNcDestroy</code> with <code>delete this</code>.',
 		params: [
 			{ name: 'pParentWnd', text: 'The owner. The dialog stays above it, and is destroyed with it. <code>NULL</code>: the main window.' },
-			{ name: 'Return value', text: '<code>FALSE</code> if the dialog could not be created. Then there is no window and no <code>PostNcDestroy</code>: delete the object yourself.' },
+			{ name: 'Return value', text: '<code>FALSE</code> if the dialog could not be created. MFC has then called <code>PostNcDestroy</code> already. If that deletes the object, do not delete it again.' },
 		],
 	},
 	{
@@ -805,7 +805,7 @@ virtual void DoDataExchange(CDataExchange* pDX);`,
 			{ name: 'nIDC', text: 'The identifier of the control.' },
 			{ name: 'DDX_Check', text: 'For a check box: 0 unchecked, 1 checked, 2 indeterminate.' },
 			{ name: 'DDX_Control', text: 'Attaches a control object to the control, the first time, to call its member functions. ClassWizard calls it a <strong>Control</strong> variable.' },
-			{ name: 'DDV_MaxChars', text: 'Also limits the edit field, so that a longer text cannot be typed.' },
+			{ name: 'DDV_MaxChars', text: 'Checks the length only, when the data goes to the members. To limit what can be typed, call <code>CEdit::LimitText</code>.' },
 		],
 	},
 	{
@@ -824,8 +824,8 @@ public:
 };`,
 		desc: 'The common dialog for colours, from <code>COMMDLG.DLL</code>. Construct it, call <code>DoModal</code>, and after <code>IDOK</code> take the colour with <code>GetColor</code>. The other common dialogs work the same way: <code>CFileDialog</code>, <code>CFontDialog</code>, <code>CPrintDialog</code>, and the modeless <code>CFindReplaceDialog</code>.',
 		params: [
-			{ name: 'clrInit', text: 'The colour selected at the start, with <code>CC_RGBINIT</code>.' },
-			{ name: 'dwFlags', text: '<code>CC_RGBINIT</code> selects <code>clrInit</code>; <code>CC_FULLOPEN</code> shows the part for custom colours at once; <code>CC_PREVENTFULLOPEN</code> hides it.' },
+			{ name: 'clrInit', text: 'The colour selected at the start. The constructor sets <code>CC_RGBINIT</code> itself, unless the colour is black (0).' },
+			{ name: 'dwFlags', text: '<code>CC_RGBINIT</code> selects <code>clrInit</code>, needed for black; <code>CC_FULLOPEN</code> shows the part for custom colours at once; <code>CC_PREVENTFULLOPEN</code> hides it.' },
 		],
 	},
 	{
@@ -834,7 +834,7 @@ public:
 		lesson: 10,
 		proto: `ON_WM_CTLCOLOR()
 // calls  afx_msg HBRUSH OnCtlColor(CDC* pDC, CWnd* pWnd, UINT nCtlColor);`,
-		desc: 'Handles <code>WM_CTLCOLOR</code>, which a control sends to its parent before it paints. Return the brush for the control\'s background; you may also set the text and background colours in <code>pDC</code>. The brush must live longer than the call: keep it as a member. <code>CDialog::OnCtlColor</code> returns the grey of <code>SetDialogBkColor</code>; call it for the controls you do not handle.',
+		desc: 'Handles <code>WM_CTLCOLOR</code>, which a control sends to its parent before it paints. Return the brush for the control\'s background; you may also set the text and background colours in <code>pDC</code>. The brush must live longer than the call: keep it as a member. <code>CDialog::OnCtlColor</code> returns the grey of <code>SetDialogBkColor</code>, but not for edit fields and list boxes, which stay white; call it for the controls you do not handle.',
 		params: [
 			{ name: 'pDC', text: 'The device context the control paints with.' },
 			{ name: 'pWnd', text: 'The control. <code>GetDlgCtrlID</code> tells which one. A temporary object: do not keep the pointer.' },
