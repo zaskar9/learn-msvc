@@ -24,6 +24,7 @@ import addClass from '../../../assets/lesson09/add-class.png';
 import splashTemplate from '../../../assets/lesson09/splash-template.png';
 import splashCentred from '../../../assets/lesson09/splash-centred.png';
 import splashActive from '../../../assets/lesson09/splash-active.png';
+import howToPlay from '../../../assets/lesson09/how-to-play.png';
 
 <div class="lesson-meta">
 	<span><strong>Part II</strong> MFC 2.0</span>
@@ -226,6 +227,23 @@ void CFindDlg::PostNcDestroy()  // the window is gone: the object goes too
 
 <Api name="CDialog::Create" />
 
+### At most one at a time
+
+Two parts of this example are always the same. A modeless dialog made with `new` ends with `DestroyWindow`, and deletes itself in `PostNcDestroy`. MFC's own `CFindReplaceDialog` does it this way too.
+
+The program must decide the rest: what happens when the player chooses **Find** a second time? `CFindDlg::Open` simply opens a second dialog. Most programs want only one, and bring the open one to the front instead. Then somebody must remember it. Two ways are common:
+
+| The pointer to the dialog | Good when |
+| --- | --- |
+| a static member of the dialog's class. A static function creates the dialog only if the pointer is `NULL` | the program has only one such dialog, and several classes ask for it |
+| a member of the frame or the view that opens it | each window has a dialog of its own, or the owner exchanges data with it |
+
+Either way, the pointer must go back to `NULL` when the dialog is gone, and `PostNcDestroy` is the place for it. With a static member, the dialog's class does this itself. With a member of the owner, the dialog must tell its owner.
+
+<ModernCpp title="A singleton?">
+The static pointer resembles the Singleton of the book *Design Patterns*, which appeared in 1994, a year after Visual C++ 1.0. But a singleton is usually created once and stays until the program ends. A dialog comes and goes: there is **at most one**, and often none. So callers do not get the object. They call static functions, which work in both cases.
+</ModernCpp>
+
 ## The first look at every message
 
 `CWinApp::Run` is the message loop of Lesson 1, with one more step. For every message it takes from the queue, it calls `PreTranslateMessage` before `TranslateMessage` and `DispatchMessage`:
@@ -385,7 +403,7 @@ The picture's greys are those of the dialog, (192, 192, 192), (128, 128, 128) an
 
 The original showed the picture in the middle of the screen when it started, and waited for a key. Do the same with a modeless dialog, in the middle of the Tetris window: the window appears with the picture, and the first key or click removes it. Until then, the game waits.
 
-There is only ever one picture. So the class keeps a pointer to it in a static member, `c_pSplash`, and offers three static functions of its own: `Show`, `Hide` and `IsShown`. Static, because the callers have no object: the application and the view only ask the class.
+There is at most one picture, and both the application and the view ask for it. So the class keeps the pointer in a static member, `c_pSplash`, and offers three static functions of its own: `Show`, `Hide` and `IsShown`.
 
 #### The template and the class
 
@@ -796,6 +814,8 @@ Tetris starts like the original, with its picture, and shows it again in its Abo
 	```
 
 	When the dialog is active, the view has lost the focus, and the game pauses. A click into the Tetris window activates the frame again. The game stays paused until <kbd>P</kbd>, so the player can read first.
+
+	<Zoomable src={howToPlay} alt="The dialog How to Play: a group box Keyboard Commands lists the arrow keys, SPACE, P, R and S with what they do, and an OK button stands at the right." caption="One possible layout, with a group box and two columns of text." />
 
 	</details>
 
