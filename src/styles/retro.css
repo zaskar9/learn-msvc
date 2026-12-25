@@ -192,3 +192,11 @@
 .w31-body > :last-child {
 	margin-bottom: 0;
 }
+
+/* Tables with code in the first column: keep each line of code whole */
+@media (min-width: 40rem) {
+	.code-table td:first-child,
+	.code-table th:first-child {
+		white-space: nowrap;
+	}
+}

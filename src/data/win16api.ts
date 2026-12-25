@@ -681,11 +681,8 @@ ON_WM_SETFOCUS()     // calls  afx_msg void OnSetFocus(CWnd* pOldWnd);`,
 		name: 'CWnd::GetDlgItem',
 		group: 'Dialogs',
 		lesson: 9,
-		proto: `CWnd* GetDlgItem(int nID) const;
-
-void SetDlgItemText(int nID, LPCSTR lpszString);
-int  GetDlgItemText(int nID, LPSTR lpStr, int nMaxCount) const;`,
-		desc: 'Finds the child window with the identifier <code>nID</code>: in a dialog, the control from the template. The pointer is to a temporary <code>CWnd</code>, unless MFC already knows the window: use it at once, and do not keep it, because MFC deletes temporary objects at idle time. It returns <code>NULL</code> if there is no such control. <code>SetDlgItemText</code> and <code>GetDlgItemText</code> are short for <code>GetDlgItem(nID)->SetWindowText(...)</code> and <code>GetWindowText</code>.',
+		proto: `CWnd* GetDlgItem(int nID) const;`,
+		desc: 'Finds the child window with the identifier <code>nID</code>: in a dialog, the control from the template. The pointer is to a temporary <code>CWnd</code>, unless MFC already knows the window: use it at once, and do not keep it, because MFC deletes temporary objects at idle time. It returns <code>NULL</code> if there is no such control.',
 		params: [
 			{ name: 'nID', text: 'The identifier of the control, such as <code>IDOK</code> or <code>IDC_PICTURE</code>.' },
 		],
@@ -781,6 +778,19 @@ protected:
 		params: [
 			{ name: 'pParentWnd', text: 'The owner. The dialog stays above it, and is destroyed with it. <code>NULL</code>: the main window.' },
 			{ name: 'Return value', text: '<code>FALSE</code> if the dialog could not be created. MFC has then called <code>PostNcDestroy</code> already. If that deletes the object, do not delete it again.' },
+		],
+	},
+	{
+		name: 'CWnd::SetDlgItemText',
+		group: 'Dialogs',
+		lesson: 10,
+		proto: `void SetDlgItemText(int nID, LPCSTR lpszString);
+int  GetDlgItemText(int nID, LPSTR lpStr, int nMaxCount) const;`,
+		desc: 'Sets or reads the text of a control in a dialog. Short for <code>SetWindowText</code> and <code>GetWindowText</code> on the control that <code>GetDlgItem(nID)</code> finds.',
+		params: [
+			{ name: 'nID', text: 'The identifier of the control.' },
+			{ name: 'nMaxCount', text: 'The size of the buffer <code>lpStr</code>. A longer text is cut off. The terminating zero is always written.' },
+			{ name: 'Return value', text: 'The number of characters copied, without the terminating zero.' },
 		],
 	},
 	{

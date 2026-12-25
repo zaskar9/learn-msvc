@@ -43,9 +43,25 @@ At the end of this lesson, Tetris has an **Options** dialog for the start level,
 
 ## Dialog data exchange
 
-A dialog that edits settings has the same three steps every time. The caller copies the settings into the dialog. The dialog shows them in its controls, and lets the player change them. After **OK**, the caller copies them back. Without help, the dialog reads and writes its controls with `SetDlgItemText` and `GetDlgItemText` from Lesson 9, and every value is a string that it converts and checks itself.
+A dialog that edits settings has the same three steps every time. The caller copies the settings into the dialog. The dialog shows them in its controls, and lets the player change them. After **OK**, the caller copies them back. As an example, take a dialog with an edit field `IDC_DELAY` for a number of milliseconds, and a check box `IDC_SOUND`.
 
-MFC's **dialog data exchange** (DDX) does the middle part in one function, `DoDataExchange`, for both directions. Each line connects a control to a member variable of the dialog. **Dialog data validation** (DDV) adds checks. As an example, a dialog with an edit field `IDC_DELAY` for a number of milliseconds and a check box `IDC_SOUND`:
+Without help, the dialog does the middle part itself. `SetDlgItemText` sets the text of a control: it is short for `GetDlgItem(nID)->SetWindowText(...)`. `GetDlgItemText` copies the text into a buffer. Both work with strings, so the dialog must convert each number, and check it. For the edit field:
+
+```cpp
+char sz[16];
+
+// In OnInitDialog: from the member to the control
+wsprintf(sz, "%d", m_nDelay);
+SetDlgItemText(IDC_DELAY, sz);
+
+// In OnOK: from the control to the member
+GetDlgItemText(IDC_DELAY, sz, sizeof(sz));
+m_nDelay = atoi(sz);            // 0 for "abc", without any message
+```
+
+<Api name="CWnd::SetDlgItemText" />
+
+MFC's **dialog data exchange** (DDX) does all of this in one function, `DoDataExchange`, for both directions. Each line connects a control to a member variable of the dialog. **Dialog data validation** (DDV) adds checks. The whole example with DDX and DDV:
 
 ```cpp
 // The dialog's members, between ClassWizard's markers
@@ -76,6 +92,8 @@ void CSpeedDlg::DoDataExchange(CDataExchange* pDX)
 	}
 ```
 
+<div class="code-table">
+
 | Line in `DoDataExchange` | What it does |
 | --- | --- |
 | `DDX_Text(pDX, IDC_X, m_nX)` | an edit field and an `int`, `long`, `CString` and others. The number is converted, and checked to be a number |
@@ -83,6 +101,8 @@ void CSpeedDlg::DoDataExchange(CDataExchange* pDX)
 | `DDX_Control(pDX, IDC_X, m_lbX)` | attaches a control object, such as a `CListBox`, to the control, to call its member functions |
 | `DDV_MinMaxInt(pDX, m_nX, 1, 10)` | checks that the number is between 1 and 10. It follows the `DDX` line of the same control |
 | `DDV_MaxChars(pDX, m_strX, 20)` | checks the length of a string. The player can type more, but **OK** then gives a message |
+
+</div>
 
 `UpdateData(FALSE)` runs `DoDataExchange` from the members to the controls. `UpdateData(TRUE)` runs it from the controls to the members, with the checks. If a check fails, DDV shows a message box, puts the focus on the control, and `UpdateData` returns `FALSE`. `CDialog` calls `UpdateData` at the right moments:
 
@@ -100,6 +120,10 @@ void CSpeedDlg::DoDataExchange(CDataExchange* pDX)
 ClassWizard writes all of this. Its button **Edit Variables...** lists the controls of the dialog. For each, **Add Variable...** asks for a name, a property, and a type. The property **Value** makes a `DDX_Text` or `DDX_Check` line, with the types the control allows: `int`, `long`, `CString` and others for an edit field, `BOOL` for a check box. For a number or a string, ClassWizard then asks for a range or a maximum length, and adds the `DDV` line. The property **Control** makes a `DDX_Control` line, with the control's class as the type.
 
 <Api name="DDX_Text, DDX_Check, DDV_MinMaxInt" />
+
+<ModernCpp title="Data binding">
+DDX is an early form of what is called data binding today. Qt's model/view, WPF's bindings and web frameworks connect a control and a variable once, and keep them in step in both directions. DDX copies only when asked, with `UpdateData`.
+</ModernCpp>
 
 ## Control classes
 
@@ -159,8 +183,8 @@ CClientDC dc(this);
 COLORREF cr = dc.GetNearestColor(RGB(255, 128, 0));    // orange: a solid colour near it
 ```
 
-<ModernCpp title="Data binding">
-DDX is an early form of what is called data binding today. Qt's model/view, WPF's bindings and web frameworks connect a control and a variable once, and keep them in step in both directions. DDX copies only when asked, with `UpdateData`. The common dialogs live on: Windows 11 still has `ChooseColor` and the open and save dialogs, rebuilt many times.
+<ModernCpp title="Common dialogs today">
+The common dialogs live on. Windows 11 still has `ChooseColor`, `ChooseFont` and `GetOpenFileName`, and MFC still wraps them in the classes `CColorDialog`, `CFontDialog` and `CFileDialog`. The dialogs for files have changed most. Windows Vista replaced them with a new one, based on COM (`IFileOpenDialog`), and MFC's `CFileDialog` shows the new one by default. Toolkits such as Qt do the same: `QFileDialog` shows the dialog of the system it runs on. The idea of 1992 has not changed: a task that every program has should look the same in every program.
 </ModernCpp>
 
 ## Build it step by step
@@ -584,6 +608,8 @@ int CTetrisApp::AddHighScore(const CString& strName, long lPoints,
 3. Add a public `long m_lPoints` by hand. With ClassWizard, add `OnInitDialog`. It puts the message, for example **3105 points: a place among the ten best!**, into `IDC_MESSAGE` with `SetDlgItemText`.
 
 **Check:** the program builds. The dialog appears with the next sub-step.
+
+**See also:** <ApiLink name="CWnd::SetDlgItemText" />
 
 <details>
 <summary>Solution</summary>
