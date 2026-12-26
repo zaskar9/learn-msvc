@@ -835,7 +835,7 @@ public:
 		desc: 'The common dialog for colours, from <code>COMMDLG.DLL</code>. Construct it, call <code>DoModal</code>, and after <code>IDOK</code> take the colour with <code>GetColor</code>. The other common dialogs work the same way: <code>CFileDialog</code>, <code>CFontDialog</code>, <code>CPrintDialog</code>, and the modeless <code>CFindReplaceDialog</code>.',
 		params: [
 			{ name: 'clrInit', text: 'The colour selected at the start. The constructor sets <code>CC_RGBINIT</code> itself, unless the colour is black (0).' },
-			{ name: 'dwFlags', text: '<code>CC_RGBINIT</code> selects <code>clrInit</code>, needed for black; <code>CC_FULLOPEN</code> shows the part for custom colours at once; <code>CC_PREVENTFULLOPEN</code> hides it.' },
+			{ name: 'dwFlags', text: '<code>CC_RGBINIT</code> starts with <code>clrInit</code> (Windows 3.1 does not show black as selected, even with this flag); <code>CC_FULLOPEN</code> shows the part for custom colours at once; <code>CC_PREVENTFULLOPEN</code> hides it.' },
 		],
 	},
 	{

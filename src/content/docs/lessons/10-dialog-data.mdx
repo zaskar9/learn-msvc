@@ -415,7 +415,7 @@ void COptionsDlg::OnColor()
 }
 ```
 
-`CC_RGBINIT` tells the common dialog to start with the given colour. MFC sets this flag itself for every colour except black, which is 0, so the board's first colour needs it. The common dialog keeps its white background: MFC leaves its `WM_CTLCOLOR` alone, because its colour field cannot handle grey. `this` makes the options dialog its owner, so the options are disabled while it is open.
+`CC_RGBINIT` tells the common dialog to start with the given colour. MFC sets this flag itself for every colour except black, which is 0, so for black you have to pass it. Windows 3.1 still opens the dialog with the first basic colour selected while the board is black. Once you have chosen another colour, that one is selected the next time. The common dialog keeps its white background: MFC leaves its `WM_CTLCOLOR` alone, because its colour field cannot handle grey. `this` makes the options dialog its owner, so the options are disabled while it is open.
 
 </details>
 
@@ -845,7 +845,7 @@ void CTetrisApp::OnGameHighscores()
 
 Tetris has the dialogs of a Windows program: options, a name entry and a high score table.
 
-<Zoomable src={optionsBoard} alt="The dialog Options with the row Board: the button Color and beside it a small field in magenta." caption="The finished options, with a sample of the board colour." />
+<Zoomable src={optionsBoard} alt="The dialog Options with the row Board: the button Color and beside it a small black field." caption="The finished options, with a sample of the board colour." />
 
 The new files of the solution, and the changed ones:
 
