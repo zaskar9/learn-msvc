@@ -30,8 +30,8 @@ public:
 	// The score
 	int GetLines() const
 		{ return m_nLines; }
-	int GetPoints() const
-		{ return m_nPoints; }
+	long GetPoints() const              // more than an int's 32767
+		{ return m_lPoints; }
 	int GetLevel() const
 		{ return m_nLevel; }
 
@@ -73,7 +73,7 @@ protected:
 	int  m_xPiece;                      // its top left corner in cells
 	int  m_yPiece;
 	int  m_nLines;
-	int  m_nPoints;
+	long m_lPoints;
 	int  m_nLevel;
 	BOOL m_bGameOver;
 

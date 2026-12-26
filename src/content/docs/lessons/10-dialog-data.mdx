@@ -520,48 +520,7 @@ void CTetrisView::OnGameOptions()
 
 </details>
 
-### Step 3: More than 32767 points
-
-The high score table needs the points, and they no longer fit. In Lesson 2, MEMVIEW showed that an `int` has 2 bytes in Windows 3.1, so it holds at most 32767. A row on level 10 gives 1000 points, so a good game passes that, and the points become negative. The original had the same limit with Pascal's `Integer`, but only earned points for the pieces.
-
-1. In `CTetrisDoc`, make the points a `long m_lPoints`, and `GetPoints` return `long`.
-2. In `DrawScore`, take the points as `long`, and print all three numbers with `"%ld"`.
-
-**Check:** the game plays as before. To see it work, start on level 10 in the options.
-
-<details>
-<summary>Solution</summary>
-
-```cpp
-// TETRIDOC.H
-	long GetPoints() const              // more than an int's 32767
-		{ return m_lPoints; }
-protected:
-	long m_lPoints;
-
-// TETRIDOC.CPP: m_lPoints instead of m_nPoints, in OnNewDocument and Drop
-
-// TETRIVW.H
-	void DrawScore(CDC* pDC, int nLines, long lPoints, int nLevel);
-
-// TETRIVW.CPP, in DrawScore
-    char sz[16];
-    long al[3];
-    al[0] = nLines;
-    al[1] = lPoints;
-    al[2] = nLevel;
-    for (int i = 0; i < 3; i++)
-    {
-        wsprintf(sz, "%ld", al[i]);
-        pDC->TextOut(SCORE_X + 192, SCORE_Y + 8 + 50 * i, sz, lstrlen(sz));
-    }
-```
-
-`wsprintf` cannot know the types of its arguments. `"%d"` takes 2 bytes from the stack, and `"%ld"` takes 4. A `long` printed with `"%d"` prints its low half, and every argument after it is wrong too.
-
-</details>
-
-### Step 4: A name for the high score table
+### Step 3: A name for the high score table
 
 At the end of a game that is good enough for the table, ask for the player's name. The table lives in `CTetrisApp`, because it lasts longer than a game. For now, it is an array of ten entries, best first. In Lesson 11, it becomes a collection that is saved to a file.
 
@@ -736,7 +695,7 @@ void CTetrisView::EnterHighScore()
 
 </details>
 
-### Step 5: The high score table
+### Step 4: The high score table
 
 Show the table after a new entry, with that entry selected, and with **Game > High Scores...** at any time.
 

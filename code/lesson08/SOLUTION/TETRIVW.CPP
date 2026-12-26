@@ -299,7 +299,7 @@ void CTetrisView::DrawBitmap(CDC* pDC, CBitmap* pBitmap, int x, int y)
 }
 
 // The three numbers on the score panel. OnDraw copies the panel itself.
-void CTetrisView::DrawScore(CDC* pDC, int nLines, int nPoints, int nLevel)
+void CTetrisView::DrawScore(CDC* pDC, int nLines, long lPoints, int nLevel)
 {
     if (!pDC->RectVisible(BitmapRect(&m_bmScore, SCORE_X, SCORE_Y)))
         return;
@@ -310,13 +310,13 @@ void CTetrisView::DrawScore(CDC* pDC, int nLines, int nPoints, int nLevel)
     pDC->SetTextAlign(TA_RIGHT | TA_TOP);
 
     char sz[16];
-    int  an[3];
-    an[0] = nLines;
-    an[1] = nPoints;
-    an[2] = nLevel;
+    long al[3];
+    al[0] = nLines;
+    al[1] = lPoints;
+    al[2] = nLevel;
     for (int i = 0; i < 3; i++)
     {
-        wsprintf(sz, "%d", an[i]);
+        wsprintf(sz, "%ld", al[i]);
         pDC->TextOut(SCORE_X + 192, SCORE_Y + 8 + 50 * i, sz, lstrlen(sz));
     }
 

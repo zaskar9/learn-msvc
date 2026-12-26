@@ -66,7 +66,7 @@ BOOL CTetrisDoc::OnNewDocument()
 	NewPiece();
 
 	m_nLines  = 0;
-	m_nPoints = 0;
+	m_lPoints = 0;
 	m_nLevel  = 1;
 	return TRUE;
 }
@@ -215,7 +215,7 @@ void CTetrisDoc::Drop()
 
 	// The points of the original for the piece, and new ones for the
 	// lines: 100 per line, times the level
-	m_nPoints += anPoints[m_nPiece - 1] + 100 * nLines * m_nLevel;
+	m_lPoints += anPoints[m_nPiece - 1] + 100 * nLines * m_nLevel;
 	m_nLines  += nLines;
 
 	// A new level every 10 lines

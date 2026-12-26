@@ -56,7 +56,7 @@ protected:
 	void DrawFrame(CDC* pDC);
 	void DrawGrid(CDC* pDC);
 	void DrawBitmap(CDC* pDC, CBitmap* pBitmap, int x, int y);
-	void DrawScore(CDC* pDC, int nLines, int nPoints, int nLevel);
+	void DrawScore(CDC* pDC, int nLines, long lPoints, int nLevel);
 
 // Generated message map functions
 protected:

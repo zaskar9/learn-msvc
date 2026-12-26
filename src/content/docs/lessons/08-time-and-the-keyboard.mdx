@@ -325,12 +325,13 @@ void CTetrisView::OnTimer(UINT nIDEvent)
 
 ### Step 4: Full rows
 
-When a piece lands, remove the rows it has filled, and count lines and points.
+When a piece lands, remove the rows it has filled, and count lines and points. The points need a `long`. In Lesson 2, MEMVIEW showed that an `int` has 2 bytes in Windows 3.1, so it holds at most 32767. A row on level 10 will give 1000 points, so a good game passes that, and the points would become negative. The original had the same limit with Pascal's `Integer`, but it gave points only for the pieces.
 
 What to do:
 
 1. Add a protected `int RemoveLines()`, as `EntferneZeilen` without the drawing. Go through the rows from top to bottom. For each full row, move every row above it down by one, empty row 0, and count it. Return the count.
-2. In `Drop`, after `PlacePiece`, call `RemoveLines`. Add the rows to `m_nLines`. Add to `m_nPoints` the points of the piece, from `anPoints` as in the original, plus 100 per row times the level.
+2. In `CTetrisDoc`, replace `int m_nPoints` by `long m_lPoints`, and let `GetPoints` return a `long`. In `CTetrisView::DrawScore`, take the points as `long`, and print all three numbers with `"%ld"`.
+3. In `Drop`, after `PlacePiece`, call `RemoveLines`. Add the rows to `m_nLines`. Add to `m_lPoints` the points of the piece, from `anPoints` as in the original, plus 100 per row times the level.
 
 In Visual C++ 1.0, a variable declared in a `for` statement lives until the end of the enclosing block, as in the C++ of 1993, and is still visible after the loop. Two loops `for (int col = 0; ...)` directly in the same block are an error: `col` is declared twice. A loop inside braces `{ }` is fine, because the braces open a new block, and its `col` only hides the outer one. To be safe, either put such loops in braces, or declare the variable once, at the top of the function.
 
@@ -340,6 +341,17 @@ In Visual C++ 1.0, a variable declared in a `for` statement lives until the end 
 <summary>Solution</summary>
 
 ```cpp
+// TETRIDOC.H
+	long GetPoints() const              // more than an int's 32767
+		{ return m_lPoints; }
+protected:
+	long m_lPoints;
+
+	int RemoveLines();
+
+// TETRIDOC.CPP, in OnNewDocument
+	m_lPoints = 0;
+
 int CTetrisDoc::RemoveLines()
 {
 	int row, col, r;
@@ -366,9 +378,26 @@ int CTetrisDoc::RemoveLines()
 
 // In Drop, after PlacePiece
 	int nLines = RemoveLines();
-	m_nPoints += anPoints[m_nPiece - 1] + 100 * nLines * m_nLevel;
+	m_lPoints += anPoints[m_nPiece - 1] + 100 * nLines * m_nLevel;
 	m_nLines  += nLines;
+
+// TETRIVW.H
+	void DrawScore(CDC* pDC, int nLines, long lPoints, int nLevel);
+
+// TETRIVW.CPP, in DrawScore
+    char sz[16];
+    long al[3];
+    al[0] = nLines;
+    al[1] = lPoints;
+    al[2] = nLevel;
+    for (int i = 0; i < 3; i++)
+    {
+        wsprintf(sz, "%ld", al[i]);
+        pDC->TextOut(SCORE_X + 192, SCORE_Y + 8 + 50 * i, sz, lstrlen(sz));
+    }
 ```
+
+`wsprintf` cannot know the types of its arguments. `"%d"` takes 2 bytes from the stack, and `"%ld"` takes 4. A `long` printed with `"%d"` prints its low half, and every argument after it is wrong too.
 
 Going from top to bottom is safe: after a row is removed, the rows above it are rows that were already checked. The original moved the rows down but never emptied the top row. That did no harm there, because the top row was always empty, but emptying it costs one loop.
 
@@ -681,7 +710,7 @@ The changed files of the solution:
 	    pDC->SetBkColor(RGB(255, 255, 0));         // the panel's yellow
 	    for (int i = 0; i < 3; i++)
 	    {
-	        wsprintf(sz, "%d", an[i]);
+	        wsprintf(sz, "%ld", al[i]);
 	        pDC->ExtTextOut(SCORE_X + 192, SCORE_Y + 8 + 50 * i,
 	                        ETO_OPAQUE, NumberRect(i), sz, lstrlen(sz), NULL);
 	    }
