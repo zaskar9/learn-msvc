@@ -17,6 +17,8 @@ This glossary grows with the course. Each entry gives the lesson where the term 
 
 **AppWizard.** The tool of Visual C++ that writes the skeleton of an MFC program: application, frame, document and view classes, resources and project. (Lesson 5)
 
+**Archive.** An MFC object (`CArchive`) that writes values and objects to a file, or reads them, with `<<` and `>>`. (Lesson 11)
+
 **BGI.** The Borland Graphics Interface, the graphics library of Turbo Pascal and Turbo C under MS-DOS. The 1993 Tetris original uses it. (Lesson 3)
 
 **BitBlt.** "Bit block transfer": the GDI function that copies a rectangle of pixels from one device context to another. (Lesson 3)
@@ -26,6 +28,8 @@ This glossary grows with the course. Each entry gives the lesson where the term 
 **Clipping.** Restricting drawing to a region. While a window paints, its DC clips to the update region, so nothing outside it changes on the screen. (Lesson 7)
 
 **CodeView.** Microsoft's standalone debugger. The Professional Edition includes a version for Windows. (Lesson 14)
+
+**Collection.** An MFC class that holds many elements: an array, a list or a map. Without templates, there is one class for each kind of element. (Lesson 11)
 
 **Command routing.** How MFC passes a command from the frame window to the objects that might handle it: the active view, its document, the frame and the application. The first object with an entry for the command handles it. (Lesson 6)
 
@@ -115,11 +119,17 @@ This glossary grows with the course. Each entry gives the lesson where the term 
 
 **Resource script.** A text file (.RC) that describes a program's resources. The resource compiler turns it into a .RES file. (Lesson 3)
 
+**Run-time class information.** What an MFC object knows about its class at run time: the name, the base class, and how to create an object. MFC keeps it in a `CRuntimeClass`, which macros such as `DECLARE_SERIAL` add to a class. (Lesson 5, Lesson 11)
+
+**Schema number.** The version of a class in a file, given in `IMPLEMENT_SERIAL`. MFC refuses to read an object with another number. (Lesson 11)
+
 **SDI.** Single document interface: one document at a time in the main window, like Notepad. (Lesson 5)
 
 **Segment.** A block of memory of up to 64 KB, addressed through a segment register. (Lesson 2)
 
 **Selector.** In protected mode, the value in a segment register: an index into a table of descriptors that hold the segment's base, limit and access rights. (Lesson 2)
+
+**Serialization.** Writing an object to a file, or reading it back, in its member function `Serialize`. (Lesson 11)
 
 **Stock object.** A GDI object predefined by Windows, obtained with `GetStockObject`. Never deleted. (Lesson 3)
 

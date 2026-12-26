@@ -1,0 +1,958 @@
+---
+title: '11. Objects, collections and files'
+description: CObject and run-time class information, CString, collections without templates, files and archives, and exceptions without compiler support. The high score table becomes a collection of objects, kept in a file.
+---
+
+import { Code } from '@astrojs/starlight/components';
+import ModernCpp from '../../../components/ModernCpp.astro';
+import Quiz from '../../../components/Quiz.astro';
+import Api from '../../../components/Api.astro';
+import ApiLink from '../../../components/ApiLink.astro';
+import CallChain from '../../../components/CallChain.astro';
+import Win31Window from '../../../components/Win31Window.astro';
+import scoreH from '../../../../code/lesson11/SOLUTION/SCORE.H?raw';
+import scoreCpp from '../../../../code/lesson11/SOLUTION/SCORE.CPP?raw';
+import tetrisH from '../../../../code/lesson11/SOLUTION/TETRIS.H?raw';
+import tetrisCpp from '../../../../code/lesson11/SOLUTION/TETRIS.CPP?raw';
+import hiscoreH from '../../../../code/lesson11/SOLUTION/HISCORE.H?raw';
+import hiscoreCpp from '../../../../code/lesson11/SOLUTION/HISCORE.CPP?raw';
+import namedlgCpp from '../../../../code/lesson11/SOLUTION/NAMEDLG.CPP?raw';
+import tetrivwCpp from '../../../../code/lesson11/SOLUTION/TETRIVW.CPP?raw';
+
+<div class="lesson-meta">
+	<span><strong>Part II</strong> MFC 2.0</span>
+	<span><strong>Time</strong> about 2 to 3 hours</span>
+	<span><strong>Disk</strong> <a href="/learn-msvc/disks/lesson11.img" download>lesson11.img</a></span>
+</div>
+
+## Goals
+
+After this lesson you will be able to:
+
+- write a class of your own on top of `CObject`,
+- keep objects in an MFC collection, and know who deletes them,
+- write objects to a file and read them back with `CFile` and `CArchive`,
+- handle errors with MFC's exceptions.
+
+At the end of this lesson, the high score table of Tetris is a collection of objects. It is kept in the file `TETRIS.SCO`, so the best games are still there the next day.
+
+## CObject
+
+Most classes of MFC derive from `CObject`. A class of your own gets three things from it: it can be stored in a collection, it can be written to a file, and in the debug version MFC finds objects you forgot to delete (Lesson 14).
+
+The compiler of Visual C++ 1.0 has no run-time type information. MFC adds its own with a pair of macros: `DECLARE_...` in the class, and `IMPLEMENT_...` in the `.CPP` file. There are three pairs, and each includes the one before:
+
+<div class="code-table">
+
+| Macro in the class | What its objects can do |
+| --- | --- |
+| `DECLARE_DYNAMIC` | tell their class, with `IsKindOf(RUNTIME_CLASS(CView))` |
+| `DECLARE_DYNCREATE` | also be created at run time. The document template uses this (Lesson 5) |
+| `DECLARE_SERIAL` | also be written to a file, and read back |
+
+</div>
+
+As an example, a card of an address book, with a name and the year of birth:
+
+```cpp
+// CARD.H
+class CCard : public CObject
+{
+protected:
+	CCard();                // only for MFC
+	DECLARE_SERIAL(CCard)
+
+public:
+	CCard(const CString& strName, int nYear);
+
+	CString m_strName;
+	int     m_nYear;
+};
+```
+
+```cpp
+// CARD.CPP
+IMPLEMENT_SERIAL(CCard, CObject, 1)
+
+CCard::CCard()
+{
+	m_nYear = 0;
+}
+
+CCard::CCard(const CString& strName, int nYear)
+{
+	m_strName = strName;
+	m_nYear   = nYear;
+}
+```
+
+- `DECLARE_SERIAL` has no semicolon. It ends with a `public:` part, so state the access again after it.
+- When MFC reads an object, it first creates an empty one. For that, `DECLARE_DYNCREATE` and `DECLARE_SERIAL` need a constructor without parameters. It can be protected, so that nobody else uses it.
+- `IMPLEMENT_SERIAL` names the class, its base class, and a **schema number**: the version of the class in the file. We come back to it below.
+
+A `CObject` cannot be copied. Its copy constructor and its assignment operator are private, so `card1 = card2` does not compile. A program passes pointers to objects instead.
+
+ClassWizard cannot create such a class, because it handles no messages. Write the two files yourself in Visual Workbench, and add the `.CPP` file with **Project > Edit**. It starts with `#include "stdafx.h"`, as every file of the project does.
+
+<Api name="CObject" />
+
+## CString
+
+`CString` is not a `CObject`, but a value, like an `int`. It can be copied, assigned, compared and returned from a function. Each `CString` has its own copy of the text in the near heap, and frees it in its destructor.
+
+<div class="code-table">
+
+| Function | Example with `CString str = "MOON.BMP";` |
+| --- | --- |
+| `+`, `+=` | `str + ".BAK"` is `"MOON.BMP.BAK"` |
+| `==`, `<` | compare the text, not the pointers |
+| `GetLength`, `IsEmpty` | `str.GetLength()` is 8 |
+| `Left`, `Mid`, `Right` | `str.Left(4)` is `"MOON"`, `str.Mid(5)` is `"BMP"` |
+| `Find`, `ReverseFind` | `str.ReverseFind('.')` is 4: the last dot. `-1` if there is none |
+
+</div>
+
+A `CString` converts itself to a `const char*`, so you can pass it to most functions. `wsprintf` is the exception you know from Lesson 10. There is no `Format` in MFC 2.0: write into a `char` array with `wsprintf`, and assign it.
+
+As an example, `GetModuleFileName` of Windows gives the full path of a program. This prints only the file name, such as `CLOCK.EXE`:
+
+```cpp
+char szPath[_MAX_PATH];
+GetModuleFileName(AfxGetApp()->m_hInstance,
+                  szPath, sizeof(szPath));
+
+CString strPath = szPath;       // "C:\\WINDOWS\\CLOCK.EXE"
+AfxMessageBox(strPath.Mid(strPath.ReverseFind('\\') + 1));
+```
+
+<Api name="CString" />
+
+<Api name="GetModuleFileName" />
+
+## Collections without templates
+
+Visual C++ 1.0 has no templates, so there is no `vector<CCard>`. MFC has a class for each kind of element instead, in three shapes: arrays, lists and maps.
+
+<div class="code-table">
+
+| Classes | Elements |
+| --- | --- |
+| `CObArray`, `CObList`, `CMapStringToOb` | pointers to objects of any class derived from `CObject` |
+| `CStringArray`, `CStringList`, `CMapStringToString` | strings |
+| `CByteArray`, `CWordArray`, `CDWordArray` | numbers |
+| `CPtrArray`, `CPtrList`, `CMapWordToPtr` and others | pointers to anything |
+
+</div>
+
+An **array** finds an element by its index, and grows when needed. A **list** inserts quickly in the middle. A **map** finds an element by a key. For a table with ten entries, an array is the simplest:
+
+```cpp
+CObArray aCards;
+
+aCards.Add(new CCard("Bruno", 1958));   // index 0
+aCards.Add(new CCard("Linda", 1961));   // index 1
+
+// Before Bruno: he moves to index 1, and Linda to 2
+aCards.InsertAt(0, new CCard("Anna", 1970));
+
+CCard* pCard = (CCard*)aCards[2];       // Linda
+```
+
+Two things are different from today's containers:
+
+- **You need a cast.** The array knows only `CObject*`. The compiler does not check whether the element really is a `CCard`.
+- **You delete the objects.** The array owns only the pointers. `RemoveAt`, `RemoveAll` and the destructor of the array forget them, and the objects stay in memory.
+
+So deleting everything takes two steps:
+
+```cpp
+for (int i = 0; i < aCards.GetSize(); i++)
+	delete aCards[i];           // the objects
+aCards.RemoveAll();             // the pointers
+```
+
+The right place for this is where the owner of the array ends. For an array in the application object, that is `CWinApp::ExitInstance`, which MFC calls after the message loop. Override it, and return what the base class returns.
+
+<Api name="CObArray" />
+
+<Api name="CWinApp::ExitInstance" />
+
+<ModernCpp title="Collections today">
+MFC got templates with Visual C++ 2.0 in 1994: `CArray`, `CList`, `CMap`, and `CTypedPtrArray`, which hides the cast. Modern C++ solves both problems of `CObArray` in the type: a `std::vector<std::unique_ptr<Card>>` needs no cast, and deletes its objects itself.
+</ModernCpp>
+
+## Files and archives
+
+Two classes work together. `CFile` is an open file: it reads and writes bytes. `CArchive` sits on top of it, and reads and writes values with `>>` and `<<`. An archive has one direction, which you choose when you construct it.
+
+### A class writes itself
+
+Writing an object to an archive is called **serialization**. A class does it in its `Serialize`, an override of `CObject::Serialize`, for both directions. The class declares it as `virtual void Serialize(CArchive& ar);`.
+
+```cpp
+void CCard::Serialize(CArchive& ar)
+{
+	CObject::Serialize(ar);
+	if (ar.IsStoring())
+	{
+		ar << m_strName << (WORD)m_nYear;
+	}
+	else
+	{
+		WORD wYear;
+		ar >> m_strName >> wYear;
+		m_nYear = wYear;
+	}
+}
+```
+
+Read the values in the order in which you wrote them. The file has no names for them, only bytes.
+
+An archive has operators for `BYTE`, `WORD`, `LONG`, `DWORD`, `float`, `double`, `CString` and pointers to objects. There is none for `int`, because its size depends on the compiler: 2 bytes here, 4 bytes on Windows NT. So `ar << m_nYear` does not compile. Cast it to `WORD` to write it, and read it into a `WORD` variable. A `long` needs no cast, because `LONG` is a `long`.
+
+### A collection writes its elements
+
+The collections of MFC have a `Serialize` too. It writes the number of elements, and then each element with its own `Serialize`. So one line saves or loads the whole address book:
+
+```cpp
+CFile file;
+if (!file.Open("CARDS.DAT",
+               CFile::modeRead | CFile::shareDenyWrite))
+	return;                     // no such file
+
+CArchive ar(&file, CArchive::load);
+aCards.Serialize(ar);           // creates all the cards
+ar.Close();
+file.Close();
+```
+
+To save, change only the flags:
+
+<div class="code-table">
+
+| | Load | Save |
+| --- | --- | --- |
+| `CFile::Open` | `modeRead`, `shareDenyWrite` | `modeCreate`, `modeWrite`, `shareExclusive` |
+| `CArchive` | `CArchive::load` | `CArchive::store` |
+
+</div>
+
+- `modeCreate` makes a new file, and empties an existing one. With it, always pass the address of a `CFileException` as the third argument of `Open`.
+- An archive has a buffer of 512 bytes. `Close` writes what is left in it, so close the archive before the file.
+- A file name without a path means the current directory, and in Windows that can be any directory. Use the full path.
+
+### What is in the file
+
+With the two cards of Bruno and Linda, `CARDS.DAT` has 31 bytes:
+
+<div class="code-table">
+
+| Bytes in hexadecimal | Meaning |
+| --- | --- |
+| `02 00` | the array has 2 elements |
+| `FF FF` | an object of a new class follows |
+| `01 00` | the schema number of the class |
+| `05 00` `43 43 61 72 64` | the length of its name, and the name `CCard` |
+| `05` `42 72 75 6E 6F` | `m_strName`: the length, and `Bruno` |
+| `A6 07` | `m_nYear`: 1958 |
+| `01 80` | an object of class 1, which is known by now |
+| `05` `4C 69 6E 64 61` | `m_strName`: `Linda` |
+| `A9 07` | `m_nYear`: 1961 |
+
+</div>
+
+The name of the class is in the file. When MFC loads the array, it uses the name to create the objects:
+
+<CallChain
+	steps={[
+		{ label: 'CObArray::Serialize', who: 'mfc', note: 'Reads the number of elements, and makes room for them. Then, for each element:' },
+		{ label: 'CArchive::ReadObject', who: 'mfc', note: 'Reads the name and the schema number of the class, and finds the class in your program.' },
+		{ label: 'CCard::CCard', who: 'yours', note: 'The constructor without parameters makes an empty card.' },
+		{ label: 'CCard::Serialize', who: 'yours', note: 'Reads the name and the year into it.' },
+	]}
+/>
+
+The file also has the **schema number** from `IMPLEMENT_SERIAL`. If you add a member to `CCard` and to its `Serialize`, an old file does not fit any more: reading would take the wrong bytes for the new member. So increase the number with every such change. MFC then refuses the old file.
+
+<Api name="CFile" />
+
+<Api name="CArchive" />
+
+<ModernCpp title="Serialization today">
+Java got the same idea with JDK 1.1 in 1997. Today, a file format is usually kept apart from the classes, with JSON, XML or Protocol Buffers, so that other programs and later versions can read it. MFC's `CArchive` still exists, and with the flag `VERSIONABLE_SCHEMA`, a class can now read its older versions too.
+</ModernCpp>
+
+## Exceptions without the compiler
+
+Opening a file can fail, and `CFile::Open` returns `FALSE`. After that, almost everything can fail: the disk is full, the floppy disk is gone, the file is damaged. `CArchive` and `CFile` report such errors with an **exception**. The compiler of Visual C++ 1.0 has no `try`, `catch` and `throw`, so MFC has macros. As an example, delete a file, if there is one:
+
+```cpp
+TRY
+{
+	CFile::Remove("CARDS.BAK");
+}
+CATCH(CFileException, e)
+{
+	if (e->m_cause != CFileException::fileNotFound)
+		AfxMessageBox("CARDS.BAK cannot be deleted.");
+}
+END_CATCH
+```
+
+<div class="code-table">
+
+| Macro | Meaning |
+| --- | --- |
+| `CATCH(CFileException, e)` | an error of the file or the disk. `e` is a pointer to the exception object |
+| `AND_CATCH(CArchiveException, e)` | another class, after the first `CATCH`. The archive throws it if the file ends too early, or has the wrong class or schema number |
+| `CATCH_ALL(e)` ... `END_CATCH_ALL` | every exception, also a `CMemoryException` from `new` |
+
+</div>
+
+Do not delete `e`. MFC does that at the end of the block.
+
+If no `TRY` in your code catches an exception, it depends on where it happens. In the handler of a message, MFC catches it and shows a message box, such as **Internal application error**. In `InitInstance`, nobody catches it, and the program ends.
+
+The macros use `Catch` and `Throw` of Windows, which jump back like `longjmp`. The compiler does not know about it. So the destructors of the objects between the error and the `TRY` do **not** run: a `CString` in a function on the way keeps its memory for good. Declare what you need for the clean-up before `TRY`, and clean up in `CATCH`.
+
+For a file with an archive, the clean-up has two parts:
+
+- Construct the archive with `CArchive::bNoFlushOnDelete` as an additional flag. Without it, the destructor of the archive would try to write or move in the broken file again, and could throw a second time.
+- In `CATCH`, call `file.Abort()`. It closes the file without throwing.
+
+<Api name="TRY, CATCH, END_CATCH" />
+
+## Build it step by step
+
+Copy `C:\LEARN\TETRIS10` to `C:\LEARN\TETRIS11` in File Manager, and open `TETRIS11\TETRIS.MAK`.
+
+The steps assume the three exercises of Lesson 10, and so does the solution. If you skipped them, leave out what belongs to the **Clear** button.
+
+### Step 1: An entry as an object
+
+Turn the structure `HIGHSCORE` into a class. It gets files of its own.
+
+1. Create `SCORE.H` and `SCORE.CPP` with a class `CHighScore`, derived from `CObject`. It has the same four values as `HIGHSCORE`, as public members: `m_strName`, `m_lPoints`, `m_nLines` and `m_nLevel`.
+2. Make it serializable, with the schema number 1. Give it a second constructor that takes all four values.
+3. Add `SCORE.CPP` to the project, and include `score.h` in `TETRIS.H`, after `resource.h`.
+
+**Check:** the program builds. It does not use the class yet.
+
+**See also:** <ApiLink name="CObject" />
+
+<details>
+<summary>Solution</summary>
+
+```cpp
+// SCORE.H
+class CHighScore : public CObject
+{
+protected: // create from serialization only
+	CHighScore();
+	DECLARE_SERIAL(CHighScore)
+
+public:
+	CHighScore(const CString& strName, long lPoints, int nLines, int nLevel);
+
+// Attributes
+public:
+	CString m_strName;
+	long    m_lPoints;
+	int     m_nLines;
+	int     m_nLevel;
+};
+
+// SCORE.CPP
+#include "stdafx.h"
+#include "score.h"
+
+IMPLEMENT_SERIAL(CHighScore, CObject, 1)
+
+CHighScore::CHighScore()
+{
+	m_lPoints = 0;
+	m_nLines  = 0;
+	m_nLevel  = 0;
+}
+
+CHighScore::CHighScore(const CString& strName, long lPoints,
+                       int nLines, int nLevel)
+{
+	m_strName = strName;
+	m_lPoints = lPoints;
+	m_nLines  = nLines;
+	m_nLevel  = nLevel;
+}
+
+// TETRIS.H, after resource.h
+#include "score.h"			// CHighScore
+```
+
+`m_strName` needs no line in the first constructor: a new `CString` is empty.
+
+</details>
+
+### Step 2: The table as a collection
+
+Replace the array of structures with a `CObArray`. The functions of `CTetrisApp` keep their names, so the view does not notice.
+
+#### Reading the table
+
+1. In `TETRIS.H`, replace `m_aScores` and `m_nScores` by a `CObArray m_aScores`, and remove `HIGHSCORE`.
+2. `GetScoreCount` returns the size of the array. `GetScore` returns a `const CHighScore*` now, instead of a reference to a structure.
+3. Adapt `IsHighScore`, and `OnInitDialog` in `HISCORE.CPP`.
+
+The program builds again after the next sub-step.
+
+<details>
+<summary>Solution</summary>
+
+```cpp
+// TETRIS.H, in CTetrisApp
+	int GetScoreCount() const
+		{ return m_aScores.GetSize(); }
+	const CHighScore* GetScore(int i) const
+		{ return (const CHighScore*)m_aScores[i]; }
+protected:
+	CObArray m_aScores;                 // of CHighScore, best first
+
+// TETRIS.CPP: the constructor is empty again
+BOOL CTetrisApp::IsHighScore(long lPoints) const
+{
+	if (lPoints <= 0)
+		return FALSE;
+	return GetScoreCount() < NUM_SCORES ||
+	       lPoints > GetScore(NUM_SCORES - 1)->m_lPoints;
+}
+
+// HISCORE.CPP, in OnInitDialog
+		const CHighScore* pScore = pApp->GetScore(i);
+		wsprintf(sz, "%d.\t%s\t%ld\t%d\t%d", i + 1, (LPCSTR)pScore->m_strName,
+		         pScore->m_lPoints, pScore->m_nLines, pScore->m_nLevel);
+```
+
+`(const CHighScore*)m_aScores[i]` first takes the element, then casts it: `[]` comes before the cast.
+
+</details>
+
+#### Adding an entry
+
+1. In `AddHighScore`, find the place as before. Then insert a new `CHighScore` there. The array moves the entries below down.
+2. If the table now has more than `NUM_SCORES` entries, the last one falls out.
+
+**Check:** the table works as before: a new entry appears at its place, and is selected. For the last step, set `NUM_SCORES` to 3 for a moment, and play four short games: the lowest of the four is gone.
+
+**See also:** <ApiLink name="CObArray" />
+
+<details>
+<summary>Solution</summary>
+
+```cpp
+int CTetrisApp::AddHighScore(const CString& strName, long lPoints,
+                             int nLines, int nLevel)
+{
+	int i = 0;
+	while (i < GetScoreCount() && GetScore(i)->m_lPoints >= lPoints)
+		i++;
+	if (i == NUM_SCORES)
+		return -1;
+
+	m_aScores.InsertAt(i, new CHighScore(strName, lPoints, nLines, nLevel));
+	if (GetScoreCount() > NUM_SCORES)
+	{
+		// The last one falls out. The array only forgets its pointer.
+		delete m_aScores[NUM_SCORES];
+		m_aScores.RemoveAt(NUM_SCORES);
+	}
+	return i;
+}
+```
+
+The indices go from 0 to 9, so the eleventh entry has the index `NUM_SCORES`. Delete it first: after `RemoveAt`, nobody knows its address any more.
+
+`delete` gets a `CObject*` here, but the destructor of `CHighScore` runs, and frees the name. `CObject` has a virtual destructor for this.
+
+</details>
+
+#### Deleting the table
+
+1. Add a protected helper `void RemoveScores()` of your own to `CTetrisApp`, which deletes all entries and empties the array.
+2. Call it at the end of the program, and in `ClearHighScores`.
+
+**Check:** **Clear** empties the table. The next game can enter the table again. The program ends without a message.
+
+**See also:** <ApiLink name="CWinApp::ExitInstance" />
+
+<details>
+<summary>Solution</summary>
+
+```cpp
+// TETRIS.H, in CTetrisApp
+	virtual int ExitInstance();
+	void ClearHighScores();
+protected:
+	void RemoveScores();                // deletes the entries in memory
+
+// TETRIS.CPP
+int CTetrisApp::ExitInstance()
+{
+	RemoveScores();
+	return CWinApp::ExitInstance();
+}
+
+void CTetrisApp::ClearHighScores()
+{
+	RemoveScores();
+}
+
+// A helper of our own, not part of MFC
+void CTetrisApp::RemoveScores()
+{
+	for (int i = 0; i < m_aScores.GetSize(); i++)
+		delete m_aScores[i];
+	m_aScores.RemoveAll();
+}
+```
+
+When a Windows program ends, Windows frees its data segment anyway, and the entries with it. But the debug version of MFC lists every object that is still there as a memory leak. With `RemoveScores`, the list has only real mistakes. You will read it in Lesson 14.
+
+</details>
+
+### Step 3: Save and load
+
+The table goes to the file `TETRIS.SCO`, in the same directory as `TETRIS.EXE`. Save it after every change, and not at the end of the program. In Windows 3.1, one program with a general protection fault can take all others with it, and then `ExitInstance` never runs.
+
+#### An entry writes itself
+
+1. Add `Serialize` to `CHighScore`. ClassWizard does not know the class, so write the declaration and the function by hand.
+
+**Check:** the program builds.
+
+**See also:** <ApiLink name="CArchive" />
+
+<details>
+<summary>Solution</summary>
+
+```cpp
+// SCORE.H, at the end of the class
+// Implementation
+public:
+	virtual void Serialize(CArchive& ar);
+
+// SCORE.CPP
+void CHighScore::Serialize(CArchive& ar)
+{
+	CObject::Serialize(ar);
+
+	if (ar.IsStoring())
+	{
+		ar << m_strName << m_lPoints << (WORD)m_nLines << (WORD)m_nLevel;
+	}
+	else
+	{
+		WORD wLines, wLevel;
+		ar >> m_strName >> m_lPoints >> wLines >> wLevel;
+		m_nLines = wLines;
+		m_nLevel = wLevel;
+	}
+}
+```
+
+</details>
+
+#### Saving
+
+1. Add a protected helper `CString GetScoreFile() const` to `CTetrisApp`. It returns the path of `TETRIS.EXE` with `.SCO` instead of `.EXE`.
+2. Add a protected helper `void SaveHighScores()`. It opens the file for writing, and saves the array. If the file cannot be opened, it shows a message.
+3. Call it when an entry is added, and when the table is cleared.
+
+**Check:** enter one game with the name **Michael**. File Manager shows `TETRIS.SCO` beside `TETRIS.EXE`. With **View > All File Details**, it has 34 bytes. Can you account for all of them? After **Clear**, 2 bytes are left.
+
+**See also:** <ApiLink name="CString" />, <ApiLink name="GetModuleFileName" />, <ApiLink name="CFile" />
+
+<details>
+<summary>Solution</summary>
+
+```cpp
+// TETRIS.H, in CTetrisApp
+	CString GetScoreFile() const;       // the path of TETRIS.SCO
+	void SaveHighScores();
+
+// TETRIS.CPP. Helpers of our own, not part of MFC
+CString CTetrisApp::GetScoreFile() const
+{
+	char szPath[_MAX_PATH];
+	GetModuleFileName(m_hInstance, szPath, sizeof(szPath));
+
+	CString strPath = szPath;
+	return strPath.Left(strPath.ReverseFind('.')) + ".SCO";
+}
+
+void CTetrisApp::SaveHighScores()
+{
+	CString strFile = GetScoreFile();
+	CFile file;
+	CFileException fe;
+	if (!file.Open(strFile, CFile::modeCreate | CFile::modeWrite |
+	               CFile::shareExclusive, &fe))
+	{
+		AfxMessageBox("The high score table cannot be saved.",
+		              MB_OK | MB_ICONEXCLAMATION);
+		return;
+	}
+
+	CArchive ar(&file, CArchive::store);
+	m_aScores.Serialize(ar);
+	ar.Close();
+	file.Close();
+}
+
+// At the end of AddHighScore, before return i
+	SaveHighScores();
+
+// In ClearHighScores, after RemoveScores
+	SaveHighScores();
+```
+
+The 34 bytes: 2 for the number of entries, 16 for the class (`FF FF`, the schema number, the length and `CHighScore`), 8 for the name, 4 for the points, and 2 each for the lines and the level. A second entry needs no class name: with a name of 7 letters, it adds 18 bytes.
+
+`RemoveScores` does not save. Otherwise, `ExitInstance` would save an empty table every time the program ends.
+
+</details>
+
+#### Loading
+
+1. Add a protected helper `void LoadHighScores()`. If there is no file, the table stays empty, without a message: that is the first start of the game.
+2. Call it in `InitInstance`, before the window appears.
+
+**Check:** end Tetris, and start it again. **Game > High Scores...** shows the table. Delete `TETRIS.SCO` in File Manager: Tetris starts with an empty table.
+
+<details>
+<summary>Solution</summary>
+
+```cpp
+// TETRIS.H, in CTetrisApp
+	void LoadHighScores();
+
+// TETRIS.CPP: a helper of our own, not part of MFC
+void CTetrisApp::LoadHighScores()
+{
+	CString strFile = GetScoreFile();
+	CFile file;
+	if (!file.Open(strFile, CFile::modeRead | CFile::shareDenyWrite))
+		return;                     // no file yet: an empty table
+
+	CArchive ar(&file, CArchive::load);
+	m_aScores.Serialize(ar);
+	ar.Close();
+	file.Close();
+}
+
+// In InitInstance, before OnFileNew
+	LoadHighScores();
+```
+
+`CObArray::Serialize` creates the `CHighScore` objects with `new`. From then on, they are yours, like the ones from `AddHighScore`.
+
+</details>
+
+### Step 4: When something goes wrong
+
+A user can do anything to a file. Try it: in Notepad, write the word **Tetris** into a new file, and save it as `TETRIS.SCO` over the good one. Then start the game. The archive reads the first two letters as the number of entries, and the program ends before its window appears.
+
+1. In `LoadHighScores`, catch every exception. Show a message, and start with an empty table. Think about what is in the array when the error happens in the middle of the file.
+2. In `SaveHighScores`, do the same, but keep the table in memory.
+
+**Check:** with the damaged file, Tetris shows your message and starts. The next entry writes a good file again. For the other direction, set **Read Only** for `TETRIS.SCO` with **File > Properties...** in File Manager. After a new entry, the message appears, and the table still shows the entry. Switch **Read Only** off again.
+
+**See also:** <ApiLink name="TRY, CATCH, END_CATCH" />
+
+<details>
+<summary>Solution</summary>
+
+```cpp
+// In LoadHighScores, from the archive on
+	CArchive ar(&file, CArchive::load | CArchive::bNoFlushOnDelete);
+	TRY
+	{
+		m_aScores.Serialize(ar);
+		ar.Close();
+		file.Close();
+	}
+	CATCH_ALL(e)
+	{
+		// The array may be half full, with NULL for the entries that
+		// were not read
+		file.Abort();
+		RemoveScores();
+		AfxMessageBox("The high score table cannot be read.\n"
+		              "Tetris starts with an empty one.",
+		              MB_OK | MB_ICONEXCLAMATION);
+	}
+	END_CATCH_ALL
+
+// In SaveHighScores, from the archive on
+	CArchive ar(&file, CArchive::store | CArchive::bNoFlushOnDelete);
+	TRY
+	{
+		m_aScores.Serialize(ar);
+		ar.Close();                 // writes what is still in the buffer
+		file.Close();
+	}
+	CATCH_ALL(e)
+	{
+		file.Abort();
+		AfxMessageBox("The high score table cannot be saved.",
+		              MB_OK | MB_ICONEXCLAMATION);
+	}
+	END_CATCH_ALL
+```
+
+`CObArray::Serialize` first sets the size of the array from the file, with `NULL` for every entry, and then reads them one by one. After an error, the rest is still `NULL`, and the next call of `GetScore` would return it. So empty the array. `delete` on a `NULL` pointer does nothing.
+
+`CATCH_ALL` is right here, because the damaged file can cause three kinds of exceptions: the file ends too early, a number makes no sense, or the wrong size asks for more memory than there is.
+
+`file` and `ar` are declared before `TRY`, so their destructors run at the end of the function as always.
+
+A read-only file does not get as far as `TRY`: there, `Open` returns `FALSE`.
+
+</details>
+
+### The result
+
+The high score table survives the end of the program. The new files of the solution, and the changed ones. The solution includes the three exercises of Lesson 10:
+
+<details>
+<summary>The complete solution</summary>
+
+<Code code={scoreH} lang="cpp" title="SOLUTION\SCORE.H" />
+
+<Code code={scoreCpp} lang="cpp" title="SOLUTION\SCORE.CPP" />
+
+<Code code={tetrisH} lang="cpp" title="SOLUTION\TETRIS.H" />
+
+<Code code={tetrisCpp} lang="cpp" title="SOLUTION\TETRIS.CPP" />
+
+<Code code={hiscoreH} lang="cpp" title="SOLUTION\HISCORE.H" />
+
+<Code code={hiscoreCpp} lang="cpp" title="SOLUTION\HISCORE.CPP" />
+
+<Code code={namedlgCpp} lang="cpp" title="SOLUTION\NAMEDLG.CPP" />
+
+<Code code={tetrivwCpp} lang="cpp" title="SOLUTION\TETRIVW.CPP" />
+
+</details>
+
+## Check your understanding
+
+<Quiz
+	questions={[
+		{
+			q: 'A function fills a local CObArray with ten objects from new, and returns. What happens to the objects?',
+			options: [
+				'The destructor of the array deletes them, because CObject has a virtual destructor.',
+				'They stay in memory, and nobody has a pointer to them any more.',
+				'MFC deletes them during idle processing, like temporary objects.',
+			],
+			answer: 1,
+			explain: 'The array owns only the pointers. Its destructor frees the array, not the objects. Delete them before the array ends.',
+		},
+		{
+			q: 'A class has a member int m_nAge. Why does ar << m_nAge not compile?',
+			options: [
+				'The size of an int depends on the compiler, so CArchive has no operator for it.',
+				'The operators of CArchive work only for members that DECLARE_SERIAL has listed.',
+				'An int must first be converted to a CString, because an archive stores text.',
+			],
+			answer: 0,
+			explain: 'An archive has operators only for types with a fixed size, such as WORD and LONG. Cast the value to WORD when you write it, and read it into a WORD variable.',
+		},
+		{
+			q: 'You add a member to a serializable class and to its Serialize, but leave the schema number as it is. What happens with an old file?',
+			options: [
+				'MFC compares the size of the class, and refuses the file with a message.',
+				'The new member gets the value from the constructor, and the rest is read as before.',
+				'The archive reads bytes that belong to the next value into the new member.',
+			],
+			answer: 2,
+			explain: 'The file holds only bytes, without the names of the members. Only a new schema number lets MFC notice that the file is from an older version of the class.',
+		},
+		{
+			q: 'CLoader::Read has a local CString, and a function that it calls throws a CFileException. The TRY is in the caller of Read. What happens to the string?',
+			options: [
+				'Its destructor runs before the CATCH block, as in modern C++.',
+				'Its destructor does not run, and its text keeps its memory.',
+				'Its destructor runs at END_CATCH, together with the exception object.',
+			],
+			answer: 1,
+			explain: 'MFC throws with a jump that the compiler knows nothing about. The function Read is simply left, so no destructor of its local objects runs.',
+		},
+		{
+			q: 'Which constructor does a class with DECLARE_SERIAL need, and why?',
+			options: [
+				'A copy constructor, because CObArray copies the object into the array.',
+				'One with a CArchive&, because the object is constructed from the file.',
+				'One without parameters, because MFC creates an empty object before it reads.',
+			],
+			answer: 2,
+			explain: 'MFC finds the class by its name in the file, creates an object with the constructor without parameters, and then calls Serialize, which fills it.',
+		},
+	]}
+/>
+
+## Exercises
+
+1. **A safe save.** `modeCreate` empties the old file before the first byte of the new one is written. If the disk is full, both tables are lost. Write the table to `TETRIS.$$$` first, and replace `TETRIS.SCO` only when everything has worked.
+
+	<details>
+	<summary>Solution</summary>
+
+	`CFile` has static functions for whole files. `Rename` does not replace an existing file, so remove the old one first. `Remove` throws if there is no file, so ask `GetStatus` before:
+
+	```cpp
+	// In SaveHighScores
+		CString strFile = GetScoreFile();
+		CString strTemp = strFile.Left(strFile.ReverseFind('.')) + ".$$$";
+		CFile file;
+		CFileException fe;
+		if (!file.Open(strTemp, CFile::modeCreate | CFile::modeWrite |
+		               CFile::shareExclusive, &fe))
+		// ... as before
+
+		TRY
+		{
+			m_aScores.Serialize(ar);
+			ar.Close();
+			file.Close();
+
+			CFileStatus status;
+			if (CFile::GetStatus(strFile, status))
+				CFile::Remove(strFile);
+			CFile::Rename(strTemp, strFile);
+		}
+	```
+
+	`CATCH_ALL` stays as it is. It also catches the exceptions of `Remove` and `Rename`, for example if `TETRIS.SCO` is read-only. `file.Abort()` does nothing when the file is closed already.
+
+	</details>
+
+2. **The date.** Show when each game was played. MFC has a class `CTime` for a date with a time. `CTime::GetCurrentTime()` returns the current one, `Format` makes a `CString` from it, as `strftime` does, and an archive has operators for it. What should happen with your old `TETRIS.SCO`?
+
+	<details>
+	<summary>Solution</summary>
+
+	```cpp
+	// SCORE.H
+		CTime   m_time;             // when the game ended
+
+	// SCORE.CPP: a new schema number
+	IMPLEMENT_SERIAL(CHighScore, CObject, 2)
+
+	// In the constructor with the four values
+		m_time = CTime::GetCurrentTime();
+
+	// In Serialize, at the end of each line
+		ar << m_strName << m_lPoints << (WORD)m_nLines << (WORD)m_nLevel << m_time;
+		ar >> m_strName >> m_lPoints >> wLines >> wLevel >> m_time;
+
+	// HISCORE.CPP, in OnInitDialog
+		int anTabs[5] = { 16, 100, 140, 170, 200 };
+		m_lbScores.SetTabStops(5, anTabs);
+
+		// In the loop
+			CString strDate = pScore->m_time.Format("%d.%m.%y");
+			wsprintf(sz, "%d.\t%s\t%ld\t%d\t%d\t%s", i + 1,
+			         (LPCSTR)pScore->m_strName, pScore->m_lPoints,
+			         pScore->m_nLines, pScore->m_nLevel, (LPCSTR)strDate);
+	```
+
+	In App Studio, make the dialog and the list box about 45 dialog units wider, and add a heading **Date**.
+
+	The old file has the schema number 1, so MFC throws a `CArchiveException` with the cause `badSchema`. Your `CATCH_ALL` shows its message, and the old table is lost. A real product would have to do better: read the old format with code of its own, and write the new one.
+
+	</details>
+
+3. **Save a running game.** A document can write itself too. `CDocument` already has the handlers for **File > Save** and **File > Open**: they show the common dialogs, open the file, catch the exceptions, and call the document's `Serialize`. AppWizard has written an empty one into `CTetrisDoc`. Let the player save a game, and go on with it later. A game that is over cannot be saved.
+
+	<details>
+	<summary>Solution</summary>
+
+	In App Studio, add **&Open Game...\tCtrl+O** and **&Save Game\tCtrl+S** to the menu **Game**, with the predefined identifiers `ID_FILE_OPEN` and `ID_FILE_SAVE`, and the two accelerators. In the string table, extend the string of `IDR_MAINFRAME`. Its fourth and fifth part are the filter and the extension for the common dialogs:
+
+	```text
+	Tetris\nGame\nTetris\nTetris Games (*.tet)\n.tet
+	```
+
+	Then write the document. All of its state goes into the file:
+
+	```cpp
+	// TETRIDOC.CPP: "T1", the first two bytes of a saved game
+	static const WORD wSignature = 0x3154;
+
+	void CTetrisDoc::Serialize(CArchive& ar)
+	{
+		int row, col;
+		if (ar.IsStoring())
+		{
+			ar << wSignature;
+			for (row = 0; row < ROWS; row++)
+				for (col = 0; col < COLS; col++)
+					ar << m_aBoard[row][col];
+			ar << (WORD)m_nPiece << (WORD)m_nRot
+			   << (WORD)m_xPiece << (WORD)m_yPiece;
+			ar << (WORD)m_nLines << m_lPoints
+			   << (WORD)m_nLevel << (WORD)m_nStartLevel;
+		}
+		else
+		{
+			WORD w;
+			ar >> w;
+			if (w != wSignature)
+				AfxThrowArchiveException(CArchiveException::badSchema);
+
+			for (row = 0; row < ROWS; row++)
+				for (col = 0; col < COLS; col++)
+					ar >> m_aBoard[row][col];
+			ar >> w;    m_nPiece = w;
+			ar >> w;    m_nRot   = w;
+			ar >> w;    m_xPiece = w;
+			ar >> w;    m_yPiece = w;
+			ar >> w;    m_nLines = w;
+			ar >> m_lPoints;
+			ar >> w;    m_nLevel = w;
+			ar >> w;    m_nStartLevel = w;
+			m_bGameOver = FALSE;
+		}
+	}
+
+	// At the end of OnNewDocument, before return TRUE
+		UpdateAllViews(NULL);
+
+	// With ClassWizard: UPDATE_COMMAND_UI of ID_FILE_SAVE
+	void CTetrisDoc::OnUpdateFileSave(CCmdUI* pCmdUI)
+	{
+		pCmdUI->Enable(!m_bGameOver);
+	}
+	```
+
+	- The view needs no change. After opening, MFC calls `OnInitialUpdate`, as for a new game, and that starts the timer with the right speed.
+	- The start level belongs to the game: `Drop` calculates the level from it.
+	- A document has no schema number, so the file starts with a signature. Without it, any file could become a board, with pieces that do not exist. MFC shows **Unexpected file format** for `badSchema`, and starts a new game. No `OnInitialUpdate` follows then, so `OnNewDocument` has to update the view itself.
+	- MFC does not open a file that is open already. To go back to the game you have just saved, choose **New Game** first.
+
+	</details>
+
+## Report back
+
+<Win31Window title="Feedback for Lesson 11" gray buttons={false} width="min(36rem, 100%)">
+1. Were the concept sections enough to do each sub-step without the solution? Where was it still too brief, or too long?
+2. Step 3: does `TETRIS.SCO` have 34 bytes with one entry by **Michael**?
+3. Step 4: what do you see when the damaged file ends the program, before you add `TRY`? A screenshot would help.
+4. Screenshots of `TETRIS.SCO` in File Manager with all file details, and of the message for the damaged file.
+5. Exercise 3, if you do it: the dialog for saving a game, and anything that behaves in an unexpected way.
+6. Anything that was wrong, unclear, too slow or too fast.
+</Win31Window>
+
+## Next
+
+In **Lesson 12**, Tetris gets some polish: a toolbar and a status bar, and the options are kept in an `.INI` file.

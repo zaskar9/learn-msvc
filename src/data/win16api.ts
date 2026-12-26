@@ -471,6 +471,17 @@ export const api: ApiEntry[] = [
 		desc: 'The length of a string, like <code>strlen</code>, but with a far pointer in every memory model. Windows also has <code>lstrcpy</code>, <code>lstrcat</code> and <code>lstrcmp</code>.',
 	},
 	{
+		name: 'GetModuleFileName',
+		group: 'Strings and other helpers',
+		lesson: 11,
+		proto: 'int GetModuleFileName(HINSTANCE hinst, LPSTR lpszFilename, int cbFileName);',
+		desc: 'Writes the full path of the file a program was started from into a buffer, for example <code>C:\\LEARN\\TETRIS11\\TETRIS.EXE</code>. In MFC, the instance handle is <code>CWinApp::m_hInstance</code>.',
+		params: [
+			{ name: 'cbFileName', text: 'The size of the buffer. <code>_MAX_PATH</code> characters are enough.' },
+			{ name: 'Return value', text: 'The length of the path, or 0 if it failed.' },
+		],
+	},
+	{
 		name: 'GetTickCount',
 		group: 'Strings and other helpers',
 		lesson: 1,
@@ -487,6 +498,8 @@ export const mfcGroups = [
 	'Documents and views',
 	'Device contexts',
 	'GDI objects',
+	'Objects, strings and collections',
+	'Files and exceptions',
 	'Helper classes',
 ];
 
@@ -520,6 +533,13 @@ public:
 			{ name: 'LoadIcon', text: 'Loads an icon from the program\'s resources, by number.' },
 			{ name: 'LoadStandardCursor', text: 'Loads a predefined cursor, such as <code>IDC_ARROW</code>.' },
 		],
+	},
+	{
+		name: 'CWinApp::ExitInstance',
+		group: 'The application',
+		lesson: 11,
+		proto: 'virtual int ExitInstance();',
+		desc: 'Called once at the end of the program, after the message loop. The main window is gone by then. Override it to free what the application object owns, and end with <code>return CWinApp::ExitInstance();</code>, which gives the exit code of the program. It is not called if <code>InitInstance</code> returned <code>FALSE</code>.',
 	},
 	{
 		name: 'AfxGetApp',
@@ -1233,6 +1253,190 @@ typedef struct tagCREATESTRUCT
 	},
 
 	// Helper classes
+	// Objects, strings and collections
+	{
+		name: 'CObject',
+		group: 'Objects, strings and collections',
+		lesson: 11,
+		proto: `class CObject
+{
+public:
+    virtual ~CObject();
+    BOOL IsKindOf(const CRuntimeClass* pClass) const;
+    BOOL IsSerializable() const;
+    virtual void Serialize(CArchive& ar);
+    ...
+protected:
+    CObject();
+private:                        // cannot be copied
+    CObject(const CObject& objectSrc);
+    void operator=(const CObject& objectSrc);
+};
+
+DECLARE_SERIAL(class_name)                              // in the class
+IMPLEMENT_SERIAL(class_name, base_class_name, wSchema)  // in the .CPP file
+RUNTIME_CLASS(class_name)                               // its CRuntimeClass*`,
+		desc: 'The base class of most MFC classes. A class with <code>DECLARE_SERIAL</code> can be read from an archive. It needs a constructor without parameters, which may be protected.',
+		params: [
+			{ name: 'IsKindOf', text: '<code>TRUE</code> if the object is of this class, or of a class derived from it.' },
+			{ name: 'Serialize', text: 'Override it to write and read the members. Call the base class first.' },
+			{ name: 'wSchema', text: 'The version of the class in a file. Increase it when you change what <code>Serialize</code> writes.' },
+		],
+	},
+	{
+		name: 'CString',
+		group: 'Objects, strings and collections',
+		lesson: 11,
+		proto: `class CString
+{
+public:
+    CString();
+    CString(const CString& stringSrc);
+    CString(const char* psz);
+
+    int  GetLength() const;
+    BOOL IsEmpty() const;
+    void Empty();
+    operator const char*() const;
+
+    CString Left(int nCount) const;
+    CString Mid(int nFirst) const;
+    CString Mid(int nFirst, int nCount) const;
+    CString Right(int nCount) const;
+    int Find(char ch) const;
+    int Find(const char* pszSub) const;
+    int ReverseFind(char ch) const;
+
+    int  CompareNoCase(const char* psz) const;
+    void MakeUpper();
+    void MakeLower();
+    BOOL LoadString(UINT nID);
+    ...                         // =, +, +=, ==, <, []
+};`,
+		desc: 'A string that manages its own memory. Every copy has its own text. It is not derived from <code>CObject</code>.',
+		params: [
+			{ name: 'operator const char*', text: 'Lets you pass a <code>CString</code> where a C string is expected. Do not change the text through this pointer. For <code>wsprintf</code>, cast to <code>LPCSTR</code>.' },
+			{ name: 'Find, ReverseFind', text: 'The index of the first or last match, or <code>-1</code>.' },
+			{ name: 'LoadString', text: 'Loads a string resource, up to 255 characters.' },
+		],
+	},
+	{
+		name: 'CObArray',
+		group: 'Objects, strings and collections',
+		lesson: 11,
+		proto: `class CObArray : public CObject
+{
+public:
+    CObArray();
+    int  GetSize() const;
+    void SetSize(int nNewSize, int nGrowBy = -1);
+
+    CObject*  operator[](int nIndex) const;
+    CObject*& operator[](int nIndex);
+
+    int  Add(CObject* newElement);
+    void InsertAt(int nIndex, CObject* newElement, int nCount = 1);
+    void RemoveAt(int nIndex, int nCount = 1);
+    void RemoveAll();
+
+    void Serialize(CArchive& ar);
+    ...
+};`,
+		desc: 'A growing array of pointers to objects. It never deletes the objects themselves. The other arrays, such as <code>CStringArray</code> and <code>CWordArray</code>, have the same functions for their type of element.',
+		params: [
+			{ name: 'Add', text: 'Appends an element, and returns its index.' },
+			{ name: 'InsertAt', text: 'Inserts an element. The ones from this index on move up by one.' },
+			{ name: 'RemoveAt', text: 'Takes the pointer out of the array, and closes the gap.' },
+			{ name: 'Serialize', text: 'Writes the number of elements and all objects. When loading, it creates the objects with <code>new</code>.' },
+		],
+	},
+
+	// Files and exceptions
+	{
+		name: 'CFile',
+		group: 'Files and exceptions',
+		lesson: 11,
+		proto: `class CFile : public CObject
+{
+public:
+    CFile();
+    virtual BOOL Open(const char* pszFileName, UINT nOpenFlags,
+                      CFileException* pError = NULL);
+    virtual UINT Read(void FAR* lpBuf, UINT nCount);
+    virtual void Write(const void FAR* lpBuf, UINT nCount);
+    virtual void Close();
+    virtual void Abort();
+
+    static void PASCAL Rename(const char* pszOldName, const char* pszNewName);
+    static void PASCAL Remove(const char* pszFileName);
+    static BOOL PASCAL GetStatus(const char* pszFileName, CFileStatus& rStatus);
+    ...
+};`,
+		desc: 'A file on a disk, without a buffer of its own. <code>Open</code> returns <code>FALSE</code> if it fails. The other functions throw a <code>CFileException</code>. The destructor closes the file.',
+		params: [
+			{ name: 'nOpenFlags', text: '<code>modeRead</code>, <code>modeWrite</code> or <code>modeReadWrite</code>. Add <code>modeCreate</code> to make or empty the file, and <code>shareDenyWrite</code> or <code>shareExclusive</code> to keep other programs away.' },
+			{ name: 'pError', text: 'Gets the reason if <code>Open</code> fails. With <code>modeCreate</code>, always pass it: without it, MFC 2.0 goes on after a failed creation, and tries to delete the file.' },
+			{ name: 'Abort', text: 'Closes the file and ignores all errors. For <code>CATCH</code>.' },
+			{ name: 'GetStatus', text: '<code>FALSE</code> if there is no such file. Otherwise, it fills in the size, the dates and the attributes.' },
+		],
+	},
+	{
+		name: 'CArchive',
+		group: 'Files and exceptions',
+		lesson: 11,
+		proto: `class CArchive
+{
+public:
+    CArchive(CFile* pFile, UINT nMode, int nBufSize = 512,
+             void FAR* lpBuf = NULL);
+    BOOL IsLoading() const;
+    BOOL IsStoring() const;
+    void Close();
+
+    CArchive& operator<<(BYTE by);      // also WORD, LONG, DWORD,
+    CArchive& operator>>(BYTE& by);     // float and double
+    ...
+};
+
+CArchive& operator<<(CArchive& ar, const CString& string);
+CArchive& operator>>(CArchive& ar, CString& string);
+CArchive& operator<<(CArchive& ar, const CObject* pOb);`,
+		desc: 'Writes values and objects to a file, or reads them. Reading throws a <code>CArchiveException</code> if the file ends too early, or does not fit the program.',
+		params: [
+			{ name: 'nMode', text: '<code>CArchive::load</code> or <code>CArchive::store</code>. With <code>| CArchive::bNoFlushOnDelete</code>, the destructor does not touch the file.' },
+			{ name: 'Close', text: 'Writes the rest of the buffer, and disconnects the archive from the file. Then close the file.' },
+			{ name: 'operator>> for objects', text: '<code>DECLARE_SERIAL</code> adds one for a pointer to your class. It creates the object.' },
+		],
+	},
+	{
+		name: 'TRY, CATCH, END_CATCH',
+		group: 'Files and exceptions',
+		lesson: 11,
+		proto: `TRY
+{
+}
+CATCH(exception_class, e)       // exception_class* e
+{
+}
+AND_CATCH(exception_class, e)   // any number of them
+{
+}
+END_CATCH
+
+CATCH_ALL(e)                    // CException* e, instead of CATCH
+{
+}
+END_CATCH_ALL
+
+THROW_LAST();                   // in CATCH: pass it on`,
+		desc: 'MFC\'s exceptions, for a compiler without them. The destructors of local objects between the error and <code>TRY</code> do not run.',
+		params: [
+			{ name: 'CFileException', text: 'Its <code>m_cause</code> is, for example, <code>fileNotFound</code>, <code>accessDenied</code> or <code>diskFull</code>.' },
+			{ name: 'CArchiveException', text: 'Its <code>m_cause</code> is, for example, <code>endOfFile</code>, <code>badClass</code>, <code>badIndex</code> or <code>badSchema</code>. Throw one yourself with <code>AfxThrowArchiveException(cause)</code>.' },
+			{ name: 'CMemoryException', text: 'Thrown by <code>new</code>, which never returns <code>NULL</code> in an MFC program.' },
+		],
+	},
+
 	{
 		name: 'CPoint',
 		group: 'Helper classes',
