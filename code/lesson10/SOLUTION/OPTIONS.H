@@ -18,7 +18,7 @@ public:
 	BOOL	m_bAutoPause;
 	//}}AFX_DATA
 
-	// Not the value of a control: the Colour button sets it
+	// Not the value of a control: the Color button sets it
 	COLORREF m_crBoard;
 
 // Implementation

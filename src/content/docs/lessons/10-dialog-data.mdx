@@ -9,7 +9,16 @@ import Quiz from '../../../components/Quiz.astro';
 import Api from '../../../components/Api.astro';
 import ApiLink from '../../../components/ApiLink.astro';
 import CallChain from '../../../components/CallChain.astro';
-import Win31Window from '../../../components/Win31Window.astro';
+import Zoomable from '../../../components/Zoomable.astro';
+import addVariable from '../../../assets/lesson10/add-variable.png';
+import editVariables from '../../../assets/lesson10/edit-variables.png';
+import outOfRange from '../../../assets/lesson10/out-of-range.png';
+import optionsFirst from '../../../assets/lesson10/options-first.png';
+import optionsBoard from '../../../assets/lesson10/options.png';
+import nameEntry from '../../../assets/lesson10/name.png';
+import highScores from '../../../assets/lesson10/high-scores.png';
+import colorDialog from '../../../assets/lesson10/color-dialog.png';
+import listBoxStyles from '../../../assets/lesson10/list-box-styles.png';
 import tetrisH from '../../../../code/lesson10/SOLUTION/TETRIS.H?raw';
 import tetrisCpp from '../../../../code/lesson10/SOLUTION/TETRIS.CPP?raw';
 import tetridocH from '../../../../code/lesson10/SOLUTION/TETRIDOC.H?raw';
@@ -117,7 +126,7 @@ void CSpeedDlg::DoDataExchange(CDataExchange* pDX)
 
 **Cancel** goes to `CDialog::OnCancel`, which calls `EndDialog(IDCANCEL)` without `UpdateData`. So the members keep the values the caller gave them, and the caller copies nothing back.
 
-ClassWizard writes all of this. Its button **Edit Variables...** lists the controls of the dialog. For each, **Add Variable...** asks for a name, a property, and a type. The property **Value** makes a `DDX_Text` or `DDX_Check` line, with the types the control allows: `int`, `long`, `CString` and others for an edit field, `BOOL` for a check box. For a number or a string, ClassWizard then asks for a range or a maximum length, and adds the `DDV` line. The property **Control** makes a `DDX_Control` line, with the control's class as the type.
+ClassWizard writes all of this. Its button **Edit Variables...** lists the controls of the dialog. For each, **Add Variable...** asks for a name, a property, and a type. The property **Value** makes a `DDX_Text` or `DDX_Check` line, with the types the control allows: `int`, `long`, `CString` and others for an edit field, `BOOL` for a check box. For a number or a string, you can also set a range or a maximum length, and ClassWizard adds the `DDV` line. This is not part of **Add Variable...**: select the variable in the list, and the fields for its limits appear below the list. The property **Control** makes a `DDX_Control` line, with the control's class as the type.
 
 <Api name="DDX_Text, DDX_Check, DDV_MinMaxInt" />
 
@@ -143,6 +152,8 @@ BOOL CDayDlg::OnInitDialog()
 
 A list box sorts its lines with the style `LBS_SORT`, which App Studio sets by default. With the style `LBS_USETABSTOPS`, a tab `\t` in a line jumps to the next tab stop, which `SetTabStops` sets in dialog units. That makes simple columns.
 
+App Studio also offers the style **Multicolumn** (`LBS_MULTICOLUMN`), but that is not for tables. It breaks a long list into columns like those of a newspaper: the lines fill the first column from top to bottom, then the next one, and the list scrolls sideways. Each line is still one text.
+
 A static text has no value for DDX. Set it in `OnInitDialog` with `SetDlgItemText`.
 
 <Api name="CListBox" />
@@ -161,7 +172,19 @@ HBRUSH CSpeedDlg::OnCtlColor(CDC* pDC, CWnd* pWnd, UINT nCtlColor)
 }
 ```
 
-A brush of your own must live longer than the call, because the control uses it afterwards: keep it as a member, not as a local variable. To make a control paint again with a new brush, invalidate it: `GetDlgItem(IDC_X)->Invalidate()`.
+For a background of your own, return a brush of your own. `OnCtlColor` returns an `HBRUSH`, the handle that Windows works with, and not a `CBrush`. `GetSafeHandle` gives you the handle inside any GDI object of MFC. Its type is the general `HGDIOBJ`, so it needs a cast. As an example, an edit field `IDC_NOTE` in yellow, with a member `CBrush m_brNote`:
+
+```cpp
+	if (pWnd->GetDlgCtrlID() == IDC_NOTE)
+	{
+		pDC->SetBkColor(RGB(255, 255, 0));
+		return (HBRUSH)m_brNote.GetSafeHandle();
+	}
+```
+
+`SetBkColor` is for the background of the letters, and the brush for the rest of the field. The brush must live longer than the call, because the control uses it afterwards. That is why it is a member, and not a local variable.
+
+A `CBrush` holds one brush at a time. To change its colour, delete the old brush with `DeleteObject`, and create a new one with `CreateSolidBrush`. Without `DeleteObject`, the debug version stops with an assertion, and the old brush is never freed. Then invalidate the control, so that it paints again: `GetDlgItem(IDC_NOTE)->Invalidate()`.
 
 <Api name="CWnd::OnCtlColor" />
 
@@ -250,16 +273,21 @@ void CTetrisView::OnKillFocus(CWnd* pNewWnd)
 #### The template
 
 1. In App Studio, make a dialog `IDD_OPTIONS` (**Resource > New...**, <kbd>Ctrl</kbd>+<kbd>R</kbd>, **Dialog**) with the caption **Options**. Keep **OK** and **Cancel**.
-2. Add the text **Start &level (1 to 10):** and an edit field `IDC_START_LEVEL` beside it.
+2. Add the text **Start &level:** and an edit field `IDC_START_LEVEL` beside it.
 3. Add two check boxes: **Show the &grid**, `IDC_GRID`, and **&Pause when Tetris is not active**, `IDC_AUTO_PAUSE`.
-4. Check the order of the controls with **Layout > Set Tab Order** (<kbd>Ctrl</kbd>+<kbd>D</kbd>): the text comes just before its edit field. A mnemonic on a text moves the focus to the next control in this order, so that <kbd>Alt</kbd>+<kbd>L</kbd> reaches the edit field.
+4. Check the order of the controls with **Layout > Set Tab Order** (<kbd>Ctrl</kbd>+<kbd>D</kbd>): the text first, then its edit field, and **OK** and **Cancel** last. A mnemonic on a text moves the focus to the next control in this order, so that <kbd>Alt</kbd>+<kbd>L</kbd> reaches the edit field. And the first control that takes the focus gets it when the dialog opens.
 
-**Check:** **Layout > Test** in App Studio shows the dialog. <kbd>Tab</kbd> and <kbd>Alt</kbd>+<kbd>L</kbd> move the focus as expected.
+**Check:** **Resource > Test** (<kbd>Ctrl</kbd>+<kbd>T</kbd>), or the light switch in the toolbar of the dialog editor, shows the dialog as it will look. The edit field has the focus. <kbd>Tab</kbd> and <kbd>Alt</kbd>+<kbd>L</kbd> move the focus as expected.
 
 #### The class and its variables
 
 1. With **Add Class...** in ClassWizard, give the dialog the class `COptionsDlg`, with the class type `CDialog`, the dialog ID `IDD_OPTIONS`, and the files `OPTIONS.H` and `OPTIONS.CPP`.
-2. With **Edit Variables...**, add the value variables `int m_nStartLevel` for `IDC_START_LEVEL`, with the range 1 to 10, `BOOL m_bGrid` for `IDC_GRID`, and `BOOL m_bAutoPause` for `IDC_AUTO_PAUSE`.
+2. With **Edit Variables...**, add the value variables `int m_nStartLevel` for `IDC_START_LEVEL`, `BOOL m_bGrid` for `IDC_GRID`, and `BOOL m_bAutoPause` for `IDC_AUTO_PAUSE`.
+3. Select `IDC_START_LEVEL` in the list, and enter the minimum 1 and the maximum 10 below it.
+
+<Zoomable src={addVariable} alt="The dialog Add Member Variable: member variable name m_nStartLevel, property Value, variable type int, and the description: int with validation." caption="A value variable for the start level." />
+
+<Zoomable src={editVariables} alt="The dialog Edit Member Variables for COptionsDlg. The list shows IDC_AUTO_PAUSE with m_bAutoPause, IDC_GRID with m_bGrid, and IDC_START_LEVEL with m_nStartLevel, which is selected. Below the list are the fields Minimum Value with 1 and Maximum Value with 10." caption="The limits belong to the variable selected in the list." />
 
 **Check:** `OPTIONS.H` has the three members between the `AFX_DATA` markers, and `DoDataExchange` has four lines.
 
@@ -292,10 +320,14 @@ void COptionsDlg::DoDataExchange(CDataExchange* pDX)
 
 #### The command
 
-1. Add **&Options...** to the menu **Game**, below a separator, and give `CTetrisView` a handler for it with ClassWizard. The view owns two of the settings, and can reach the document for the third. Include `options.h` in `TETRIVW.CPP`.
+1. Add **&Options...** to the menu **Game**, and give `CTetrisView` a handler for it with ClassWizard. The view owns two of the settings, and can reach the document for the third. Include `options.h` in `TETRIVW.CPP`.
 2. The handler copies the three settings into the dialog, calls `DoModal`, and copies them back if it returns `IDOK`. If the grid has changed, it invalidates the board.
 
 **Check:** **Options** shows the current settings. **OK** applies them: the grid appears at once, and the start level with the next **New Game**. A level of 0 or 11, or a letter, gives a message, and the dialog stays open. **Cancel** changes nothing. With the pause switched off, the game goes on behind the dialog.
+
+<Zoomable src={optionsFirst} alt="The dialog Options: the start level 1, the check box Show the grid switched off, the check box Pause when Tetris is not active switched on, and the buttons OK and Cancel." caption="The options so far." />
+
+<Zoomable src={outOfRange} alt="A message box with the title Tetris and an exclamation mark: Please enter an integer between 1 and 10." caption="DDV_MinMaxInt refuses a start level out of range. The text comes from MFC." />
 
 <details>
 <summary>Solution</summary>
@@ -332,13 +364,13 @@ With the pause switched on, opening the dialog pauses the game: the dialog takes
 
 ### Step 2: The colour of the board
 
-Add a button **Colour...** to the options, which opens the common dialog for colours, and a small field beside it that shows the colour. The board's background gets that colour.
+Add a button **Color...** to the options, which opens the common dialog for colours, and a small field beside it that shows the colour. The board's background gets that colour.
 
 <Api name="CColorDialog" />
 
 #### The controls and the members
 
-1. In `IDD_OPTIONS`, add the text **Board:**, an empty text `IDC_SAMPLE` with a border, and a button **&Colour...**, `IDC_COLOR`.
+1. In `IDD_OPTIONS`, add the text **Board:**, an empty text `IDC_SAMPLE`, and a button **&Color...**, `IDC_COLOR`.
 2. In `COptionsDlg`, add by hand a public `COLORREF m_crBoard`, black in the constructor. It is not a control's value, so it has no DDX line.
 3. In `CTetrisView`, add `COLORREF m_crBoard` and `CBrush m_brBoard`, black in the constructor. `OnGameOptions` copies the colour into the dialog with the other settings.
 
@@ -346,10 +378,12 @@ Add a button **Colour...** to the options, which opens the common dialog for col
 
 #### The common dialog
 
-1. With ClassWizard, add a handler for `BN_CLICKED` of `IDC_COLOR` to `COptionsDlg`.
+1. With ClassWizard, add a handler for `BN_CLICKED` of `IDC_COLOR` to `COptionsDlg`. ClassWizard proposes a longer name. Change it to `OnColor`.
 2. It constructs a `CColorDialog` with `m_crBoard` and `CC_RGBINIT`, and calls `DoModal`. After `IDOK`, it takes `GetColor`, turns it into the nearest solid colour with a `CClientDC` of the dialog, and keeps that in `m_crBoard`.
 
-**Check:** **Colour...** opens the common dialog with black selected. **OK** and **Cancel** close it, and nothing shows the colour yet.
+**Check:** **Color...** opens the common dialog. **OK** and **Cancel** close it, and nothing shows the colour yet.
+
+<Zoomable src={colorDialog} alt="The common dialog Color, with a white background: 48 basic colors, 16 empty fields for custom colors, and the buttons Define Custom Colors, OK and Cancel. Many of the basic colors are patterns of dots." caption="The common dialog for colours. With 256 colours, many of its basic colours are dithered." />
 
 <details>
 <summary>Solution</summary>
@@ -357,7 +391,7 @@ Add a button **Colour...** to the options, which opens the common dialog for col
 ```cpp
 // OPTIONS.H
 public:
-	// Not the value of a control: the Colour button sets it
+	// Not the value of a control: the Color button sets it
 	COLORREF m_crBoard;
 
 	//{{AFX_MSG(COptionsDlg)
@@ -389,11 +423,11 @@ void COptionsDlg::OnColor()
 
 1. Add a protected `CBrush m_brSample` to `COptionsDlg`. With ClassWizard, add `OnInitDialog`, and create the brush there with `m_crBoard`. Not in the constructor: the caller sets `m_crBoard` after the constructor, before `DoModal`.
 2. With ClassWizard, add a handler for `WM_CTLCOLOR`. For the control `IDC_SAMPLE`, it returns `m_brSample`. For all others, it returns what `CDialog::OnCtlColor` returns.
-3. In `OnColor`, after the new colour, make the brush again, and invalidate the sample.
+3. In `OnColor`, after the new colour, delete and recreate the brush, and invalidate the sample.
 
 **Check:** the sample shows the board's colour when the dialog opens, and the new one after the common dialog.
 
-**See also:** <ApiLink name="CWnd::OnCtlColor" />
+**See also:** <ApiLink name="CWnd::OnCtlColor" />, <ApiLink name="CGdiObject" />
 
 <details>
 <summary>Solution</summary>
@@ -440,7 +474,7 @@ HBRUSH COptionsDlg::OnCtlColor(CDC* pDC, CWnd* pWnd, UINT nCtlColor)
 #### The board
 
 1. `DrawBoard` fills the board with `m_brBoard` instead of `PatBlt` with `BLACKNESS`.
-2. In `OnGameOptions`, take the colour back with the other settings. If the grid or the colour has changed, make `m_brBoard` again, and invalidate the board.
+2. In `OnGameOptions`, take the colour back with the other settings. If the grid or the colour has changed, delete and recreate `m_brBoard`, and invalidate the board.
 
 **Check:** after **OK** in the options, the board has the new colour, and the cells and the grid lie on it. **Cancel** in the options drops a new colour with the rest.
 
@@ -603,9 +637,9 @@ int CTetrisApp::AddHighScore(const CString& strName, long lPoints,
 
 #### The dialog
 
-1. Make a dialog `IDD_NAME` with the caption **New High Score**: an empty text `IDC_MESSAGE` across the top, the text **Your &name:**, and an edit field `IDC_NAME`.
+1. Make a dialog `IDD_NAME` with the caption **Name**. At the top, add the text **New High Score:** and beside it an empty text `IDC_MESSAGE`. Below, add the text **Your &name:** and an edit field `IDC_NAME`. In the tab order, **OK** and **Cancel** come last, so that the player can type the name at once.
 2. Give it the class `CNameDlg`, in `NAMEDLG.H` and `NAMEDLG.CPP`, with a value variable `CString m_strName` of at most 20 characters.
-3. Add a public `long m_lPoints` by hand. With ClassWizard, add `OnInitDialog`. It puts the message, for example **3105 points: a place among the ten best!**, into `IDC_MESSAGE` with `SetDlgItemText`.
+3. Add a public `long m_lPoints` by hand. With ClassWizard, add `OnInitDialog`. It puts the message, for example **3105 points: a place among the best!**, into `IDC_MESSAGE` with `SetDlgItemText`.
 
 **Check:** the program builds. The dialog appears with the next sub-step.
 
@@ -640,14 +674,14 @@ BOOL CNameDlg::OnInitDialog()
 	CDialog::OnInitDialog();
 
 	char sz[80];
-	wsprintf(sz, "%ld points: a place among the ten best!", m_lPoints);
+	wsprintf(sz, "%ld points: a place among the best!", m_lPoints);
 	SetDlgItemText(IDC_MESSAGE, sz);
 
 	return TRUE;    // the focus goes to the first control, the name
 }
 ```
 
-Returning `TRUE` lets Windows put the focus on the first control that takes it. The texts do not, so the edit field gets it.
+Returning `TRUE` lets Windows put the focus on the first control in the tab order that takes it. The texts do not, so the edit field gets it, as long as **OK** comes after it.
 
 `DDV_MaxChars` checks the length only after **OK**. To stop the player from typing more, limit the edit field in `OnInitDialog`: `((CEdit*)GetDlgItem(IDC_NAME))->LimitText(20);`
 
@@ -659,6 +693,8 @@ Returning `TRUE` lets Windows put the focus on the first control that takes it. 
 2. If the points are good enough, it calls `UpdateWindow`, asks for the name with the points in `m_lPoints`, and adds the game after `IDOK`. The application is `(CTetrisApp*)AfxGetApp()`.
 
 **Check:** at the end of the first game with points, **GAME OVER** appears, then the dialog with the points. The edit field has the focus. A name longer than 20 characters gives a message, and the dialog stays open. **Cancel** adds nothing.
+
+<Zoomable src={nameEntry} alt="The dialog Name: New High Score: 27936 points: a place among the best! Below it, the edit field Your name with the text Michael, and the buttons OK and Cancel." caption="A good game deserves a name." />
 
 <details>
 <summary>Solution</summary>
@@ -709,6 +745,8 @@ Show the table after a new entry, with that entry selected, and with **Game > Hi
 1. Make a dialog `IDD_HIGHSCORES` with the caption **High Scores**, about 220 by 150 dialog units. Add a list box `IDC_SCORES`. In its properties, switch **Sort** off, and **Use Tabstops** on. Leave only **OK**, centred at the bottom.
 2. Above the list box, add four texts as column headings: **Name**, **Points**, **Lines** and **Level**, at 16, 100, 140 and 170 dialog units right of the list box's left edge.
 3. Give it the class `CHighScoreDlg`, in `HISCORE.H` and `HISCORE.CPP`. With **Edit Variables...**, add a **Control** variable `CListBox m_lbScores`. Add by hand a public `int m_nSelect`, `-1` in the constructor.
+
+<Zoomable src={listBoxStyles} alt="The List Box Properties, page Styles: selection Single, and check boxes such as Border, Sort, Notify, Multicolumn, Vert. Scroll, Use Tabstops and No Integral Height. Sort and Use Tabstops are both off." caption="The styles of a list box. Sort is already off here, and Use Tabstops is still to be switched on." />
 
 **Check:** the program builds.
 
@@ -777,6 +815,8 @@ The cast `(LPCSTR)hs.strName` matters. In the medium model, `CString` hands out 
 
 **Check:** after a game with a new entry, the table shows it, selected. **Game > High Scores** shows the table without a selection, and an empty table before the first game. The headings stand above their columns.
 
+<Zoomable src={highScores} alt="The dialog High Scores: the headings Name, Points, Lines and Level above a list box with three entries. The third entry is selected." caption="The table after a new entry." />
+
 <details>
 <summary>Solution</summary>
 
@@ -803,7 +843,11 @@ void CTetrisApp::OnGameHighscores()
 
 ### The result
 
-Tetris has the dialogs of a Windows program: options, a name entry and a high score table. The new files of the solution, and the changed ones:
+Tetris has the dialogs of a Windows program: options, a name entry and a high score table.
+
+<Zoomable src={optionsBoard} alt="The dialog Options with the row Board: the button Color and beside it a small field in magenta." caption="The finished options, with a sample of the board colour." />
+
+The new files of the solution, and the changed ones:
 
 <details>
 <summary>The complete solution</summary>
@@ -948,7 +992,7 @@ Tetris has the dialogs of a Windows program: options, a name entry and a high sc
 	<details>
 	<summary>Solution</summary>
 
-	Add a public `ClearHighScores` to `CTetrisApp` that sets `m_nScores` to 0. Add a button `IDC_CLEAR` to `IDD_HIGHSCORES`, and a handler for its `BN_CLICKED`:
+	Add a public `ClearHighScores` to `CTetrisApp` that sets `m_nScores` to 0. Add a button `IDC_CLEAR` to `IDD_HIGHSCORES`, and a handler `OnClear` for its `BN_CLICKED`:
 
 	```cpp
 	void CHighScoreDlg::OnClear()
@@ -964,17 +1008,6 @@ Tetris has the dialogs of a Windows program: options, a name entry and a high sc
 	The table in the application and the list box are two copies: the button must empty both. In Lesson 11, the table will be saved, and **Clear** becomes more serious.
 
 	</details>
-
-## Report back
-
-<Win31Window title="Feedback for Lesson 10" gray buttons={false} width="min(36rem, 100%)">
-1. Were the concept sections enough to do each sub-step without the solution? Where was it still too brief?
-2. ClassWizard: how do **Edit Variables...** and **Add Variable...** look, and where do the range and the length go? Screenshots would help.
-3. Step 1: how do you test a dialog in App Studio? Is there a **Test** in the menu **Layout**?
-4. Step 5: do the headings stand above their columns? The tab stops of a list box may use a different dialog unit than the template.
-5. Screenshots of the options, the colour dialog, the name entry and the high score table. Please send `TETRIS.RC` and `RESOURCE.H` at the end.
-6. Anything that was wrong, unclear, too slow or too fast.
-</Win31Window>
 
 ## Next
 

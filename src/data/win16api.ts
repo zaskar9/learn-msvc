@@ -1064,11 +1064,12 @@ void DPtoLP(LPRECT lpRect) const;`,
 {
 public:
     HGDIOBJ m_hObject;          // the GDI object, or NULL
+    HGDIOBJ GetSafeHandle() const;
     BOOL DeleteObject();
     int  GetObject(int nCount, LPVOID lpObject) const;
     virtual ~CGdiObject();      // calls DeleteObject
 };`,
-		desc: 'The base class of <code>CPen</code>, <code>CBrush</code>, <code>CFont</code> and <code>CBitmap</code>. Constructing one creates no GDI object yet. A <code>Create...</code> or <code>Load...</code> member does that. The destructor deletes the GDI object. It must not be selected into a device context at that moment.',
+		desc: 'The base class of <code>CPen</code>, <code>CBrush</code>, <code>CFont</code> and <code>CBitmap</code>. Constructing one creates no GDI object yet. A <code>Create...</code> or <code>Load...</code> member does that. The destructor deletes the GDI object. It must not be selected into a device context at that moment. <code>GetSafeHandle</code> returns the handle, for functions that want one: cast it to <code>HBRUSH</code>, <code>HPEN</code> and so on. It returns <code>NULL</code> even if it is called with a <code>NULL</code> pointer.',
 	},
 	{
 		name: 'CBrush',

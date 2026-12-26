@@ -46,7 +46,7 @@ BOOL CNameDlg::OnInitDialog()
 	CDialog::OnInitDialog();
 
 	char sz[80];
-	wsprintf(sz, "%ld points: a place among the ten best!", m_lPoints);
+	wsprintf(sz, "%ld points: a place among the best!", m_lPoints);
 	SetDlgItemText(IDC_MESSAGE, sz);
 
 	return TRUE;    // the focus goes to the first control, the name
