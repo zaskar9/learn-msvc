@@ -946,7 +946,7 @@ The new files of the solution, and the changed ones:
 
 	</details>
 
-3. **Clear the table.** Add a button **Clear** to the high score table, which empties it after asking the player.
+3. **Clear the table.** Add a button **Clear** to the high score table, which empties it after asking the player. While the table is empty, the button is disabled.
 
 	<details>
 	<summary>Solution</summary>
@@ -961,10 +961,20 @@ The new files of the solution, and the changed ones:
 			return;
 		((CTetrisApp*)AfxGetApp())->ClearHighScores();
 		m_lbScores.ResetContent();
+
+		GotoDlgCtrl(GetDlgItem(IDOK));              // first the focus
+		GetDlgItem(IDC_CLEAR)->EnableWindow(FALSE);
 	}
+
+	// In OnInitDialog, after filling the list
+		GetDlgItem(IDC_CLEAR)->EnableWindow(pApp->GetScoreCount() > 0);
 	```
 
-	The table in the application and the list box are two copies: the button must empty both. In Lesson 11, the table will be saved, and **Clear** becomes more serious.
+	The table in the application and the list box are two copies: the button must empty both.
+
+	**Clear** has the focus when the player clicks it. A disabled window gets no keyboard input, so the focus must go to another control before the button is disabled. Otherwise, the keys no longer reach the dialog. `CDialog::GotoDlgCtrl` moves the focus, and also makes **OK** the default button again.
+
+	In Lesson 11, the table will be saved, and **Clear** becomes more serious.
 
 	</details>
 
