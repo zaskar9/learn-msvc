@@ -92,7 +92,9 @@ CCard::CCard(const CString& strName, int nYear)
 
 A `CObject` cannot be copied. Its copy constructor and its assignment operator are private, so `card1 = card2` does not compile. A program passes pointers to objects instead.
 
-ClassWizard cannot create such a class, because it handles no messages. Write the two files yourself in Visual Workbench, and add the `.CPP` file with **Project > Edit**. It starts with `#include "stdafx.h"`, as every file of the project does.
+ClassWizard cannot create such a class, because it handles no messages. Write the two files yourself in Visual Workbench. The `.CPP` file starts with `#include "stdafx.h"`, as every source file of the project does.
+
+**File > New** only makes a file. It does not add it to the project. ClassWizard has done that for you so far. For your own class, add the `.CPP` file with **Project > Edit...**, the dialog from Lesson 1: select the file, and choose **Add** and **Close**. The header needs no entry, because Visual Workbench finds it through the `#include` lines. Do not edit the `.MAK` file by hand while the project is open: Visual Workbench overwrites it.
 
 <Api name="CObject" />
 
@@ -334,9 +336,10 @@ Turn the structure `HIGHSCORE` into a class. It gets files of its own.
 
 1. Create `SCORE.H` and `SCORE.CPP` with a class `CHighScore`, derived from `CObject`. It has the same four values as `HIGHSCORE`, as public members: `m_strName`, `m_lPoints`, `m_nLines` and `m_nLevel`.
 2. Make it serializable, with the schema number 1. Give it a second constructor that takes all four values.
-3. Add `SCORE.CPP` to the project, and include `score.h` in `TETRIS.H`, after `resource.h`.
+3. Save both files, and add `SCORE.CPP` to the project with **Project > Edit...**.
+4. Include `score.h` in `TETRIS.H`, after `resource.h`.
 
-**Check:** the program builds. It does not use the class yet.
+**Check:** the program builds, and the Output window lists `SCORE.CPP` among the compiled files. If it does not, the file is missing in the project. You would notice that only in Step 2, as linker errors, because the program does not use the class yet.
 
 **See also:** <ApiLink name="CObject" />
 
