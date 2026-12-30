@@ -1431,7 +1431,7 @@ END_CATCH_ALL
 THROW_LAST();                   // in CATCH: pass it on`,
 		desc: 'MFC\'s exceptions, for a compiler without them. The destructors of local objects between the error and <code>TRY</code> do not run.',
 		params: [
-			{ name: 'CFileException', text: 'Its <code>m_cause</code> is, for example, <code>fileNotFound</code>, <code>accessDenied</code> or <code>diskFull</code>.' },
+			{ name: 'CFileException', text: 'Its <code>m_cause</code> is, for example, <code>fileNotFound</code>, <code>accessDenied</code> or <code>diskFull</code>. Throw one yourself with <code>AfxThrowFileException(cause)</code>.' },
 			{ name: 'CArchiveException', text: 'Its <code>m_cause</code> is, for example, <code>endOfFile</code>, <code>badClass</code>, <code>badIndex</code> or <code>badSchema</code>. Throw one yourself with <code>AfxThrowArchiveException(cause)</code>.' },
 			{ name: 'CMemoryException', text: 'Thrown by <code>new</code>, which never returns <code>NULL</code> in an MFC program.' },
 		],

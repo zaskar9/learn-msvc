@@ -9,7 +9,10 @@ import Quiz from '../../../components/Quiz.astro';
 import Api from '../../../components/Api.astro';
 import ApiLink from '../../../components/ApiLink.astro';
 import CallChain from '../../../components/CallChain.astro';
-import Win31Window from '../../../components/Win31Window.astro';
+import Zoomable from '../../../components/Zoomable.astro';
+import abnormalTermination from '../../../assets/lesson11/abnormal-termination.png';
+import scoreProperties from '../../../assets/lesson11/properties.png';
+import saveGame from '../../../assets/lesson11/save-game.png';
 import scoreH from '../../../../code/lesson11/SOLUTION/SCORE.H?raw';
 import scoreCpp from '../../../../code/lesson11/SOLUTION/SCORE.CPP?raw';
 import tetrisH from '../../../../code/lesson11/SOLUTION/TETRIS.H?raw';
@@ -313,7 +316,9 @@ END_CATCH
 
 Do not delete `e`. MFC does that at the end of the block.
 
-If no `TRY` in your code catches an exception, it depends on where it happens. In the handler of a message, MFC catches it and shows a message box, such as **Internal application error**. In `InitInstance`, nobody catches it, and the program ends.
+If no `TRY` in your code catches an exception, it depends on where it happens. In the handler of a message, MFC catches it and shows a message box, such as **Internal application error**. In `InitInstance`, nobody catches it, and the program ends with **Abnormal program termination**.
+
+You can throw an exception yourself, with a function for each class: `AfxThrowFileException(CFileException::diskFull)`. That is also a way to test a `CATCH` block whose error is hard to cause.
 
 The macros use `Catch` and `Throw` of Windows, which jump back like `longjmp`. The compiler does not know about it. So the destructors of the objects between the error and the `TRY` do **not** run: a `CString` in a function on the way keeps its memory for good. Declare what you need for the clean-up before `TRY`, and clean up in `CATCH`.
 
@@ -569,7 +574,11 @@ void CHighScore::Serialize(CArchive& ar)
 2. Add a protected helper `void SaveHighScores()`. It opens the file for writing, and saves the array. If the file cannot be opened, it shows a message.
 3. Call it when an entry is added, and when the table is cleared.
 
-**Check:** enter one game with the name **Michael**. File Manager shows `TETRIS.SCO` beside `TETRIS.EXE`. With **View > All File Details**, it has 34 bytes. Can you account for all of them? After **Clear**, 2 bytes are left.
+**Check:** enter one game with the name **Michael**. File Manager shows `TETRIS.SCO` beside `TETRIS.EXE`. Select it, and choose **File > Properties...**: it has 34 bytes. Can you account for all of them? After **Clear**, 2 bytes are left.
+
+<Zoomable src={scoreProperties} alt="The dialog Properties for TETRIS.SCO in File Manager: size 34 bytes, path C:\LEARN\TETRIS11, and the attributes Read Only, Archive, Hidden and System, of which only Archive is set." caption="The table with one entry." />
+
+In the same dialog, switch on **Read Only**. After the next entry, your message appears, because `Open` fails. Then switch **Read Only** off again.
 
 **See also:** <ApiLink name="CString" />, <ApiLink name="GetModuleFileName" />, <ApiLink name="CFile" />
 
@@ -661,12 +670,16 @@ void CTetrisApp::LoadHighScores()
 
 ### Step 4: When something goes wrong
 
-A user can do anything to a file. Try it: in Notepad, write the word **Tetris** into a new file, and save it as `TETRIS.SCO` over the good one. Then start the game. The archive reads the first two letters as the number of entries, and the program ends before its window appears.
+A user can do anything to a file. Try it: in Notepad, write the word **Tetris** into a new file, and save it as `TETRIS.SCO` over the good one. Then start the game. The archive reads the first two letters as the number of entries, and the program ends before its window appears:
+
+<Zoomable src={abnormalTermination} alt="A message box with the title Application Error, the text ABNORMAL PROGRAM TERMINATION, and the button Close." caption="Nobody has caught the exception." />
 
 1. In `LoadHighScores`, catch every exception. Show a message, and start with an empty table. Think about what is in the array when the error happens in the middle of the file.
 2. In `SaveHighScores`, do the same, but keep the table in memory.
 
-**Check:** with the damaged file, Tetris shows your message and starts. The next entry writes a good file again. For the other direction, set **Read Only** for `TETRIS.SCO` with **File > Properties...** in File Manager. After a new entry, the message appears, and the table still shows the entry. Switch **Read Only** off again.
+**Check:** with the damaged file, Tetris shows your message and starts. The next entry writes a good file again.
+
+An error while saving is harder to cause. For a test, throw one yourself: put `AfxThrowFileException(CFileException::diskFull);` in front of `m_aScores.Serialize(ar)` in `SaveHighScores`. After a new entry, the message appears, and the table still shows the entry. But look at the size of `TETRIS.SCO`: 0 bytes. The old table is gone, because `modeCreate` has emptied the file. Exercise 1 solves this. Remove the line again.
 
 **See also:** <ApiLink name="TRY, CATCH, END_CATCH" />
 
@@ -717,7 +730,7 @@ A user can do anything to a file. Try it: in Notepad, write the word **Tetris** 
 
 `file` and `ar` are declared before `TRY`, so their destructors run at the end of the function as always.
 
-A read-only file does not get as far as `TRY`: there, `Open` returns `FALSE`.
+This `CATCH_ALL` is for errors after `Open`, such as a full disk. A read-only file does not get that far: there, `Open` returns `FALSE`.
 
 </details>
 
@@ -835,7 +848,7 @@ The high score table survives the end of the program. The new files of the solut
 		}
 	```
 
-	`CATCH_ALL` stays as it is. It also catches the exceptions of `Remove` and `Rename`, for example if `TETRIS.SCO` is read-only. `file.Abort()` does nothing when the file is closed already.
+	`CATCH_ALL` stays as it is. It also catches the exceptions of `Remove` and `Rename`. You can see that with a read-only `TETRIS.SCO`: `Open` succeeds now, because it opens `TETRIS.$$$`, and `Remove` throws. `file.Abort()` does nothing when the file is closed already.
 
 	</details>
 
@@ -875,12 +888,34 @@ The high score table survives the end of the program. The new files of the solut
 
 	</details>
 
-3. **Save a running game.** A document can write itself too. `CDocument` already has the handlers for **File > Save** and **File > Open**: they show the common dialogs, open the file, catch the exceptions, and call the document's `Serialize`. AppWizard has written an empty one into `CTetrisDoc`. Let the player save a game, and go on with it later. A game that is over cannot be saved.
+3. **Save a running game.** A document can write itself too. MFC already has the handlers for **File > Open** (in `CWinApp`) and **File > Save** (in `CDocument`): they show the common dialogs, open the file, catch the exceptions, and call the document's `Serialize`. AppWizard has written an empty one into `CTetrisDoc`. The two commands have the predefined identifiers `ID_FILE_SAVE` and `ID_FILE_OPEN`.
+
+	The common dialogs need a filter and an extension for your files. You do not write any code for them: MFC takes them from the string of `IDR_MAINFRAME`, which you shortened in Lesson 5. Its parts are separated by `\n`. An address book could have this string:
+
+	```text
+	Address Book\nCards\nCards\nCard Files (*.crd)\n.crd
+	```
+
+	<div class="code-table">
+
+	| Part | In the example | Meaning |
+	| --- | --- | --- |
+	| 1 | `Address Book` | the title of the window |
+	| 2 | `Cards` | the name of a new document, and the file name that **Save** proposes |
+	| 3 | `Cards` | the name of the document type, for programs with more than one |
+	| 4 | `Card Files (*.crd)` | the entry in the list of file types |
+	| 5 | `.crd` | the extension, with its dot. MFC adds it to names without one, and filters the files with it |
+
+	</div>
+
+	Two more parts can follow. A program uses them to register its file type with File Manager.
+
+	Let the player save a game, and go on with it later. A game that is over cannot be saved. And what should happen if the player opens a file that is not a game?
 
 	<details>
 	<summary>Solution</summary>
 
-	In App Studio, add **&Open Game...\tCtrl+O** and **&Save Game\tCtrl+S** to the menu **Game**, with the predefined identifiers `ID_FILE_OPEN` and `ID_FILE_SAVE`, and the two accelerators. In the string table, extend the string of `IDR_MAINFRAME`. Its fourth and fifth part are the filter and the extension for the common dialogs:
+	In App Studio, add **&Open Game...\tCtrl+O** and **&Save Game\tCtrl+S** to the menu **Game**, and the two accelerators. In the string table, extend the string of `IDR_MAINFRAME`:
 
 	```text
 	Tetris\nGame\nTetris\nTetris Games (*.tet)\n.tet
@@ -908,28 +943,38 @@ The high score table survives the end of the program. The new files of the solut
 		}
 		else
 		{
+			// Tell MFC that the running game is untouched. That is true
+			// until the whole file has been read.
+			SetModifiedFlag(FALSE);
+
 			WORD w;
 			ar >> w;
 			if (w != wSignature)
 				AfxThrowArchiveException(CArchiveException::badSchema);
 
+			BYTE aBoard[ROWS][COLS];
 			for (row = 0; row < ROWS; row++)
 				for (col = 0; col < COLS; col++)
-					ar >> m_aBoard[row][col];
-			ar >> w;    m_nPiece = w;
-			ar >> w;    m_nRot   = w;
-			ar >> w;    m_xPiece = w;
-			ar >> w;    m_yPiece = w;
-			ar >> w;    m_nLines = w;
-			ar >> m_lPoints;
-			ar >> w;    m_nLevel = w;
-			ar >> w;    m_nStartLevel = w;
-			m_bGameOver = FALSE;
+					ar >> aBoard[row][col];
+
+			WORD wPiece, wRot, wX, wY, wLines, wLevel, wStartLevel;
+			long lPoints;
+			ar >> wPiece >> wRot >> wX >> wY;
+			ar >> wLines >> lPoints >> wLevel >> wStartLevel;
+
+			// No error: now replace the game
+			memcpy(m_aBoard, aBoard, sizeof(m_aBoard));
+			m_nPiece      = wPiece;
+			m_nRot        = wRot;
+			m_xPiece      = wX;
+			m_yPiece      = wY;
+			m_nLines      = wLines;
+			m_lPoints     = lPoints;
+			m_nLevel      = wLevel;
+			m_nStartLevel = wStartLevel;
+			m_bGameOver   = FALSE;
 		}
 	}
-
-	// At the end of OnNewDocument, before return TRUE
-		UpdateAllViews(NULL);
 
 	// With ClassWizard: UPDATE_COMMAND_UI of ID_FILE_SAVE
 	void CTetrisDoc::OnUpdateFileSave(CCmdUI* pCmdUI)
@@ -940,21 +985,14 @@ The high score table survives the end of the program. The new files of the solut
 
 	- The view needs no change. After opening, MFC calls `OnInitialUpdate`, as for a new game, and that starts the timer with the right speed.
 	- The start level belongs to the game: `Drop` calculates the level from it.
-	- A document has no schema number, so the file starts with a signature. Without it, any file could become a board, with pieces that do not exist. MFC shows **Unexpected file format** for `badSchema`, and starts a new game. No `OnInitialUpdate` follows then, so `OnNewDocument` has to update the view itself.
+	- MFC calls the `Serialize` of a document directly, and does not write its class or a schema number. So the file starts with a signature. Without it, any file could become a board, with pieces that do not exist.
+	- For a wrong file, MFC shows **Unexpected file format**. What it does next depends on the modified flag of the document, which it sets before it calls `Serialize`. If the flag is still set, MFC assumes that the old document is damaged, and calls `OnNewDocument`. It does not call `OnInitialUpdate` then, so the view would still show the old board, and after a game over, the new game would have no timer. With `SetModifiedFlag(FALSE)`, MFC leaves everything alone, and the player goes on with the old game. Try it: open `TETRIS.MAK` as a game.
+	- The update handler can also be in the view, beside the ones for **Pause** and **Grid**. The command goes to the view first, then to the document.
 	- MFC does not open a file that is open already. To go back to the game you have just saved, choose **New Game** first.
 
+	<Zoomable src={saveGame} alt="The common dialog File Save As: the file name game.tet, a grey michael.tet in the list, the directory c:\learn\tetris11, and the type Tetris Games (*.tet)." caption="The name game.tet and the filter come from the string of IDR_MAINFRAME." />
+
 	</details>
-
-## Report back
-
-<Win31Window title="Feedback for Lesson 11" gray buttons={false} width="min(36rem, 100%)">
-1. Were the concept sections enough to do each sub-step without the solution? Where was it still too brief, or too long?
-2. Step 3: does `TETRIS.SCO` have 34 bytes with one entry by **Michael**?
-3. Step 4: what do you see when the damaged file ends the program, before you add `TRY`? A screenshot would help.
-4. Screenshots of `TETRIS.SCO` in File Manager with all file details, and of the message for the damaged file.
-5. Exercise 3, if you do it: the dialog for saving a game, and anything that behaves in an unexpected way.
-6. Anything that was wrong, unclear, too slow or too fast.
-</Win31Window>
 
 ## Next
 
