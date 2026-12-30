@@ -67,6 +67,7 @@ export default defineConfig({
 						{ label: '9. Dialogs and windows', slug: 'lessons/09-dialogs' },
 						{ label: '10. Dialog data', slug: 'lessons/10-dialog-data' },
 						{ label: '11. Objects, collections and files', slug: 'lessons/11-objects-and-files' },
+						{ label: '12. Polish', slug: 'lessons/12-polish' },
 					],
 				},
 				{

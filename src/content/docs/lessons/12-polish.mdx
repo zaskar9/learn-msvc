@@ -1,0 +1,845 @@
+---
+title: '12. Polish'
+description: A status bar with help texts and a field for the pause, a toolbar that follows the state of the game, and options that are kept in an .INI file. With a short look at MDI and splitter windows.
+---
+
+import { Code } from '@astrojs/starlight/components';
+import ModernCpp from '../../../components/ModernCpp.astro';
+import Quiz from '../../../components/Quiz.astro';
+import Api from '../../../components/Api.astro';
+import ApiLink from '../../../components/ApiLink.astro';
+import CallChain from '../../../components/CallChain.astro';
+import Zoomable from '../../../components/Zoomable.astro';
+import Win31Window from '../../../components/Win31Window.astro';
+import origDos from '../../../assets/lesson03/original-dos.png';
+import mainfrmH from '../../../../code/lesson12/SOLUTION/MAINFRM.H?raw';
+import mainfrmCpp from '../../../../code/lesson12/SOLUTION/MAINFRM.CPP?raw';
+import tetrivwH from '../../../../code/lesson12/SOLUTION/TETRIVW.H?raw';
+import tetrivwCpp from '../../../../code/lesson12/SOLUTION/TETRIVW.CPP?raw';
+import tetridocH from '../../../../code/lesson12/SOLUTION/TETRIDOC.H?raw';
+import tetridocCpp from '../../../../code/lesson12/SOLUTION/TETRIDOC.CPP?raw';
+import tetrisCpp from '../../../../code/lesson12/SOLUTION/TETRIS.CPP?raw';
+
+<div class="lesson-meta">
+	<span><strong>Part II</strong> MFC 2.0</span>
+	<span><strong>Time</strong> about 2 to 3 hours</span>
+	<span><strong>Disk</strong> <a href="/learn-msvc/disks/lesson12.img" download>lesson12.img</a></span>
+</div>
+
+## Goals
+
+After this lesson you will be able to:
+
+- add a status bar and a toolbar to a frame window,
+- show help texts for commands without writing code,
+- keep buttons and fields up to date with update handlers,
+- save the settings of a program in an `.INI` file.
+
+At the end of this lesson, Tetris looks like a program of its time: with a toolbar at the top, a status bar at the bottom, and options that survive the end of the program.
+
+## Bars in a frame window
+
+MFC has two ready-made bars: `CToolBar` and `CStatusBar`. Both are child windows of the frame window, beside the view. The frame arranges its children in its client area in this order:
+
+<div class="code-table">
+
+| Window | Gets |
+| --- | --- |
+| `CToolBar` | a strip at the top |
+| `CStatusBar` | a strip at the bottom |
+| the view | the rest |
+
+</div>
+
+The function for this is `RecalcLayout`. MFC calls it whenever the size of the frame changes.
+
+A bar has two parts: a C++ object, which is a member of your frame class, and a window, which you create. The right moment is the message `WM_CREATE`. Windows sends it while the frame window is being created, before it is visible. As an example, a status bar for the address book from Lesson 11:
+
+```cpp
+// in the class CCardFrame
+	CStatusBar m_wndStatusBar;
+
+int CCardFrame::OnCreate(LPCREATESTRUCT lpCreateStruct)
+{
+	if (CFrameWnd::OnCreate(lpCreateStruct) == -1)
+		return -1;                  // creates the view
+
+	if (!m_wndStatusBar.Create(this))
+		return -1;
+	// ... the fields: see below
+	return 0;
+}
+```
+
+`OnCreate` returns 0 if all went well. With -1, Windows gives up, and the frame window is not created.
+
+The bars take their space from the view. That does not matter if the user can change the size of the window. A window with a fixed size must become higher, by the height of its bars. A new bar has no size yet. It gets one from the first layout, so ask after that:
+
+```cpp
+	RecalcLayout();
+	CRect rcBar;
+	m_wndStatusBar.GetWindowRect(rcBar);    // rcBar.Height()
+```
+
+<Api name="CFrameWnd: OnCreate and RecalcLayout" />
+
+## The status bar
+
+A status bar has one or more **fields**. An array of identifiers describes them, from left to right:
+
+```cpp
+static UINT BASED_CODE anFields[] =
+{
+	ID_SEPARATOR,           // the message field
+	ID_INDICATOR_COUNT,
+	ID_INDICATOR_CAPS
+};
+
+// in OnCreate
+	if (!m_wndStatusBar.SetIndicators(anFields,
+	                                  sizeof(anFields) / sizeof(UINT)))
+		return -1;
+```
+
+- `ID_SEPARATOR` at the first place is the **message field**. It takes all the space that the others leave.
+- Every other field needs a string with the same identifier in the string table. It is the text of the field, and also gives it its width.
+- `ID_INDICATOR_CAPS`, `ID_INDICATOR_NUM` and `ID_INDICATOR_SCRL` are predefined. MFC shows and hides them with the state of the keys.
+
+`SetIndicators` returns `FALSE` if a string is missing. `BASED_CODE` puts the constant array into the code segment, and so saves space in the data segment.
+
+### Help texts for commands
+
+While the user moves through a menu, the message field explains the selected command. MFC does this without any code of yours: it looks for a string with the **same identifier as the command**. For the command `ID_FILE_NEW`, it shows the string `ID_FILE_NEW`. If no menu is open, it shows the string `AFX_IDS_IDLEMESSAGE`, which is **Ready**.
+
+App Studio has a box for this string in the properties of a menu item: **Prompt**. What you type there goes into the string table.
+
+### Fields that change
+
+A field is updated like a menu item (Lesson 6): MFC looks for an update handler for its identifier, along the same route of view, document, frame and application. As an example, the number of cards in the address book:
+
+```cpp
+// in the message map of CCardView, after //}}AFX_MSG_MAP
+	ON_UPDATE_COMMAND_UI(ID_INDICATOR_COUNT, OnUpdateCount)
+
+void CCardView::OnUpdateCount(CCmdUI* pCmdUI)
+{
+	char sz[20];
+	wsprintf(sz, "%d cards", GetDocument()->GetCount());
+	pCmdUI->Enable();
+	pCmdUI->SetText(sz);
+}
+```
+
+An enabled field shows its text, and a disabled one hides it. If you do not call `Enable`, MFC hides the text, because there is no command with this identifier. ClassWizard lists only commands from menus and accelerators. So write the entry, the declaration and the function by hand, outside of ClassWizard's markers.
+
+<Api name="CStatusBar" />
+
+## The toolbar
+
+A button of a toolbar is a shortcut for a menu item. It sends the same `WM_COMMAND`, so the handler of the menu item does the work.
+
+All pictures are in **one bitmap**, side by side, each 16 pixels wide and 15 high. An array connects them with the commands, in the order of the pictures:
+
+```cpp
+static UINT BASED_CODE anTools[] =
+{
+	ID_FILE_NEW,            // picture 0
+	ID_FILE_OPEN,           // picture 1
+		ID_SEPARATOR,
+	ID_EDIT_CUT             // picture 2
+};
+
+// in OnCreate
+	if (!m_wndToolBar.Create(this) ||
+	    !m_wndToolBar.LoadBitmap(IDB_TOOLS) ||
+	    !m_wndToolBar.SetButtons(anTools,
+	        sizeof(anTools) / sizeof(UINT)))
+		return -1;
+```
+
+`ID_SEPARATOR` makes a gap here. It has no picture in the bitmap.
+
+MFC draws the rest: the border of the button, its pressed look, and the gray version of the picture. Draw the pictures on a light gray background, RGB(192, 192, 192). MFC replaces the four colours black, dark gray, light gray and white with the button colours that the user has chosen in Control Panel.
+
+While the mouse button is down on a toolbar button, the status bar shows the help text of the command.
+
+<Api name="CToolBar" />
+
+<ModernCpp title="Tooltips">
+The little yellow windows with the name of a button are missing here. Microsoft had them in Word 6.0 and Excel 5.0 a few months later, and MFC got them with version 3.0 in 1994. In 1993, the text in the status bar was the only help, and you had to press the button to see it.
+</ModernCpp>
+
+## Updating the bars
+
+A menu is updated when it opens. The bars are always visible, so they need another moment. MFC updates them when the program is **idle**: when it has handled a message, and no other one is waiting.
+
+<CallChain
+	steps={[
+		{ label: 'CWinApp::OnIdle', who: 'mfc', note: 'The message queue is empty.' },
+		{ label: 'CToolBar, CStatusBar', who: 'mfc', note: 'Go through their buttons and fields, and make a <code>CCmdUI</code> for each.' },
+		{ label: 'OnUpdateEditCut', who: 'yours', note: 'Your update handler: the same function as for the menu item.' },
+	]}
+/>
+
+So one update handler serves the menu and the toolbar. What the functions of `CCmdUI` do depends on the kind of item:
+
+<div class="code-table">
+
+| Function | Menu item | Toolbar button | Field |
+| --- | --- | --- | --- |
+| `Enable(FALSE)` | gray | gray | text hidden |
+| `SetCheck(1)` | check mark | stays pressed | raised border |
+| `SetText` | new text | **nothing** | new text |
+
+</div>
+
+As in a menu, a button without any command handler is disabled.
+
+Update handlers now run very often. Keep them short: look at the state, set the item, and return.
+
+## Settings in an .INI file
+
+Windows 3.1 has no registry for settings. Programs keep them in text files with the extension `.INI`. The settings of Windows itself are in `WIN.INI` and `SYSTEM.INI`. An `.INI` file has sections in brackets, with one entry per line:
+
+```ini
+[Window]
+Columns=3
+Owner=Linda
+```
+
+`CWinApp` has four functions for them. The last argument of the `Get` functions is the default, for an entry that is not in the file:
+
+```cpp
+CWinApp* pApp = AfxGetApp();
+
+int nColumns = pApp->GetProfileInt("Window", "Columns", 2);
+CString strOwner = pApp->GetProfileString("Window", "Owner", "");
+
+pApp->WriteProfileInt("Window", "Columns", nColumns);
+pApp->WriteProfileString("Window", "Owner", strOwner);
+```
+
+- **The file** has the name of the program, such as `CARDS.INI`, and is in the Windows directory. Windows creates it with the first entry. MFC writes there too: the list of the last opened documents.
+- **When:** MFC sets the name of the file just before it calls `InitInstance`. So these functions do not work in the constructor of your application object. The constructors of the document and the view run later, and there they work.
+- **Large numbers:** `WriteProfileInt` takes an `int`, so 32767 is the largest number. Write a `long` as text with `wsprintf`, and read it back with `atol`:
+
+	```cpp
+	char sz[16];
+	wsprintf(sz, "%ld", lNumber);
+	pApp->WriteProfileString("Cards", "LastNumber", sz);
+
+	lNumber = atol(
+	    pApp->GetProfileString("Cards", "LastNumber", "0"));
+	```
+
+- **Any user can edit the file** with Notepad. Check a number before you use it, if a wrong one does harm.
+
+<Api name="CWinApp: settings in an .INI file" />
+
+<ModernCpp title="After the .INI file">
+Windows 95 moved the settings to the registry. In MFC, one call of `SetRegistryKey` in `InitInstance` is enough, and the same four functions read and write the registry. The names still say "profile", as the `.INI` functions of Windows did. Today, many programs are back to text files, such as `settings.json` in a directory of the user.
+</ModernCpp>
+
+## More documents, more views
+
+Tetris has one document and one view. Most applications of the time needed more, and MFC has classes for two common cases. This section only shows what they are.
+
+**MDI** (multiple document interface): one main window with several documents in child windows inside it, as in Word or File Manager. AppWizard writes the frame of such a program if you choose **Multiple Document Interface** in its options.
+
+<div class="code-table">
+
+| | SDI | MDI |
+| --- | --- | --- |
+| Main window | `CFrameWnd` | `CMDIFrameWnd` |
+| Window of a document | the same | `CMDIChildWnd` |
+| Document template | `CSingleDocTemplate` | `CMultiDocTemplate` |
+
+</div>
+
+**Splitter windows:** one document in several views side by side, each with its own scroll position. A `CSplitterWnd` sits between the frame and the views. The frame creates it in place of the view:
+
+```cpp
+BOOL CCardFrame::OnCreateClient(LPCREATESTRUCT lpcs,
+                                CCreateContext* pContext)
+{
+	// Up to 2 rows and 1 column, each at least 10 by 10 pixels
+	return m_wndSplitter.Create(this, 2, 1, CSize(10, 10), pContext);
+}
+```
+
+Now it pays off that a document calls `UpdateAllViews`, and not one particular view.
+
+## Build it step by step
+
+Copy `C:\LEARN\TETRIS11` to `C:\LEARN\TETRIS12` in File Manager, and open `TETRIS12\TETRIS.MAK`.
+
+The solution contains the three exercises of Lesson 11. If you skipped **Save a running game**, leave out the buttons for Open and Save.
+
+### Step 1: A status bar
+
+#### The bar
+
+The window of Tetris has a fixed size, and it must grow for the bars. On a screen with 640 by 480 pixels, there is not enough room for that. So first save some space below the board.
+
+1. In `TETRIS.H`, change the margin at the bottom, in `CLIENT_CY`, from 40 to 10 pixels.
+2. With ClassWizard (**Browse > ClassWizard...**), add a handler for `WM_CREATE` to `CMainFrame`: select `CMainFrame` as the class and as the object.
+3. Add a member `CStatusBar m_wndStatusBar` to `CMainFrame`, and create the bar with only the message field.
+4. Add a helper `void FitWindow()` of your own to `CMainFrame`. It gives the frame window the size at which the client area holds the board, `CLIENT_CX` by `CLIENT_CY`, and the bar. `PreCreateWindow` already calculates such a size.
+5. Call it in `OnCreate`, and then center the window on the screen.
+
+**Check:** the status bar shows **Ready**, and the whole board is visible above it. Open the menu **Game**, and move through it: for **New Game**, the bar shows **Create a new document**. This text comes from AppWizard.
+
+**See also:** <ApiLink name="CFrameWnd: OnCreate and RecalcLayout" />, <ApiLink name="CStatusBar" />, <ApiLink name="CWnd: position and size" />
+
+<details>
+<summary>Solution</summary>
+
+```cpp
+// TETRIS.H
+#define CLIENT_CY   (BOARD_Y + 15 * CELL + 10)
+
+// MAINFRM.H, in CMainFrame
+	void FitWindow();           // a size for the board and the bars
+protected:  // control bars
+	CStatusBar  m_wndStatusBar;
+
+// MAINFRM.CPP
+static UINT BASED_CODE anIndicators[] =
+{
+	ID_SEPARATOR            // the message field
+};
+
+int CMainFrame::OnCreate(LPCREATESTRUCT lpCreateStruct)
+{
+	if (CFrameWnd::OnCreate(lpCreateStruct) == -1)
+		return -1;
+
+	if (!m_wndStatusBar.Create(this) ||
+	    !m_wndStatusBar.SetIndicators(anIndicators,
+	        sizeof(anIndicators) / sizeof(UINT)))
+		return -1;
+
+	FitWindow();
+	CenterWindow();
+	return 0;
+}
+
+// A helper of our own, not part of MFC
+void CMainFrame::FitWindow()
+{
+	RecalcLayout();
+
+	CRect rcStatusBar;
+	m_wndStatusBar.GetWindowRect(rcStatusBar);
+
+	CRect rect(0, 0, CLIENT_CX, CLIENT_CY + rcStatusBar.Height());
+	::AdjustWindowRect(rect, GetStyle(), TRUE);
+	SetWindowPos(NULL, 0, 0, rect.Width(), rect.Height(),
+	             SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
+}
+```
+
+`SetWindowPos` changes the size of the frame, so MFC calls `RecalcLayout` again. The view then has exactly `CLIENT_CX` by `CLIENT_CY` pixels.
+
+`CenterWindow` is more than decoration. Windows places a new window a little further down each time. With its new height, the window could reach over the bottom of the screen.
+
+</details>
+
+#### Help texts
+
+1. In App Studio, open the menu `IDR_MAINFRAME`. Double-click each menu item, and type a short help text for the player into **Prompt**.
+
+**Check:** the status bar shows your texts, also for **How to Play...** and **About Tetris...**.
+
+<details>
+<summary>Solution</summary>
+
+| Identifier | Prompt |
+| --- | --- |
+| `ID_FILE_NEW` | Start a new game |
+| `ID_FILE_OPEN` | Go on with a saved game |
+| `ID_FILE_SAVE` | Save this game |
+| `ID_GAME_PAUSE` | Stop the game, or go on with it |
+| `ID_GAME_GRID` | Show or hide the grid |
+| `ID_GAME_OPTIONS` | Change the start level, the grid, the pause and the board |
+| `ID_GAME_HIGHSCORES` | Show the ten best games |
+| `ID_APP_EXIT` | End Tetris |
+| `ID_HELP_HOWTOPLAY` | Show the keys of the game |
+| `ID_APP_ABOUT` | Show the version of Tetris |
+
+</details>
+
+#### A field for the pause
+
+Until now, a paused game looks like a program that hangs. Show the player what is going on.
+
+1. In App Studio, open the string table, and add a new string `ID_INDICATOR_PAUSE` with the text **PAUSED**.
+2. Add a field for it to the status bar.
+3. Write an update handler for it. The field shows its text only while the game is paused.
+
+**Check:** <kbd>P</kbd> shows and hides **PAUSED**. When you click another program, the game pauses, and the field shows it.
+
+**See also:** <ApiLink name="CCmdUI" />
+
+<details>
+<summary>Solution</summary>
+
+```cpp
+// MAINFRM.CPP
+static UINT BASED_CODE anIndicators[] =
+{
+	ID_SEPARATOR,           // the message field
+	ID_INDICATOR_PAUSE
+};
+
+// TETRIVW.H, after //}}AFX_MSG
+	afx_msg void OnUpdatePauseField(CCmdUI* pCmdUI);
+
+// TETRIVW.CPP, in the message map after //}}AFX_MSG_MAP
+    ON_UPDATE_COMMAND_UI(ID_INDICATOR_PAUSE, OnUpdatePauseField)
+
+void CTetrisView::OnUpdatePauseField(CCmdUI* pCmdUI)
+{
+    pCmdUI->Enable(m_bPaused);
+}
+```
+
+The view knows whether the game is paused, so the handler is there. The frame owns the status bar, but does not need to know anything about the pause.
+
+</details>
+
+### Step 2: A toolbar
+
+#### The pictures
+
+1. Copy `TOOLBAR.BMP` from `SOLUTION\RES` on the disk to your `RES` directory. It has five pictures, for New Game, Open Game, Save Game, Pause and Grid.
+2. In App Studio, import it with **Resource > Import...**, and change its identifier to `IDB_TOOLBAR` in the properties.
+
+**Check:** App Studio shows the bitmap with 80 by 15 pixels. If you like, change the pictures, or draw your own.
+
+#### The buttons
+
+1. Add a member `CToolBar m_wndToolBar` to `CMainFrame`. Create it in `OnCreate`, with the five buttons, and a gap after Save.
+2. `FitWindow` must make room for both bars.
+
+**Check:**
+
+- Each button does the same as its menu item.
+- After <kbd>P</kbd>, the button for Pause stays pressed. After <kbd>R</kbd>, so does the one for Grid.
+- At the end of a game, the buttons for Save and Pause are gray.
+- Press a button, and keep the mouse button down: the status bar shows its help text. Move the mouse away and let go: nothing happens.
+
+**See also:** <ApiLink name="CToolBar" />
+
+<details>
+<summary>Solution</summary>
+
+```cpp
+// MAINFRM.H, in CMainFrame
+	CToolBar    m_wndToolBar;
+
+// MAINFRM.CPP: the order of the pictures in TOOLBAR.BMP
+static UINT BASED_CODE anButtons[] =
+{
+	ID_FILE_NEW,
+	ID_FILE_OPEN,
+	ID_FILE_SAVE,
+		ID_SEPARATOR,
+	ID_GAME_PAUSE,
+	ID_GAME_GRID
+};
+
+// In OnCreate, before the status bar
+	if (!m_wndToolBar.Create(this) ||
+	    !m_wndToolBar.LoadBitmap(IDB_TOOLBAR) ||
+	    !m_wndToolBar.SetButtons(anButtons,
+	        sizeof(anButtons) / sizeof(UINT)))
+		return -1;
+
+void CMainFrame::FitWindow()
+{
+	RecalcLayout();
+
+	CRect rcToolBar, rcStatusBar;
+	m_wndToolBar.GetWindowRect(rcToolBar);
+	m_wndStatusBar.GetWindowRect(rcStatusBar);
+
+	CRect rect(0, 0, CLIENT_CX,
+	           CLIENT_CY + rcToolBar.Height() + rcStatusBar.Height());
+	::AdjustWindowRect(rect, GetStyle(), TRUE);
+	SetWindowPos(NULL, 0, 0, rect.Width(), rect.Height(),
+	             SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
+}
+```
+
+The pressed and the gray buttons need no new code: your update handlers from Lessons 6, 8 and 11 do it.
+
+If the button for Grid never stays pressed, look at its update handler. After Exercise 3 of Lesson 6, it may call only `SetText`, to change the menu item to **Hide Grid**. A toolbar button ignores `SetText`, so call `SetCheck` too.
+
+A click on the toolbar does not take the focus from the view. So it does not pause the game, and the keys keep working.
+
+</details>
+
+### Step 3: Settings that last
+
+#### The options of the view
+
+1. Read the grid, the automatic pause and the colour of the board from the section `Options` when the view is constructed. The defaults are the values from before.
+2. Add a helper `void SaveOptions()` of your own to `CTetrisView`, which writes the three values. Call it wherever one of them changes.
+
+**Check:** switch the grid on, and choose a colour for the board. End Tetris, and start it again: both are still there. Look at `TETRIS.INI` in the Windows directory with Notepad.
+
+**See also:** <ApiLink name="CWinApp: settings in an .INI file" />
+
+<details>
+<summary>Solution</summary>
+
+```cpp
+// TETRIVW.H, in CTetrisView
+	// The options in TETRIS.INI
+	void SaveOptions();
+
+// TETRIVW.CPP, in the constructor, before m_brBoard is created
+    CWinApp* pApp = AfxGetApp();
+    m_bGrid = pApp->GetProfileInt("Options", "Grid", FALSE);
+    m_bAutoPause = pApp->GetProfileInt("Options", "AutoPause", TRUE);
+    m_crBoard = atol(
+        pApp->GetProfileString("Options", "BoardColor", "0"));
+
+// A helper of our own, not part of MFC
+void CTetrisView::SaveOptions()
+{
+    CWinApp* pApp = AfxGetApp();
+    pApp->WriteProfileInt("Options", "Grid", m_bGrid);
+    pApp->WriteProfileInt("Options", "AutoPause", m_bAutoPause);
+
+    char sz[16];
+    wsprintf(sz, "%ld", m_crBoard);
+    pApp->WriteProfileString("Options", "BoardColor", sz);
+}
+
+// At the end of OnGameGrid and OnGameOptions
+    SaveOptions();
+```
+
+A `COLORREF` has 24 bits of colour, so it does not fit into an `int`.
+
+The constructor must read the colour before it creates the brush `m_brBoard`. Otherwise, the board stays black until the next change.
+
+</details>
+
+#### The start level and the name
+
+1. Save the start level when the player changes it, and read it when the document is constructed.
+2. Save the name that the player typed last, and read it at the start of the program.
+
+**Check:** both are still there after a restart. Then write `StartLevel=99` into `TETRIS.INI` with Notepad. Tetris must start with a level that exists.
+
+<details>
+<summary>Solution</summary>
+
+```cpp
+// TETRIDOC.CPP
+CTetrisDoc::CTetrisDoc()
+{
+	// The player can write anything into TETRIS.INI, so check it.
+	m_nStartLevel =
+	    AfxGetApp()->GetProfileInt("Options", "StartLevel", 1);
+	if (m_nStartLevel < 1 || m_nStartLevel > MAX_LEVEL)
+		m_nStartLevel = 1;
+}
+
+// In TETRIDOC.H, only the declaration is left
+void CTetrisDoc::SetStartLevel(int nLevel)
+{
+	m_nStartLevel = nLevel;
+	AfxGetApp()->WriteProfileInt("Options", "StartLevel", nLevel);
+}
+
+// TETRIS.CPP, in InitInstance, after LoadHighScores
+	m_strLastName = GetProfileString("Options", "Name");
+
+// TETRIVW.CPP, in EnterHighScore, after the name dialog
+    pApp->m_strLastName = dlgName.m_strName;
+    pApp->WriteProfileString("Options", "Name", dlgName.m_strName);
+```
+
+Without the check, level 99 would give the timer the interval (12 - 99) * 55. As a `UINT`, this negative number is about one minute per row.
+
+A saved game has its own start level. Opening it changes `m_nStartLevel` directly, and not with `SetStartLevel`, so the option in the file stays.
+
+`m_strLastName` is read in `InitInstance`, and not in the constructor of `CTetrisApp`: there, MFC does not know the name of the `.INI` file yet.
+
+</details>
+
+### The result
+
+Tetris now has a toolbar, a status bar and a memory. The changed files of the solution, which includes the three exercises of Lesson 11:
+
+<details>
+<summary>The complete solution</summary>
+
+<Code code={mainfrmH} lang="cpp" title="SOLUTION\MAINFRM.H" />
+
+<Code code={mainfrmCpp} lang="cpp" title="SOLUTION\MAINFRM.CPP" />
+
+<Code code={tetrivwH} lang="cpp" title="SOLUTION\TETRIVW.H" />
+
+<Code code={tetrivwCpp} lang="cpp" title="SOLUTION\TETRIVW.CPP" />
+
+<Code code={tetridocH} lang="cpp" title="SOLUTION\TETRIDOC.H" />
+
+<Code code={tetridocCpp} lang="cpp" title="SOLUTION\TETRIDOC.CPP" />
+
+<Code code={tetrisCpp} lang="cpp" title="SOLUTION\TETRIS.CPP" />
+
+</details>
+
+## Check your understanding
+
+<Quiz
+	questions={[
+		{
+			q: 'A toolbar has a button for ID_EDIT_CUT. Which code cuts the text when the user clicks the button?',
+			options: [
+				'A handler for WM_LBUTTONDOWN in the class derived from CToolBar.',
+				'A second handler for the button, entered with ON_BN_CLICKED.',
+				'The handler that already serves the menu item Cut.',
+			],
+			answer: 2,
+			explain: 'The button sends the same WM_COMMAND as the menu item, with the same identifier. MFC routes both in the same way.',
+		},
+		{
+			q: 'When does MFC call the update handlers for the buttons of a toolbar?',
+			options: [
+				'When the program is idle, after it has handled its messages.',
+				'When the mouse moves over the toolbar for the first time.',
+				'When the document calls UpdateAllViews after a change.',
+			],
+			answer: 0,
+			explain: 'CWinApp::OnIdle lets the bars update themselves. A menu needs it only when it opens, but a bar is always visible.',
+		},
+		{
+			q: 'You add a menu item ID_GAME_UNDO, and want a help text for it in the status bar. What do you need?',
+			options: [
+				'A handler for WM_MENUSELECT, which writes the text into the first field.',
+				'A string in the string table that has the identifier ID_GAME_UNDO.',
+				'An update handler for ID_GAME_UNDO, which calls SetText with the help text.',
+			],
+			answer: 1,
+			explain: 'MFC loads the string with the identifier of the selected command. App Studio writes it for you when you fill in Prompt. SetText would change the menu item itself.',
+		},
+		{
+			q: 'Why does GetProfileInt not work in the constructor of the application object?',
+			options: [
+				'A constructor has no return value, so it cannot report a missing file.',
+				'Windows opens the file only after the main window has become visible.',
+				'MFC has not set the name of the .INI file yet when the constructor runs.',
+			],
+			answer: 2,
+			explain: 'The application object is global, so its constructor runs before WinMain. MFC sets the name of the file just before it calls InitInstance.',
+		},
+		{
+			q: 'The frame window of a program has a fixed size. You add a status bar. What happens to the view?',
+			options: [
+				'It becomes smaller by the height of the status bar.',
+				'It keeps its size, and the status bar covers its lower edge.',
+				'It keeps its size, because the frame grows by itself.',
+			],
+			answer: 0,
+			explain: 'RecalcLayout gives the bars their strips, and the view what is left of the client area. If the view must keep its size, make the frame larger yourself.',
+		},
+	]}
+/>
+
+## Exercises
+
+1. **A menu View.** Let the player hide the bars. MFC has the commands ready: `ID_VIEW_TOOLBAR` and `ID_VIEW_STATUS_BAR`. Add a menu **View** with **Toolbar** and **Status Bar**, and see how much works without any code. Then make the window fit again after each change.
+
+	One handler can serve both commands. The macro `ON_COMMAND_EX` is like `ON_COMMAND`, but the handler gets the identifier of the command, and returns a `BOOL`: `TRUE` if it has handled the command. MFC's own handler for these two commands is `CFrameWnd::OnBarCheck(UINT nID)`.
+
+	<details>
+	<summary>Solution</summary>
+
+	With only the menu items, MFC hides and shows the bars, and sets the check marks. But the window keeps its size, and an empty strip is left.
+
+	```cpp
+	// MAINFRM.H, after //}}AFX_MSG
+		afx_msg BOOL OnViewBar(UINT nID);
+
+	// MAINFRM.CPP, in the message map after //}}AFX_MSG_MAP
+		ON_COMMAND_EX(ID_VIEW_TOOLBAR, OnViewBar)
+		ON_COMMAND_EX(ID_VIEW_STATUS_BAR, OnViewBar)
+
+	BOOL CMainFrame::OnViewBar(UINT nID)
+	{
+		if (!OnBarCheck(nID))
+			return FALSE;
+		FitWindow();
+		return TRUE;
+	}
+
+	void CMainFrame::FitWindow()
+	{
+		RecalcLayout();
+
+		// Only the visible bars need room
+		int cyBars = 0;
+		CRect rcBar;
+		if (m_wndToolBar.GetStyle() & WS_VISIBLE)
+		{
+			m_wndToolBar.GetWindowRect(rcBar);
+			cyBars += rcBar.Height();
+		}
+		if (m_wndStatusBar.GetStyle() & WS_VISIBLE)
+		{
+			m_wndStatusBar.GetWindowRect(rcBar);
+			cyBars += rcBar.Height();
+		}
+
+		CRect rect(0, 0, CLIENT_CX, CLIENT_CY + cyBars);
+		::AdjustWindowRect(rect, GetStyle(), TRUE);
+		SetWindowPos(NULL, 0, 0, rect.Width(), rect.Height(),
+		             SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
+	}
+	```
+
+	`IsWindowVisible` would be wrong here. In `OnCreate`, it returns `FALSE` for both bars, because their parent, the frame, is not visible yet. `GetStyle` asks only for the bar itself.
+
+	</details>
+
+2. **The place of the window.** Let Tetris open where the player closed it. Save the position when the frame window gets `WM_CLOSE`. What should happen if the window is an icon at that moment? And if the player has switched to a smaller screen in the meantime?
+
+	<details>
+	<summary>Solution</summary>
+
+	With ClassWizard, add a handler for `WM_CLOSE` to `CMainFrame`:
+
+	```cpp
+	void CMainFrame::OnClose()
+	{
+		if (!IsIconic())        // an icon has another position
+		{
+			CRect rc;
+			GetWindowRect(rc);
+			CWinApp* pApp = AfxGetApp();
+			pApp->WriteProfileInt("Window", "Left", rc.left);
+			pApp->WriteProfileInt("Window", "Top", rc.top);
+		}
+		CFrameWnd::OnClose();
+	}
+
+	// In OnCreate, in place of CenterWindow
+		CWinApp* pApp = AfxGetApp();
+		int x = pApp->GetProfileInt("Window", "Left", -1);
+		int y = pApp->GetProfileInt("Window", "Top", -1);
+		if (x >= 0 && x < ::GetSystemMetrics(SM_CXSCREEN) - 50 &&
+		    y >= 0 && y < ::GetSystemMetrics(SM_CYSCREEN) - 50)
+			SetWindowPos(NULL, x, y, 0, 0,
+			             SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+		else
+			CenterWindow();         // the first start, or off the screen
+	```
+
+	</details>
+
+3. **Pillars and domes.** The original has two pillars with onion domes beside the board. Bring them back.
+
+	<Zoomable src={origDos} alt="The MS-DOS Tetris on a black screen. At the top the red title TETRIS, flanked by two red, white and blue onion domes on a gray beam. Below the beam, a pillar of white lines at the left and right edge, and a gray floor at the bottom." caption="The original from 1993." />
+
+	The dome is in `KUPPEL.BMP` on the disk, with 60 by 60 pixels. Import it as `IDB_DOME`. The rest are lines and rectangles. These are the coordinates of the original, on its screen of 640 by 480 pixels. The rectangles have a white border:
+
+	<div class="code-table">
+
+	| Part | x | y | Colour |
+	| --- | --- | --- | --- |
+	| Domes | from 0, and from 579 | from 0 | |
+	| Beam | 10 to 629 | 60 to 70 | dark gray |
+	| Tops of the pillars | 10 to 49, 590 to 629 | 60 to 70 | light gray |
+	| Pillars | a line every 3 pixels, 12 to 48 and 592 to 628 | 71 to 458 | white |
+	| Bases of the pillars | 10 to 50, 590 to 630 | 459 to 469 | light gray |
+	| Floor | 0 to 639 | 469 to 479 | dark gray |
+
+	</div>
+
+	Your window is smaller, so count the right side from `CLIENT_CX`, and the floor from `CLIENT_CY`. Make the window wide enough for the pillars, but not wider than a screen of 640 pixels.
+
+	<details>
+	<summary>Solution</summary>
+
+	```cpp
+	// TETRIS.H: room for the pillars
+	#define BOARD_X     80
+	#define BOARD_Y     76
+	#define CLIENT_CX   (SCORE_X + 200 + 80)        // 600
+	#define CLIENT_CY   (BOARD_Y + 15 * CELL + 15)  // 391
+
+	// TETRIVW.H, in CTetrisView
+		CBitmap m_bmDome;
+		void DrawPillars(CDC* pDC);
+
+	// TETRIVW.CPP, in the constructor
+	    m_bmDome.LoadBitmap(IDB_DOME);
+
+	// In OnDraw: the title is higher now, as in the original
+	    DrawBitmap(pDC, &m_bmTitle, (CLIENT_CX - 360) / 2, 2);
+	    DrawPillars(pDC);
+
+	// A helper of our own, not part of MFC
+	void CTetrisView::DrawPillars(CDC* pDC)
+	{
+	    DrawBitmap(pDC, &m_bmDome, 0, 0);
+	    DrawBitmap(pDC, &m_bmDome, CLIENT_CX - 60, 0);
+
+	    CPen*   pOldPen   = (CPen*)pDC->SelectStockObject(WHITE_PEN);
+	    CBrush* pOldBrush = (CBrush*)pDC->SelectStockObject(DKGRAY_BRUSH);
+
+	    // The beam and the floor
+	    pDC->Rectangle(10, 60, CLIENT_CX - 10, 71);
+	    pDC->Rectangle(0, CLIENT_CY - 11, CLIENT_CX, CLIENT_CY);
+
+	    // The left and the right pillar
+	    pDC->SelectStockObject(LTGRAY_BRUSH);
+	    int ax[2];
+	    ax[0] = 10;
+	    ax[1] = CLIENT_CX - 50;
+	    for (int i = 0; i < 2; i++)
+	    {
+	        pDC->Rectangle(ax[i], 60, ax[i] + 40, 71);
+	        pDC->Rectangle(ax[i], CLIENT_CY - 21,
+	                       ax[i] + 41, CLIENT_CY - 10);
+	        for (int x = ax[i] + 2; x < ax[i] + 40; x += 3)
+	        {
+	            pDC->MoveTo(x, 71);
+	            pDC->LineTo(x, CLIENT_CY - 21);
+	        }
+	    }
+
+	    pDC->SelectObject(pOldBrush);
+	    pDC->SelectObject(pOldPen);
+	}
+	```
+
+	The board, the score panel and the window follow the constants in `TETRIS.H` without any other change.
+
+	`Rectangle` of Windows does not draw the right and the bottom edge that you pass, and `LineTo` leaves out its last point. The graphics library of Turbo Pascal draws both. That is why some numbers are larger by one than in the table.
+
+	In Turbo Pascal, `Lightgray` and `Darkgray` are the same colours as `LTGRAY_BRUSH` and `DKGRAY_BRUSH`.
+
+	</details>
+
+## Report back
+
+<Win31Window title="Feedback for Lesson 12" gray buttons={false} width="min(36rem, 100%)">
+1. Were the concept sections enough to do each sub-step without the solution? Where was it still too brief, or too long?
+2. Step 1: does the whole board show above the status bar, and is the window in the center of the screen?
+3. Step 1: does **Prompt** in App Studio work as described? How do you add a new string to the string table?
+4. Step 2: do the buttons look right when they are pressed, checked and gray?
+5. Screenshots of the finished Tetris with both bars, once running and once paused, and of `TETRIS.INI` in Notepad.
+6. Exercise 3, if you do it: a screenshot with the pillars and domes.
+7. Anything that was wrong, unclear, too slow or too fast.
+</Win31Window>
+
+## Next
+
+In **Lesson 13**, the high score table goes to the printer, with a print preview.

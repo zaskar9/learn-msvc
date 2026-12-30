@@ -495,6 +495,7 @@ export const mfcGroups = [
 	'Windows',
 	'Dialogs',
 	'Message maps',
+	'Control bars',
 	'Documents and views',
 	'Device contexts',
 	'GDI objects',
@@ -540,6 +541,24 @@ public:
 		lesson: 11,
 		proto: 'virtual int ExitInstance();',
 		desc: 'Called once at the end of the program, after the message loop. The main window is gone by then. Override it to free what the application object owns, and end with <code>return CWinApp::ExitInstance();</code>, which gives the exit code of the program. It is not called if <code>InitInstance</code> returned <code>FALSE</code>.',
+	},
+	{
+		name: 'CWinApp: settings in an .INI file',
+		group: 'The application',
+		lesson: 12,
+		proto: `UINT GetProfileInt(LPCSTR lpszSection, LPCSTR lpszEntry, int nDefault);
+BOOL WriteProfileInt(LPCSTR lpszSection, LPCSTR lpszEntry, int nValue);
+CString GetProfileString(LPCSTR lpszSection, LPCSTR lpszEntry,
+                         LPCSTR lpszDefault = NULL);
+BOOL WriteProfileString(LPCSTR lpszSection, LPCSTR lpszEntry,
+                        LPCSTR lpszValue);`,
+		desc: 'Read and write the entries of the program\'s <code>.INI</code> file. The file has the name of the program and is in the Windows directory. Its name is in <code>m_pszProfileName</code>, which MFC sets before <code>InitInstance</code>.',
+		params: [
+			{ name: 'lpszSection', text: 'The name in brackets, without the brackets.' },
+			{ name: 'nDefault, lpszDefault', text: 'The result if the file or the entry does not exist.' },
+			{ name: 'lpszValue', text: 'The new text. <code>NULL</code> deletes the entry.' },
+			{ name: 'Return value', text: 'The <code>Write</code> functions return <code>FALSE</code> if the file cannot be written.' },
+		],
 	},
 	{
 		name: 'AfxGetApp',
@@ -627,6 +646,72 @@ protected:
 		lesson: 4,
 		proto: 'BOOL m_bAutoMenuEnable;      // TRUE by default',
 		desc: 'When <code>TRUE</code>, the frame window enables every menu item that has a handler, and disables every item without one, each time a menu opens. The <code>GRAYED</code> flag in the resource script no longer matters. When <code>FALSE</code>, menu items keep the state they have.',
+	},
+
+	// Control bars
+	{
+		name: 'CFrameWnd: OnCreate and RecalcLayout',
+		group: 'Control bars',
+		lesson: 12,
+		proto: `afx_msg int OnCreate(LPCREATESTRUCT lpCreateStruct);   // ON_WM_CREATE()
+virtual void RecalcLayout();`,
+		desc: 'Windows sends <code>WM_CREATE</code> while it creates the window. <code>CFrameWnd::OnCreate</code> creates the view. Call it first, and then create the bars. <code>RecalcLayout</code> gives each bar its strip and the view the rest of the client area. MFC calls it when the size of the frame changes.',
+		params: [
+			{ name: 'lpCreateStruct', text: 'The arguments of <code>CreateWindow</code>, as in <code>PreCreateWindow</code>.' },
+			{ name: 'Return value', text: '0 to go on, -1 to cancel the creation of the window.' },
+		],
+	},
+	{
+		name: 'CStatusBar',
+		group: 'Control bars',
+		lesson: 12,
+		proto: `class CStatusBar : public CControlBar
+{
+public:
+    CStatusBar();
+    BOOL Create(CWnd* pParentWnd,
+                DWORD dwStyle = WS_CHILD | WS_VISIBLE | CBRS_BOTTOM,
+                UINT nID = AFX_IDW_STATUS_BAR);
+    BOOL SetIndicators(const UINT FAR* lpIDArray, int nIDCount);
+
+    int  CommandToIndex(UINT nIDFind) const;
+    BOOL SetPaneText(int nIndex, LPCSTR lpszNewText, BOOL bUpdate = TRUE);
+    void SetPaneInfo(int nIndex, UINT nID, UINT nStyle, int cxWidth);
+    ...
+};`,
+		desc: 'The bar at the bottom of a frame window. MFC calls its fields <em>panes</em> or <em>indicators</em>.',
+		params: [
+			{ name: 'SetIndicators', text: 'Sets the fields, from left to right. Each identifier needs a string of the same name, except <code>ID_SEPARATOR</code>. Call it after <code>Create</code>.' },
+			{ name: 'nIDCount', text: 'The number of fields, not of bytes: <code>sizeof(array) / sizeof(UINT)</code>.' },
+			{ name: 'SetPaneText', text: 'Writes into a field directly. An update handler is usually simpler.' },
+			{ name: 'SetPaneInfo', text: 'Changes the identifier, the style (such as <code>SBPS_NORMAL</code>) and the width in pixels.' },
+		],
+	},
+	{
+		name: 'CToolBar',
+		group: 'Control bars',
+		lesson: 12,
+		proto: `class CToolBar : public CControlBar
+{
+public:
+    CToolBar();
+    BOOL Create(CWnd* pParentWnd,
+                DWORD dwStyle = WS_CHILD | WS_VISIBLE | CBRS_TOP,
+                UINT nID = AFX_IDW_TOOLBAR);
+    BOOL LoadBitmap(UINT nIDResource);
+    BOOL SetButtons(const UINT FAR* lpIDArray, int nIDCount);
+
+    void SetSizes(SIZE sizeButton, SIZE sizeImage);
+    void SetButtonInfo(int nIndex, UINT nID, UINT nStyle, int iImage);
+    ...
+};`,
+		desc: 'The bar at the top of a frame window. A button sends the <code>WM_COMMAND</code> of its identifier to the frame.',
+		params: [
+			{ name: 'LoadBitmap', text: 'Loads all pictures as one bitmap with 16 colours. Black, dark gray, light gray and white become the button colours of Windows.' },
+			{ name: 'SetButtons', text: 'Connects the pictures with commands, in their order. <code>ID_SEPARATOR</code> makes a gap, and uses no picture.' },
+			{ name: 'SetSizes', text: 'For other sizes than 24 by 22 pixels for a button and 16 by 15 for a picture. Call it before the bar is shown.' },
+			{ name: 'SetButtonInfo', text: 'Changes one button, or the width of a gap.' },
+		],
 	},
 	{
 		name: 'CWnd::Invalidate',
@@ -946,12 +1031,12 @@ public:
     virtual void SetText(LPCSTR lpszText);
     ...
 };`,
-		desc: 'Stands for one menu item (later also a toolbar button) in an update handler. MFC creates one for each item when a menu opens, and routes it like a command.',
+		desc: 'Stands for one menu item, toolbar button or field of the status bar in an update handler. MFC creates one for each item when a menu opens, and for the bars when the program is idle, and routes it like a command.',
 		params: [
 			{ name: 'Enable', text: 'Enables or grays the item. If the handler does not call it and <code>m_bAutoMenuEnable</code> is set, MFC enables the item only if some object has a command handler for it.' },
 			{ name: 'SetCheck', text: 'Sets (1) or removes (0) the check mark.' },
 			{ name: 'SetRadio', text: 'Like <code>SetCheck</code>, but with a dot, for one choice of several.' },
-			{ name: 'SetText', text: 'Replaces the whole caption, including the accelerator text after <code>\\t</code>.' },
+			{ name: 'SetText', text: 'Replaces the whole caption, including the accelerator text after <code>\\t</code>. A toolbar button ignores it.' },
 		],
 	},
 	{

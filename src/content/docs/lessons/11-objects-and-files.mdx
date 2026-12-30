@@ -985,7 +985,7 @@ The high score table survives the end of the program. The new files of the solut
 
 	- The view needs no change. After opening, MFC calls `OnInitialUpdate`, as for a new game, and that starts the timer with the right speed.
 	- The start level belongs to the game: `Drop` calculates the level from it.
-	- MFC calls the `Serialize` of a document directly, and does not write its class or a schema number. So the file starts with a signature. Without it, any file could become a board, with pieces that do not exist.
+	- MFC calls the `Serialize` of a document directly, and does not write its class or a schema number. So `DECLARE_DYNCREATE` from AppWizard is enough for `CTetrisDoc`: it does not need `DECLARE_SERIAL`. And so the file starts with a signature. Without it, any file could become a board, with pieces that do not exist.
 	- For a wrong file, MFC shows **Unexpected file format**. What it does next depends on the modified flag of the document, which it sets before it calls `Serialize`. If the flag is still set, MFC assumes that the old document is damaged, and calls `OnNewDocument`. It does not call `OnInitialUpdate` then, so the view would still show the old board, and after a game over, the new game would have no timer. With `SetModifiedFlag(FALSE)`, MFC leaves everything alone, and the player goes on with the old game. Try it: open `TETRIS.MAK` as a game.
 	- The update handler can also be in the view, beside the ones for **Pause** and **Grid**. The command goes to the view first, then to the document.
 	- MFC does not open a file that is open already. To go back to the game you have just saved, choose **New Game** first.
